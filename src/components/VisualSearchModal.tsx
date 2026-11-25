@@ -3,6 +3,10 @@
 import React, { useRef, useState } from "react";
 import imageCompression from "browser-image-compression";
 import { Camera, ImagePlus, Loader2, Sparkles, X } from "lucide-react";
+import { generateBrowserClipEmbedding } from "@/lib/browser-clip";
+
+const IS_BROWSER_CLIP =
+  process.env.NEXT_PUBLIC_VISUAL_SEARCH_PROVIDER === "browser";
 
 interface VisualSearchModalProps {
   isOpen: boolean;
@@ -38,6 +42,9 @@ export default function VisualSearchModal({
 
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [statusMessage, setStatusMessage] = useState(
+    "Mencari produk yang mirip..."
+  );
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -57,6 +64,7 @@ export default function VisualSearchModal({
     }
 
     setErrorMessage(null);
+    setStatusMessage("Mencari produk yang mirip...");
     setIsProcessing(true);
 
     try {
@@ -70,10 +78,22 @@ export default function VisualSearchModal({
       const dataUrl = await fileToDataUrl(compressed);
       setPreviewUrl(dataUrl);
 
+      let requestBody: Record<string, unknown>;
+      if (IS_BROWSER_CLIP) {
+        const embedding = await generateBrowserClipEmbedding(
+          dataUrl,
+          (msg) => setStatusMessage(msg)
+        );
+        setStatusMessage("Mencocokkan dengan katalog...");
+        requestBody = { embedding };
+      } else {
+        requestBody = { image: dataUrl };
+      }
+
       const response = await fetch("/api/visual-search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: dataUrl }),
+        body: JSON.stringify(requestBody),
       });
 
       const result = (await response.json()) as {
@@ -187,7 +207,7 @@ export default function VisualSearchModal({
               )}
               <div className="flex items-center gap-2 text-sm font-bold text-slate-800">
                 <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
-                <span>Mencari produk yang mirip...</span>
+                <span>{statusMessage}</span>
               </div>
               <p className="text-[11px] text-slate-500">
                 Menganalisis bentuk, warna, dan detail visual

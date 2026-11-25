@@ -5,7 +5,10 @@ import { z } from "zod";
 import { createSupabaseAdmin } from "@/lib/supabase";
 import { verifyAdminSession } from "@/app/actions/auth";
 import { slugify } from "@/lib/utils";
-import { generateImageEmbeddingsMap } from "@/lib/jina-embeddings";
+import {
+  generateClipEmbeddingsMap,
+  generateImageEmbeddingsMap,
+} from "@/lib/jina-embeddings";
 import { Category, Product } from "@/types/database";
 import {
   DEFAULT_CALC_WEIGHT_GRAMS,
@@ -239,14 +242,21 @@ export async function saveProductAction(
 
       // Ambil embedding yang sudah ada agar foto lama tidak perlu di-generate ulang
       const existingEmbeddings = new Map<string, string>();
+      const existingClipEmbeddings = new Map<string, string>();
       try {
         const { data: oldImages } = await supabase
           .from("product_images")
-          .select("image_url, embedding")
+          .select("image_url, embedding, embedding_clip")
           .eq("product_id", productId);
         for (const row of oldImages || []) {
           if (row.image_url && row.embedding) {
             existingEmbeddings.set(row.image_url, row.embedding as string);
+          }
+          if (row.image_url && row.embedding_clip) {
+            existingClipEmbeddings.set(
+              row.image_url,
+              row.embedding_clip as string
+            );
           }
         }
       } catch {
@@ -299,6 +309,31 @@ export async function saveProductAction(
         );
       } catch {
         // Abaikan jika kolom embedding belum tersedia atau API gagal
+      }
+
+      // Sinkronkan embedding_clip (self-hosted, semua foto) jika SELF_HOSTED_EMBEDDING_URL aktif
+      try {
+        const urlsToEmbedClip = normalizedImages
+          .map((img) => img.image_url)
+          .filter((url) => !existingClipEmbeddings.has(url));
+        const newClipEmbeddings = await generateClipEmbeddingsMap(
+          urlsToEmbedClip
+        );
+
+        const mergedClip = new Map<string, string>(existingClipEmbeddings);
+        newClipEmbeddings.forEach((vec, url) => mergedClip.set(url, vec));
+
+        await Promise.all(
+          Array.from(mergedClip.entries()).map(([url, vec]) =>
+            supabase
+              .from("product_images")
+              .update({ embedding_clip: vec })
+              .eq("product_id", productId!)
+              .eq("image_url", url)
+          )
+        );
+      } catch {
+        // Abaikan jika kolom embedding_clip belum tersedia atau server belum aktif
       }
     } else {
       // INSERT NEW PRODUCT (Utamakan kolom khusus di tabel products)
@@ -394,6 +429,24 @@ export async function saveProductAction(
         );
       } catch {
         // Abaikan jika kolom embedding belum tersedia atau API gagal
+      }
+
+      // Generate embedding_clip (self-hosted, semua foto) jika SELF_HOSTED_EMBEDDING_URL aktif
+      try {
+        const clipEmbeddings = await generateClipEmbeddingsMap(
+          normalizedImages.map((img) => img.image_url)
+        );
+        await Promise.all(
+          Array.from(clipEmbeddings.entries()).map(([url, vec]) =>
+            supabase
+              .from("product_images")
+              .update({ embedding_clip: vec })
+              .eq("product_id", productId!)
+              .eq("image_url", url)
+          )
+        );
+      } catch {
+        // Abaikan jika kolom embedding_clip belum tersedia atau server belum aktif
       }
     }
 
