@@ -5,6 +5,7 @@ import { z } from "zod";
 import { createSupabaseAdmin } from "@/lib/supabase";
 import { verifyAdminSession } from "@/app/actions/auth";
 import { slugify } from "@/lib/utils";
+import { generateImageEmbeddingsMap } from "@/lib/jina-embeddings";
 import { Category, Product } from "@/types/database";
 import {
   DEFAULT_CALC_WEIGHT_GRAMS,
@@ -236,6 +237,22 @@ export async function saveProductAction(
         throw new Error(updateError.message);
       }
 
+      // Ambil embedding yang sudah ada agar foto lama tidak perlu di-generate ulang
+      const existingEmbeddings = new Map<string, string>();
+      try {
+        const { data: oldImages } = await supabase
+          .from("product_images")
+          .select("image_url, embedding")
+          .eq("product_id", productId);
+        for (const row of oldImages || []) {
+          if (row.image_url && row.embedding) {
+            existingEmbeddings.set(row.image_url, row.embedding as string);
+          }
+        }
+      } catch {
+        // Abaikan jika kolom embedding belum dimigrasi
+      }
+
       // Ganti relasi product_images secara bersih
       const { error: deleteImagesError } = await supabase
         .from("product_images")
@@ -259,6 +276,29 @@ export async function saveProductAction(
 
       if (insertImagesError) {
         throw new Error(`Gagal menyimpan foto produk: ${insertImagesError.message}`);
+      }
+
+      // Sinkronkan embedding gambar (pakai cache lama + generate hanya untuk foto utama baru)
+      try {
+        const urlsToEmbed = normalizedImages
+          .filter((img) => img.is_primary && !existingEmbeddings.has(img.image_url))
+          .map((img) => img.image_url);
+        const newEmbeddings = await generateImageEmbeddingsMap(urlsToEmbed);
+
+        const merged = new Map<string, string>(existingEmbeddings);
+        newEmbeddings.forEach((vec, url) => merged.set(url, vec));
+
+        await Promise.all(
+          Array.from(merged.entries()).map(([url, vec]) =>
+            supabase
+              .from("product_images")
+              .update({ embedding: vec })
+              .eq("product_id", productId!)
+              .eq("image_url", url)
+          )
+        );
+      } catch {
+        // Abaikan jika kolom embedding belum tersedia atau API gagal
       }
     } else {
       // INSERT NEW PRODUCT (Utamakan kolom khusus di tabel products)
@@ -335,6 +375,25 @@ export async function saveProductAction(
         throw new Error(
           `Gagal menyimpan foto produk (transaksi dibatalkan): ${insertImagesError.message}`
         );
+      }
+
+      // Generate embedding visual untuk foto utama produk baru secara non-blocking terhadap error
+      try {
+        const primaryUrls = normalizedImages
+          .filter((img) => img.is_primary)
+          .map((img) => img.image_url);
+        const newEmbeddings = await generateImageEmbeddingsMap(primaryUrls);
+        await Promise.all(
+          Array.from(newEmbeddings.entries()).map(([url, vec]) =>
+            supabase
+              .from("product_images")
+              .update({ embedding: vec })
+              .eq("product_id", productId!)
+              .eq("image_url", url)
+          )
+        );
+      } catch {
+        // Abaikan jika kolom embedding belum tersedia atau API gagal
       }
     }
 

@@ -19,10 +19,12 @@ import {
   ShieldCheck,
   MessageCircle,
   Layers,
+  Camera,
 } from "lucide-react";
 import { Category, Product } from "@/types/database";
 import { formatIDR, cn } from "@/lib/utils";
 import { useInquiryCart } from "@/context/InquiryCartContext";
+import VisualSearchModal from "@/components/VisualSearchModal";
 
 type SortOption =
   | "random"
@@ -84,6 +86,11 @@ export default function CatalogClient({
   const [highlightedSlug, setHighlightedSlug] = useState<string | null>(null);
   const [randomSeed, setRandomSeed] = useState<number | null>(null);
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+  const [isVisualSearchOpen, setIsVisualSearchOpen] = useState(false);
+  const [visualSearchResult, setVisualSearchResult] = useState<{
+    previewUrl: string;
+    matches: Record<string, number>;
+  } | null>(null);
 
   const isRestoringRef = useRef(true);
   const isInitialMountRef = useRef(true);
@@ -276,6 +283,7 @@ export default function CatalogClient({
   // Reset filter pencarian, kategori, harga, & urutan ke default
   const handleClearFilters = useCallback(() => {
     setSearchQuery("");
+    setVisualSearchResult(null);
     setSelectedCategory("all");
     setPriceRange("all");
     setSortBy("random");
@@ -293,6 +301,7 @@ export default function CatalogClient({
     } catch {}
     isRestoringRef.current = false;
     setSearchQuery("");
+    setVisualSearchResult(null);
     setSelectedCategory("all");
     setPriceRange("all");
     setSortBy("random");
@@ -331,6 +340,10 @@ export default function CatalogClient({
         if (priceRange === "above-500k" && price <= 500000) return false;
       }
 
+      if (visualSearchResult) {
+        if (visualSearchResult.matches[product.id] === undefined) return false;
+      }
+
       const query = searchQuery.trim().toLowerCase();
       if (!query) return true;
 
@@ -344,6 +357,12 @@ export default function CatalogClient({
     });
 
     return [...filtered].sort((a, b) => {
+      if (visualSearchResult && sortBy === "random") {
+        const simA = visualSearchResult.matches[a.id] ?? 0;
+        const simB = visualSearchResult.matches[b.id] ?? 0;
+        if (simA !== simB) return simB - simA;
+      }
+
       switch (sortBy) {
         case "random": {
           if (randomSeed === null) return 0;
@@ -378,6 +397,7 @@ export default function CatalogClient({
     selectedCategory,
     priceRange,
     searchQuery,
+    visualSearchResult,
     sortBy,
     randomSeed,
     cartItems,
@@ -445,6 +465,7 @@ export default function CatalogClient({
     selectedCategory !== "all" ||
     priceRange !== "all" ||
     searchQuery.trim() !== "" ||
+    visualSearchResult !== null ||
     sortBy !== "random";
 
   const activeMobileFilterCount =
@@ -695,18 +716,35 @@ export default function CatalogClient({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari nama produk, kategori, atau bahan..."
-                className="w-full rounded-xl border border-slate-200/90 bg-slate-100/70 py-2.5 pl-10 pr-9 text-sm text-slate-900 placeholder:text-slate-400 transition-all focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-4 focus:ring-slate-900/5"
+                className={cn(
+                  "w-full rounded-xl border border-slate-200/90 bg-slate-100/70 py-2.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 transition-all focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-4 focus:ring-slate-900/5",
+                  searchQuery ? "pr-16" : "pr-10"
+                )}
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
                   aria-label="Bersihkan pencarian"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
+                  className="absolute right-9 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
                 >
                   <X className="h-4 w-4" />
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setIsVisualSearchOpen(true)}
+                aria-label="Cari produk dengan gambar"
+                title="Cari pakai foto"
+                className={cn(
+                  "absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 transition",
+                  visualSearchResult
+                    ? "bg-emerald-100 text-emerald-700"
+                    : "text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
+                )}
+              >
+                <Camera className="h-4 w-4" />
+              </button>
             </div>
 
             {totalCount > 0 && (
@@ -944,6 +982,26 @@ export default function CatalogClient({
                       onClick={() => setPriceRange("all")}
                       aria-label="Hapus filter harga"
                       className="rounded-full p-0.5 hover:bg-white/20"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                )}
+
+                {visualSearchResult && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 py-0.5 pl-1 pr-2 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={visualSearchResult.previewUrl}
+                      alt="Hasil scan gambar"
+                      className="h-4 w-4 rounded-full object-cover"
+                    />
+                    <span>Pencarian Gambar</span>
+                    <button
+                      type="button"
+                      onClick={() => setVisualSearchResult(null)}
+                      aria-label="Hapus pencarian gambar"
+                      className="rounded-full p-0.5 hover:bg-emerald-200/60"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -1307,6 +1365,17 @@ export default function CatalogClient({
           </div>
         </div>
       </footer>
+
+      <VisualSearchModal
+        isOpen={isVisualSearchOpen}
+        onClose={() => setIsVisualSearchOpen(false)}
+        onSearchComplete={(previewUrl, matches) => {
+          setVisualSearchResult({ previewUrl, matches });
+          setIsVisualSearchOpen(false);
+          setVisibleCount(ITEMS_PER_LOAD);
+          scrollToCatalogTop();
+        }}
+      />
     </div>
   );
 }
