@@ -56,7 +56,7 @@ async function getPublishedProductBySlug(
     .select(
       `
       *,
-      categories (id, name, slug),
+      categories (id, name, slug, parent_id),
       product_images (id, product_id, image_url, is_primary, order_index)
     `
     )
@@ -121,7 +121,7 @@ async function getRelatedProducts(currentProduct: Product): Promise<Product[]> {
       .select(
         `
         *,
-        categories (id, name, slug),
+        categories (id, name, slug, parent_id),
         product_images (id, product_id, image_url, is_primary, order_index)
       `
       )
@@ -147,7 +147,7 @@ async function getRelatedProducts(currentProduct: Product): Promise<Product[]> {
       .select(
         `
         *,
-        categories (id, name, slug),
+        categories (id, name, slug, parent_id),
         product_images (id, product_id, image_url, is_primary, order_index)
       `
       )
@@ -266,7 +266,17 @@ export default async function ProductDetailPage({
     notFound();
   }
 
-  const relatedProducts = await getRelatedProducts(product);
+  const [relatedProducts, parentCategory] = await Promise.all([
+    getRelatedProducts(product),
+    product.categories?.parent_id
+      ? supabasePublic
+          .from("categories")
+          .select("id, name, slug")
+          .eq("id", product.categories.parent_id)
+          .single()
+          .then(({ data }) => data)
+      : Promise.resolve(null),
+  ]);
 
   const storeName = process.env.NEXT_PUBLIC_STORE_NAME || "FP Catalog";
   const attributes: ProductAttribute[] = getPublicAttributes(
@@ -313,6 +323,12 @@ export default async function ProductDetailPage({
             Beranda
           </Link>
           <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+          {parentCategory?.name && (
+            <>
+              <span className="text-slate-600">{parentCategory.name}</span>
+              <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+            </>
+          )}
           {product.categories?.name && (
             <>
               <span className="text-slate-600">{product.categories.name}</span>

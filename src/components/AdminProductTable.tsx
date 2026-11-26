@@ -37,6 +37,11 @@ import {
 import AdminCategoryManager from "@/components/AdminCategoryManager";
 import AdminBulkKursModal from "@/components/AdminBulkKursModal";
 import AdminExcelMenu from "@/components/AdminExcelMenu";
+import CategorySelectOptions from "@/components/CategorySelectOptions";
+import {
+  getCategoryPathLabel,
+  getInclusiveCategoryIds,
+} from "@/lib/category-utils";
 import { downloadProductsExcel } from "@/lib/excel";
 import { extractJastipCalcMeta } from "@/lib/jastip-calc";
 import { formatIDR, cn } from "@/lib/utils";
@@ -199,29 +204,40 @@ export default function AdminProductTable({
     [products]
   );
 
-  // Hitung jumlah produk per kategori (dan tanpa kategori) untuk label dropdown filter
+  // Hitung jumlah produk per kategori (akumulasi untuk kategori induk) dan tanpa kategori
   const { categoryCounts, uncategorizedCount } = useMemo(() => {
     const counts: Record<string, number> = {};
     let uncategorized = 0;
+    const catById = new Map(categories.map((c) => [c.id, c]));
+
     products.forEach((p) => {
       if (p.category_id) {
         counts[p.category_id] = (counts[p.category_id] || 0) + 1;
+        const cat = catById.get(p.category_id);
+        if (cat?.parent_id) {
+          counts[cat.parent_id] = (counts[cat.parent_id] || 0) + 1;
+        }
       } else {
         uncategorized += 1;
       }
     });
     return { categoryCounts: counts, uncategorizedCount: uncategorized };
-  }, [products]);
+  }, [products, categories]);
 
   const selectedCategoryLabel = useMemo(() => {
     if (categoryFilter === "all") return null;
     if (categoryFilter === "uncategorized") return "Tanpa Kategori";
-    return categories.find((c) => c.id === categoryFilter)?.name || "Kategori";
+    return getCategoryPathLabel(categories, categoryFilter, "Kategori");
   }, [categoryFilter, categories]);
 
-  // Filter berdasarkan Card Status (All / Published / Draft), Kategori & Pencarian Cepat
+  // Filter berdasarkan Card Status (All / Published / Draft), Kategori (inklusif) & Pencarian Cepat
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const inclusiveIds =
+      categoryFilter !== "all" && categoryFilter !== "uncategorized"
+        ? getInclusiveCategoryIds(categories, categoryFilter)
+        : null;
+
     return products.filter((p) => {
       const matchesStatus =
         statusFilter === "all" || p.status === statusFilter;
@@ -232,17 +248,22 @@ export default function AdminProductTable({
           ? true
           : categoryFilter === "uncategorized"
           ? !p.category_id
-          : p.category_id === categoryFilter;
+          : Boolean(p.category_id && inclusiveIds?.has(p.category_id));
       if (!matchesCategory) return false;
 
       if (!q) return true;
+      const catLabel = getCategoryPathLabel(
+        categories,
+        p.category_id,
+        p.categories?.name
+      ).toLowerCase();
       return (
         p.name.toLowerCase().includes(q) ||
         p.slug.toLowerCase().includes(q) ||
-        (p.categories?.name || "").toLowerCase().includes(q)
+        catLabel.includes(q)
       );
     });
-  }, [products, statusFilter, categoryFilter, searchQuery]);
+  }, [products, categories, statusFilter, categoryFilter, searchQuery]);
 
   // Hitung total halaman & potong data sesuai halaman aktif
   const totalItems = filteredProducts.length;
@@ -786,11 +807,10 @@ export default function AdminProductTable({
                     className="bg-transparent py-0.5 pr-2 text-xs font-medium text-slate-800 focus:outline-none"
                   >
                     <option value="">Pindah ke Kategori...</option>
-                    {categories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.name}
-                      </option>
-                    ))}
+                    <CategorySelectOptions
+                      categories={categories}
+                      parentGroupOptionSuffix="(Umum)"
+                    />
                     <option value="__NONE__">— Tanpa Kategori —</option>
                   </select>
                   <button
@@ -900,11 +920,11 @@ export default function AdminProductTable({
                       Tanpa Kategori ({uncategorizedCount})
                     </option>
                   )}
-                  {categories.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name} ({categoryCounts[cat.id] || 0})
-                    </option>
-                  ))}
+                  <CategorySelectOptions
+                    categories={categories}
+                    parentGroupOptionSuffix="(Semua)"
+                    counts={categoryCounts}
+                  />
                 </select>
               </div>
             </div>
@@ -1068,7 +1088,11 @@ export default function AdminProductTable({
                         </td>
 
                         <td className="px-6 py-4 text-slate-600">
-                          {product.categories?.name || (
+                          {getCategoryPathLabel(
+                            categories,
+                            product.category_id,
+                            product.categories?.name
+                          ) || (
                             <span className="text-slate-400 italic">
                               Tanpa Kategori
                             </span>

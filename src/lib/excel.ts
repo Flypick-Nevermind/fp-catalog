@@ -8,6 +8,7 @@ import {
   computeJastipFinalPrice,
   isSub200gCategory,
 } from "@/lib/jastip-calc";
+import { getCategoryPathLabel } from "@/lib/category-utils";
 
 export interface ExcelCell {
   value: string | number | null | undefined;
@@ -499,7 +500,14 @@ export function buildProductCatalogWorksheets(
         { value: calcMeta.sourceUrl || "", style: "muted" },
         { value: product.slug, style: "muted" },
         { value: product.name, style: "data" },
-        { value: product.categories?.name || "", style: "data" },
+        {
+          value: getCategoryPathLabel(
+            categories,
+            product.category_id,
+            product.categories?.name
+          ),
+          style: "data",
+        },
         { value: product.status, style: "data" },
         {
           value: calcMeta.yuanPrice > 0 ? calcMeta.yuanPrice : "",
@@ -577,8 +585,10 @@ export function buildProductCatalogWorksheets(
         { value: "Kategori", style: "data" },
         { value: "Opsional", style: "data" },
         {
-          value: `Ketik nama kategori. Kategori yang tersedia saat ini: ${
-            categories.map((c) => c.name).join(", ") || "Bag"
+          value: `Ketik nama kategori (atau format "Induk > Sub-Kategori"). Kategori saat ini: ${
+            categories
+              .map((c) => getCategoryPathLabel(categories, c.id, c.name))
+              .join(", ") || "Bag"
           }.`,
           style: "data",
         },

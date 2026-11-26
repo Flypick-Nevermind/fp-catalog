@@ -11,6 +11,10 @@ import {
 } from "@/lib/jina-embeddings";
 import { Category, Product } from "@/types/database";
 import {
+  getInclusiveCategoryIds,
+  isCategoryOrParentSub200g,
+} from "@/lib/category-utils";
+import {
   DEFAULT_CALC_WEIGHT_GRAMS,
   DEFAULT_RATE_PER_KG,
   DEFAULT_YUAN_MULTIPLIER,
@@ -95,7 +99,7 @@ export async function getLatestProductAndCategoriesAction(
           .select(
             `
             *,
-            categories (id, name, slug),
+            categories (id, name, slug, parent_id),
             product_images (id, product_id, image_url, is_primary, order_index)
           `
           )
@@ -697,11 +701,19 @@ export async function duplicateProductAction(
 }
 
 /**
- * Membuat kategori baru secara cepat dari dalam form produk atau panel Kategori Admin.
+ * Membuat kategori baru (atau sub-kategori jika parentId diisi) secara cepat.
  */
 export async function createCategoryAction(
-  name: string
-): Promise<ActionResponse<{ id: string; name: string; slug: string }>> {
+  name: string,
+  parentId?: string | null
+): Promise<
+  ActionResponse<{
+    id: string;
+    name: string;
+    slug: string;
+    parent_id: string | null;
+  }>
+> {
   try {
     const isAdmin = await verifyAdminSession();
     if (!isAdmin) {
@@ -713,14 +725,59 @@ export async function createCategoryAction(
       return { success: false, error: "Nama kategori minimal 2 karakter." };
     }
 
-    const slug = slugify(trimmedName);
+    const normalizedParentId = parentId?.trim() || null;
     const supabase = createSupabaseAdmin();
 
-    const { data, error } = await supabase
+    let parentSlug: string | null = null;
+    if (normalizedParentId) {
+      const { data: parentRow, error: parentErr } = await supabase
+        .from("categories")
+        .select("id, slug, parent_id")
+        .eq("id", normalizedParentId)
+        .single();
+
+      if (parentErr || !parentRow) {
+        return {
+          success: false,
+          error: "Kategori induk yang dipilih tidak ditemukan.",
+        };
+      }
+      if (parentRow.parent_id) {
+        return {
+          success: false,
+          error:
+            "Maksimal 2 level kategori. Pilih kategori utama sebagai induk.",
+        };
+      }
+      parentSlug = parentRow.slug;
+    }
+
+    const baseSlug = slugify(trimmedName);
+    let { data, error } = await supabase
       .from("categories")
-      .insert({ name: trimmedName, slug })
-      .select("id, name, slug")
+      .insert({
+        name: trimmedName,
+        slug: baseSlug,
+        parent_id: normalizedParentId,
+      })
+      .select("id, name, slug, parent_id")
       .single();
+
+    // Jika slug bentrok dengan kategori lain dan ini sub-kategori, coba prefix slug induknya
+    if (error?.code === "23505" && parentSlug) {
+      const scopedSlug = `${parentSlug}-${baseSlug}`;
+      const retry = await supabase
+        .from("categories")
+        .insert({
+          name: trimmedName,
+          slug: scopedSlug,
+          parent_id: normalizedParentId,
+        })
+        .select("id, name, slug, parent_id")
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error || !data) {
       if (error?.code === "23505") {
@@ -743,12 +800,20 @@ export async function createCategoryAction(
 }
 
 /**
- * Mengubah nama dan slug kategori yang sudah ada.
+ * Mengubah nama, slug, dan opsional parent_id kategori yang sudah ada.
  */
 export async function updateCategoryAction(
   categoryId: string,
-  newName: string
-): Promise<ActionResponse<{ id: string; name: string; slug: string }>> {
+  newName: string,
+  parentId?: string | null
+): Promise<
+  ActionResponse<{
+    id: string;
+    name: string;
+    slug: string;
+    parent_id: string | null;
+  }>
+> {
   try {
     const isAdmin = await verifyAdminSession();
     if (!isAdmin) {
@@ -760,14 +825,70 @@ export async function updateCategoryAction(
       return { success: false, error: "Nama kategori minimal 2 karakter." };
     }
 
-    const newSlug = slugify(trimmedName);
     const supabase = createSupabaseAdmin();
+
+    const updatePayload: {
+      name: string;
+      slug: string;
+      parent_id?: string | null;
+    } = {
+      name: trimmedName,
+      slug: slugify(trimmedName),
+    };
+
+    if (parentId !== undefined) {
+      const normalizedParentId = parentId?.trim() || null;
+      if (normalizedParentId === categoryId) {
+        return {
+          success: false,
+          error: "Kategori tidak dapat menjadi induk bagi dirinya sendiri.",
+        };
+      }
+
+      if (normalizedParentId) {
+        // Pastikan kategori ini tidak punya anak (maks 2 level)
+        const { count: childCount } = await supabase
+          .from("categories")
+          .select("id", { count: "exact", head: true })
+          .eq("parent_id", categoryId);
+
+        if ((childCount || 0) > 0) {
+          return {
+            success: false,
+            error:
+              "Kategori ini masih memiliki sub-kategori sehingga tidak bisa dijadikan sub-kategori.",
+          };
+        }
+
+        const { data: parentRow } = await supabase
+          .from("categories")
+          .select("id, parent_id")
+          .eq("id", normalizedParentId)
+          .single();
+
+        if (!parentRow) {
+          return {
+            success: false,
+            error: "Kategori induk yang dipilih tidak ditemukan.",
+          };
+        }
+        if (parentRow.parent_id) {
+          return {
+            success: false,
+            error:
+              "Maksimal 2 level kategori. Pilih kategori utama sebagai induk.",
+          };
+        }
+      }
+
+      updatePayload.parent_id = normalizedParentId;
+    }
 
     const { data, error } = await supabase
       .from("categories")
-      .update({ name: trimmedName, slug: newSlug })
+      .update(updatePayload)
       .eq("id", categoryId)
-      .select("id, name, slug")
+      .select("id, name, slug, parent_id")
       .single();
 
     if (error || !data) {
@@ -796,6 +917,7 @@ export async function updateCategoryAction(
 
 /**
  * Menghapus kategori (produk di dalamnya akan otomatis menjadi 'Tanpa Kategori').
+ * Mencegah penghapusan kategori induk jika masih memiliki sub-kategori.
  */
 export async function deleteCategoryAction(
   categoryId: string
@@ -807,6 +929,24 @@ export async function deleteCategoryAction(
     }
 
     const supabase = createSupabaseAdmin();
+
+    // 0. Pastikan kategori ini tidak masih memiliki sub-kategori
+    const { count: childCount, error: childErr } = await supabase
+      .from("categories")
+      .select("id", { count: "exact", head: true })
+      .eq("parent_id", categoryId);
+
+    if (childErr) {
+      throw new Error(childErr.message);
+    }
+
+    if ((childCount || 0) > 0) {
+      return {
+        success: false,
+        error:
+          "Kategori induk ini masih memiliki sub-kategori. Hapus atau pindahkan sub-kategorinya terlebih dahulu.",
+      };
+    }
 
     // 1. Lepaskan relasi produk dari kategori ini terlebih dahulu (jadikan Tanpa Kategori)
     //    agar tidak terblokir Foreign Key Constraint jika DB belum memakai ON DELETE SET NULL.
@@ -895,13 +1035,22 @@ export async function bulkUpdateKursAction(
 
     const supabase = createSupabaseAdmin();
 
+    // Ambil metadata kategori terlebih dahulu (mendukung filter inklusif induk + sub-kategori dan cek Food/Snack)
+    const { data: allCategoriesData } = await supabase
+      .from("categories")
+      .select("id, name, slug, parent_id, created_at");
+    const allCategories = (allCategoriesData as Category[]) || [];
+
     let query = supabase.from("products").select("*");
 
     if (payload.categoryId && payload.categoryId !== "all") {
       if (payload.categoryId === "uncategorized") {
         query = query.is("category_id", null);
       } else {
-        query = query.eq("category_id", payload.categoryId);
+        const inclusiveIds = Array.from(
+          getInclusiveCategoryIds(allCategories, payload.categoryId)
+        );
+        query = query.in("category_id", inclusiveIds);
       }
     }
 
@@ -919,13 +1068,6 @@ export async function bulkUpdateKursAction(
 
     let updatedCount = 0;
 
-    // Ambil metadata kategori untuk memeriksa apakah produk termasuk Food/Snack (bebas batas min 200g)
-    const { data: allCategories } = await supabase
-      .from("categories")
-      .select("id, name, slug");
-    const categoryMap = new Map<string, { name: string; slug: string }>();
-    (allCategories || []).forEach((c) => categoryMap.set(c.id, c));
-
     // Proses pembaruan secara paralel yang aman
     await Promise.all(
       products.map(async (prod) => {
@@ -934,10 +1076,7 @@ export async function bulkUpdateKursAction(
           return;
         }
 
-        const prodCat = prod.category_id
-          ? categoryMap.get(prod.category_id)
-          : null;
-        const isFood = isSub200gCategory(prodCat?.name || prodCat?.slug);
+        const isFood = isCategoryOrParentSub200g(allCategories, prod.category_id);
 
         const nextRatePerKg = customRatePerKg ?? meta.ratePerKg;
         const nextWeightGrams = customWeightGrams ?? meta.weightGrams;
@@ -1209,11 +1348,19 @@ export async function bulkSetProductWeightAction(
     const safeWeight = Math.max(0, Math.round(Number(weightGrams) || 0));
     const supabase = createSupabaseAdmin();
 
-    // 1. Ambil data produk yang dipilih beserta kategorinya
-    const { data: products, error: fetchErr } = await supabase
-      .from("products")
-      .select("*, categories (id, name, slug)")
-      .in("id", productIds);
+    // 1. Ambil data produk yang dipilih beserta seluruh kategori (untuk cek induk Food/Snack)
+    const [{ data: products, error: fetchErr }, { data: allCatsData }] =
+      await Promise.all([
+        supabase
+          .from("products")
+          .select("*, categories (id, name, slug, parent_id)")
+          .in("id", productIds),
+        supabase
+          .from("categories")
+          .select("id, name, slug, parent_id, created_at"),
+      ]);
+
+    const allCats = (allCatsData as Category[]) || [];
 
     if (fetchErr) throw new Error(fetchErr.message);
     if (!products || products.length === 0) {
@@ -1226,7 +1373,11 @@ export async function bulkSetProductWeightAction(
       products.map(async (prod) => {
         const meta = extractJastipCalcMeta(prod as unknown as Product);
         const cat = prod.categories as { name?: string; slug?: string } | null;
-        const isFood = isSub200gCategory(cat?.name || cat?.slug);
+        const isFood = isCategoryOrParentSub200g(
+          allCats,
+          prod.category_id,
+          cat?.name || cat?.slug
+        );
 
         let finalPrice = Number(prod.price) || 0;
         if (meta.useAutoCalc && meta.yuanPrice > 0) {
@@ -1359,18 +1510,31 @@ export async function bulkImportProductsAction(
 
     const supabase = createSupabaseAdmin();
 
-    // 1. Ambil seluruh kategori yang ada
+    // 1. Ambil seluruh kategori yang ada (mendukung hierarki "Parent > Sub")
     const { data: existingCategories, error: catError } = await supabase
       .from("categories")
-      .select("id, name, slug");
+      .select("id, name, slug, parent_id");
 
     if (catError) {
       throw new Error(`Gagal memuat kategori: ${catError.message}`);
     }
 
-    const categoryMap = new Map<string, { id: string; name: string }>();
+    const parentMap = new Map<string, { id: string; name: string; slug: string }>();
+    const childMap = new Map<string, { id: string; name: string; parent_id: string }>();
+    const anyCatMap = new Map<string, { id: string; name: string; parent_id: string | null }>();
+
     (existingCategories || []).forEach((c) => {
-      categoryMap.set(c.name.trim().toLowerCase(), { id: c.id, name: c.name });
+      const key = c.name.trim().toLowerCase();
+      anyCatMap.set(key, { id: c.id, name: c.name, parent_id: c.parent_id || null });
+      if (!c.parent_id) {
+        parentMap.set(key, { id: c.id, name: c.name, slug: c.slug });
+      } else {
+        childMap.set(`${c.parent_id}::${key}`, {
+          id: c.id,
+          name: c.name,
+          parent_id: c.parent_id,
+        });
+      }
     });
 
     // 2. Ambil seluruh produk yang ada untuk pencocokan slug dan nama
@@ -1392,28 +1556,112 @@ export async function bulkImportProductsAction(
       allUsedSlugs.add(p.slug.toLowerCase());
     });
 
-    // 3. Buat kategori baru jika ada nama kategori di Excel yang belum terdaftar
-    const newCategoriesToCreate = new Set<string>();
-    items.forEach((item) => {
-      const catName = item.categoryName?.trim();
-      if (catName && !categoryMap.has(catName.toLowerCase())) {
-        newCategoriesToCreate.add(catName);
-      }
-    });
+    // 3. Pastikan kategori & sub-kategori (format "Parent > Sub" atau "Kategori") tersedia
+    const resolveOrCreateCategory = async (rawCategory?: string): Promise<string | null> => {
+      const trimmed = rawCategory?.trim();
+      if (!trimmed) return null;
 
-    for (const catName of Array.from(newCategoriesToCreate)) {
-      const catSlug = slugify(catName);
+      if (trimmed.includes(">")) {
+        const parts = trimmed.split(">").map((p) => p.trim()).filter(Boolean);
+        if (parts.length >= 2) {
+          const parentName = parts[0];
+          const childName = parts[1];
+          const parentKey = parentName.toLowerCase();
+          let parentInfo = parentMap.get(parentKey);
+
+          if (!parentInfo) {
+            const pSlug = slugify(parentName);
+            const { data: createdParent, error: pErr } = await supabase
+              .from("categories")
+              .insert({ name: parentName, slug: pSlug, parent_id: null })
+              .select("id, name, slug")
+              .single();
+            if (!pErr && createdParent) {
+              parentInfo = createdParent;
+              parentMap.set(parentKey, createdParent);
+              anyCatMap.set(parentKey, {
+                id: createdParent.id,
+                name: createdParent.name,
+                parent_id: null,
+              });
+            }
+          }
+
+          if (parentInfo) {
+            const childKey = `${parentInfo.id}::${childName.toLowerCase()}`;
+            let childInfo = childMap.get(childKey);
+            if (!childInfo) {
+              const cBaseSlug = slugify(childName);
+              let { data: createdChild, error: cErr } = await supabase
+                .from("categories")
+                .insert({
+                  name: childName,
+                  slug: cBaseSlug,
+                  parent_id: parentInfo.id,
+                })
+                .select("id, name, parent_id")
+                .single();
+              if (cErr?.code === "23505") {
+                const retry = await supabase
+                  .from("categories")
+                  .insert({
+                    name: childName,
+                    slug: `${parentInfo.slug}-${cBaseSlug}`,
+                    parent_id: parentInfo.id,
+                  })
+                  .select("id, name, parent_id")
+                  .single();
+                createdChild = retry.data;
+                cErr = retry.error;
+              }
+              if (!cErr && createdChild) {
+                childInfo = {
+                  id: createdChild.id,
+                  name: createdChild.name,
+                  parent_id: parentInfo.id,
+                };
+                childMap.set(childKey, childInfo);
+                anyCatMap.set(childName.toLowerCase(), {
+                  id: createdChild.id,
+                  name: createdChild.name,
+                  parent_id: parentInfo.id,
+                });
+              }
+            }
+            return childInfo?.id || parentInfo.id;
+          }
+        }
+      }
+
+      const key = trimmed.toLowerCase();
+      const existing = anyCatMap.get(key);
+      if (existing) return existing.id;
+
+      const catSlug = slugify(trimmed);
       const { data: createdCat, error: insertCatErr } = await supabase
         .from("categories")
-        .insert({ name: catName, slug: catSlug })
+        .insert({ name: trimmed, slug: catSlug, parent_id: null })
         .select("id, name, slug")
         .single();
 
       if (!insertCatErr && createdCat) {
-        categoryMap.set(catName.toLowerCase(), {
+        parentMap.set(key, createdCat);
+        anyCatMap.set(key, {
           id: createdCat.id,
           name: createdCat.name,
+          parent_id: null,
         });
+        return createdCat.id;
+      }
+      return null;
+    };
+
+    const resolvedCategoryCache = new Map<string, string | null>();
+    for (const item of items) {
+      const key = item.categoryName?.trim() || "";
+      if (key && !resolvedCategoryCache.has(key)) {
+        const id = await resolveOrCreateCategory(key);
+        resolvedCategoryCache.set(key, id);
       }
     }
 
@@ -1426,9 +1674,10 @@ export async function bulkImportProductsAction(
       if (!cleanName) continue;
 
       const cleanSlug = item.slug ? slugify(item.slug) : "";
-      const catNameKey = item.categoryName?.trim().toLowerCase();
-      const targetCategoryId = catNameKey
-        ? categoryMap.get(catNameKey)?.id || null
+      const catRaw = item.categoryName?.trim() || "";
+      const catNameKey = catRaw.toLowerCase();
+      const targetCategoryId = catRaw
+        ? resolvedCategoryCache.get(catRaw) ?? null
         : null;
 
       const sourceUrl = (item.sourceUrl || "").trim();

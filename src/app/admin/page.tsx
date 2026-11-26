@@ -27,7 +27,7 @@ export default async function AdminDashboardPage() {
         .select(
           `
           *,
-          categories (id, name, slug),
+          categories (id, name, slug, parent_id),
           product_images (id, product_id, image_url, is_primary, order_index)
         `
         )

@@ -23,6 +23,11 @@ import {
 } from "lucide-react";
 import { Category, Product } from "@/types/database";
 import { formatIDR, cn } from "@/lib/utils";
+import {
+  buildCategoryTree,
+  getCategoryPathLabel,
+  getInclusiveCategoryIds,
+} from "@/lib/category-utils";
 import { useInquiryCart } from "@/context/InquiryCartContext";
 import VisualSearchModal from "@/components/VisualSearchModal";
 
@@ -312,14 +317,22 @@ export default function CatalogClient({
   }, []);
 
   const filteredAndSortedProducts = useMemo(() => {
+    const inclusiveCategoryIds =
+      selectedCategory !== "all" && selectedCategory !== "inquiry_cart"
+        ? getInclusiveCategoryIds(categories, selectedCategory)
+        : null;
+
     const filtered = products.filter((product) => {
       const matchesCategory =
         selectedCategory === "all"
           ? true
           : selectedCategory === "inquiry_cart"
           ? cartItems.some((ci) => ci.id === product.id)
-          : product.category_id === selectedCategory ||
-            product.categories?.slug === selectedCategory;
+          : Boolean(
+              (product.category_id &&
+                inclusiveCategoryIds?.has(product.category_id)) ||
+                product.categories?.slug === selectedCategory
+            );
 
       if (!matchesCategory) return false;
 
@@ -349,7 +362,11 @@ export default function CatalogClient({
 
       const matchesName = product.name.toLowerCase().includes(query);
       const matchesDesc = product.description?.toLowerCase().includes(query);
-      const matchesCategoryName = product.categories?.name
+      const matchesCategoryName = getCategoryPathLabel(
+        categories,
+        product.category_id,
+        product.categories?.name
+      )
         .toLowerCase()
         .includes(query);
 
@@ -430,28 +447,60 @@ export default function CatalogClient({
     return () => observer.disconnect();
   }, [hasMore, totalFiltered, visibleCount]);
 
-  // Hitung total produk per kategori untuk label filter
+  // Struktur pohon kategori 2-level dan hitungan inklusif untuk parent + sub-kategori
+  const categoryTree = useMemo(
+    () => buildCategoryTree(categories),
+    [categories]
+  );
+
+  const activeParentNode = useMemo(() => {
+    if (selectedCategory === "all" || selectedCategory === "inquiry_cart") {
+      return null;
+    }
+    return (
+      categoryTree.find(
+        ({ parent, children }) =>
+          parent.id === selectedCategory ||
+          parent.slug === selectedCategory ||
+          children.some(
+            (c) => c.id === selectedCategory || c.slug === selectedCategory
+          )
+      ) || null
+    );
+  }, [categoryTree, selectedCategory]);
+
+  // Hitung total produk per kategori (akumulasi ke kategori induk) untuk label filter
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {};
+    const catById = new Map(categories.map((c) => [c.id, c]));
+
     products.forEach((p) => {
       if (p.category_id) {
         counts[p.category_id] = (counts[p.category_id] || 0) + 1;
+        const cat = catById.get(p.category_id);
+        if (cat?.parent_id) {
+          counts[cat.parent_id] = (counts[cat.parent_id] || 0) + 1;
+          const parent = catById.get(cat.parent_id);
+          if (parent?.slug) {
+            counts[parent.slug] = (counts[parent.slug] || 0) + 1;
+          }
+        }
       }
       if (p.categories?.slug) {
         counts[p.categories.slug] = (counts[p.categories.slug] || 0) + 1;
       }
     });
     return counts;
-  }, [products]);
+  }, [products, categories]);
 
   const activeCategoryLabel = useMemo(() => {
     if (selectedCategory === "all") return "Semua Produk";
     if (selectedCategory === "inquiry_cart") return "Titipan Saya";
-    return (
-      categories.find(
-        (c) => c.id === selectedCategory || c.slug === selectedCategory
-      )?.name || "Kategori"
+    const matched = categories.find(
+      (c) => c.id === selectedCategory || c.slug === selectedCategory
     );
+    if (!matched) return "Kategori";
+    return getCategoryPathLabel(categories, matched.id, matched.name);
   }, [selectedCategory, categories]);
 
   const activePriceLabel = useMemo(() => {
@@ -551,40 +600,96 @@ export default function CatalogClient({
             </button>
           )}
 
-          {categories.map((cat) => {
-            const isSelected = selectedCategory === cat.id;
+          {categoryTree.map(({ parent, children }) => {
+            const isParentDirectlySelected =
+              selectedCategory === parent.id ||
+              selectedCategory === parent.slug;
+            const isChildSelected = children.some(
+              (c) => c.id === selectedCategory || c.slug === selectedCategory
+            );
+            const isExpanded =
+              children.length > 0 &&
+              (isParentDirectlySelected || isChildSelected);
             const catProductCount =
-              categoryCounts[cat.id] ||
-              (cat.slug ? categoryCounts[cat.slug] : 0) ||
+              categoryCounts[parent.id] ||
+              (parent.slug ? categoryCounts[parent.slug] : 0) ||
               0;
 
             return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => {
-                  handleSelectCategory(cat.id);
-                  if (isMobile) setIsMobileFilterOpen(false);
-                }}
-                className={cn(
-                  "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-medium transition-all",
-                  isSelected
-                    ? "bg-slate-900 text-white shadow-2xs"
-                    : "text-slate-700 hover:bg-slate-100"
-                )}
-              >
-                <span className="truncate">{cat.name}</span>
-                <span
+              <div key={parent.id} className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleSelectCategory(parent.id);
+                    if (isMobile && children.length === 0) {
+                      setIsMobileFilterOpen(false);
+                    }
+                  }}
                   className={cn(
-                    "ml-2 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold",
-                    isSelected
-                      ? "bg-white/20 text-white"
-                      : "bg-slate-100 text-slate-500"
+                    "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-medium transition-all",
+                    isParentDirectlySelected
+                      ? "bg-slate-900 text-white shadow-2xs"
+                      : isChildSelected
+                      ? "bg-slate-100 text-slate-900 font-semibold"
+                      : "text-slate-700 hover:bg-slate-100"
                   )}
                 >
-                  {catProductCount}
-                </span>
-              </button>
+                  <span className="truncate">{parent.name}</span>
+                  <span
+                    className={cn(
+                      "ml-2 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold",
+                      isParentDirectlySelected
+                        ? "bg-white/20 text-white"
+                        : "bg-slate-100 text-slate-500"
+                    )}
+                  >
+                    {catProductCount}
+                  </span>
+                </button>
+
+                {isExpanded && (
+                  <div className="ml-3 space-y-1 border-l-2 border-slate-200 pl-2.5">
+                    {children.map((child) => {
+                      const isSubSelected =
+                        selectedCategory === child.id ||
+                        selectedCategory === child.slug;
+                      const subCount =
+                        categoryCounts[child.id] ||
+                        (child.slug ? categoryCounts[child.slug] : 0) ||
+                        0;
+
+                      return (
+                        <button
+                          key={child.id}
+                          type="button"
+                          onClick={() => {
+                            handleSelectCategory(child.id);
+                            if (isMobile) setIsMobileFilterOpen(false);
+                          }}
+                          className={cn(
+                            "flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-all",
+                            isSubSelected
+                              ? "bg-slate-900 text-white shadow-2xs"
+                              : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                          )}
+                        >
+                          <span className="truncate">{child.name}</span>
+                          <span
+                            className={cn(
+                              "ml-2 shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold",
+                              isSubSelected
+                                ? "bg-white/20 text-white"
+                                : "bg-slate-100 text-slate-500"
+                            )}
+                          >
+                            {subCount}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>
@@ -906,30 +1011,78 @@ export default function CatalogClient({
                 <span>Titipan ({totalCount})</span>
               </button>
             )}
-            {categories.map((cat) => {
-              const isSelected = selectedCategory === cat.id;
+            {categoryTree.map(({ parent, children }) => {
+              const isParentActive =
+                selectedCategory === parent.id ||
+                selectedCategory === parent.slug ||
+                children.some(
+                  (c) =>
+                    c.id === selectedCategory || c.slug === selectedCategory
+                );
               const catProductCount =
-                categoryCounts[cat.id] ||
-                (cat.slug ? categoryCounts[cat.slug] : 0) ||
+                categoryCounts[parent.id] ||
+                (parent.slug ? categoryCounts[parent.slug] : 0) ||
                 0;
 
               return (
                 <button
-                  key={cat.id}
+                  key={parent.id}
                   type="button"
-                  onClick={() => setSelectedCategory(cat.id)}
+                  onClick={() => setSelectedCategory(parent.id)}
                   className={cn(
                     "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
-                    isSelected
+                    isParentActive
                       ? "bg-slate-900 text-white shadow-2xs"
                       : "border border-slate-200 bg-white text-slate-600"
                   )}
                 >
-                  {cat.name} ({catProductCount})
+                  {parent.name} ({catProductCount})
                 </button>
               );
             })}
           </div>
+          {activeParentNode && activeParentNode.children.length > 0 && (
+            <div className="mt-2 flex items-center gap-1.5 overflow-x-auto pb-1">
+              <button
+                type="button"
+                onClick={() => setSelectedCategory(activeParentNode.parent.id)}
+                className={cn(
+                  "shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition-all",
+                  selectedCategory === activeParentNode.parent.id ||
+                    selectedCategory === activeParentNode.parent.slug
+                    ? "bg-slate-800 text-white shadow-2xs"
+                    : "border border-slate-200 bg-slate-50 text-slate-600"
+                )}
+              >
+                Semua {activeParentNode.parent.name}
+              </button>
+              {activeParentNode.children.map((child) => {
+                const isSubActive =
+                  selectedCategory === child.id ||
+                  selectedCategory === child.slug;
+                const subCount =
+                  categoryCounts[child.id] ||
+                  (child.slug ? categoryCounts[child.slug] : 0) ||
+                  0;
+
+                return (
+                  <button
+                    key={child.id}
+                    type="button"
+                    onClick={() => setSelectedCategory(child.id)}
+                    className={cn(
+                      "shrink-0 rounded-full px-3 py-1 text-[11px] font-medium transition-all",
+                      isSubActive
+                        ? "bg-slate-800 text-white shadow-2xs"
+                        : "border border-slate-200 bg-slate-50 text-slate-600"
+                    )}
+                  >
+                    {child.name} ({subCount})
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Layout 2 Kolom (Desktop): Filter Sidebar Kiri + Daftar Produk Kanan */}
@@ -1083,7 +1236,11 @@ export default function CatalogClient({
                   {visibleProducts.map((product) => {
                     const coverUrl = getCoverImage(product);
                     const categoryName =
-                      product.categories?.name || "Koleksi Umum";
+                      getCategoryPathLabel(
+                        categories,
+                        product.category_id,
+                        product.categories?.name
+                      ) || "Koleksi Umum";
 
                     const isCardHighlighted = highlightedSlug === product.slug;
                     const inCart = isInCart(product.id);

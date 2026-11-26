@@ -20,6 +20,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import MultiImageUploader from "@/components/MultiImageUploader";
+import CategorySelectOptions from "@/components/CategorySelectOptions";
+import {
+  getParentCategories,
+  isCategoryOrParentSub200g,
+} from "@/lib/category-utils";
 import {
   saveProductAction,
   createCategoryAction,
@@ -36,7 +41,6 @@ import {
   extractJastipCalcMeta,
   extractSpecWeightGrams,
   computeJastipFinalPrice,
-  isSub200gCategory,
 } from "@/lib/jastip-calc";
 import { formatIDR, slugify } from "@/lib/utils";
 
@@ -110,6 +114,7 @@ export default function ProductForm({
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [newCategoryName, setNewCategoryName] = useState("");
+  const [newCategoryParentId, setNewCategoryParentId] = useState<string>("");
   const [isCreatingCategory, setIsCreatingCategory] = useState(false);
   const [showNewCategoryInput, setShowNewCategoryInput] = useState(false);
 
@@ -254,9 +259,9 @@ export default function ProductForm({
   }, [syncLatestFromServer]);
 
   const watchedCategoryId = watch("category_id");
-  const selectedCategory = categories.find((c) => c.id === watchedCategoryId);
-  const isFoodCategory = isSub200gCategory(
-    selectedCategory?.name || selectedCategory?.slug
+  const isFoodCategory = isCategoryOrParentSub200g(
+    categories,
+    watchedCategoryId
   );
 
   // Jika produk baru beralih ke kategori Food, default-kan berat ke 0 gram jika sebelumnya masih 1.000 gram default tas
@@ -313,7 +318,10 @@ export default function ProductForm({
   const handleCreateCategory = async () => {
     if (!newCategoryName.trim()) return;
     setIsCreatingCategory(true);
-    const res = await createCategoryAction(newCategoryName);
+    const res = await createCategoryAction(
+      newCategoryName,
+      newCategoryParentId || null
+    );
     setIsCreatingCategory(false);
 
     if (res.success && res.data) {
@@ -324,6 +332,7 @@ export default function ProductForm({
       setCategories((prev) => [...prev, created]);
       setValue("category_id", created.id);
       setNewCategoryName("");
+      setNewCategoryParentId("");
       setShowNewCategoryInput(false);
     } else {
       alert(res.error || "Gagal membuat kategori.");
@@ -998,30 +1007,85 @@ export default function ProductForm({
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
               >
                 <option value="">-- Tanpa Kategori --</option>
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
+                <CategorySelectOptions
+                  categories={categories}
+                  parentGroupOptionSuffix="(Umum)"
+                />
               </select>
 
               {showNewCategoryInput && (
-                <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
-                  <input
-                    type="text"
-                    value={newCategoryName}
-                    onChange={(e) => setNewCategoryName(e.target.value)}
-                    placeholder="Nama kategori..."
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    disabled={isCreatingCategory}
-                    onClick={handleCreateCategory}
-                    className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-                  >
-                    {isCreatingCategory ? "..." : "Tambah"}
-                  </button>
+                <div className="mt-2.5 space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/80 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      {newCategoryParentId ? "Sub-Kategori" : "Kategori Utama"}
+                    </span>
+                    <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-[11px] font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setNewCategoryParentId("")}
+                        className={`rounded-md px-2 py-0.5 transition ${
+                          !newCategoryParentId
+                            ? "bg-slate-900 text-white"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        Utama
+                      </button>
+                      <button
+                        type="button"
+                        disabled={getParentCategories(categories).length === 0}
+                        onClick={() => {
+                          const parents = getParentCategories(categories);
+                          if (!newCategoryParentId && parents[0]) {
+                            setNewCategoryParentId(parents[0].id);
+                          }
+                        }}
+                        className={`rounded-md px-2 py-0.5 transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                          newCategoryParentId
+                            ? "bg-slate-900 text-white"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        Sub-Kategori
+                      </button>
+                    </div>
+                  </div>
+
+                  {newCategoryParentId && (
+                    <select
+                      value={newCategoryParentId}
+                      onChange={(e) => setNewCategoryParentId(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-900 focus:outline-none"
+                    >
+                      {getParentCategories(categories).map((parent) => (
+                        <option key={parent.id} value={parent.id}>
+                          Induk: {parent.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      placeholder={
+                        newCategoryParentId
+                          ? "Nama sub-kategori..."
+                          : "Nama kategori..."
+                      }
+                      className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={isCreatingCategory || !newCategoryName.trim()}
+                      onClick={handleCreateCategory}
+                      className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      {isCreatingCategory ? "..." : "Tambah"}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

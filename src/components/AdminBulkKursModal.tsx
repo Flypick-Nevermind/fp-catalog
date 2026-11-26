@@ -17,9 +17,13 @@ import {
   DEFAULT_YUAN_MULTIPLIER,
   extractJastipCalcMeta,
   computeJastipFinalPrice,
-  isSub200gCategory,
 } from "@/lib/jastip-calc";
 import { bulkUpdateKursAction } from "@/app/actions/product";
+import CategorySelectOptions from "@/components/CategorySelectOptions";
+import {
+  getInclusiveCategoryIds,
+  isCategoryOrParentSub200g,
+} from "@/lib/category-utils";
 import { formatIDR } from "@/lib/utils";
 
 interface AdminBulkKursModalProps {
@@ -60,13 +64,18 @@ export default function AdminBulkKursModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  // Daftar produk yang memiliki data Harga Yuan (¥) sesuai filter kategori
+  // Daftar produk yang memiliki data Harga Yuan (¥) sesuai filter kategori (inklusif)
   const previewRows = useMemo(() => {
+    const inclusiveIds =
+      selectedCategoryId !== "all" && selectedCategoryId !== "uncategorized"
+        ? getInclusiveCategoryIds(categories, selectedCategoryId)
+        : null;
+
     return products
       .filter((p) => {
         if (selectedCategoryId === "all") return true;
         if (selectedCategoryId === "uncategorized") return !p.category_id;
-        return p.category_id === selectedCategoryId;
+        return Boolean(p.category_id && inclusiveIds?.has(p.category_id));
       })
       .map((product) => {
         const meta = extractJastipCalcMeta(product);
@@ -75,9 +84,10 @@ export default function AdminBulkKursModal({
           ? newWeightGrams
           : meta.weightGrams;
 
-        const productCat = categories.find((c) => c.id === product.category_id);
-        const isFood = isSub200gCategory(
-          productCat?.name || productCat?.slug || product.categories?.name
+        const isFood = isCategoryOrParentSub200g(
+          categories,
+          product.category_id,
+          product.categories?.name
         );
 
         const { chargeableKg, finalPrice } = computeJastipFinalPrice(
@@ -280,11 +290,10 @@ export default function AdminBulkKursModal({
                       className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 focus:border-sky-600 focus:outline-none"
                     >
                       <option value="all">Semua Kategori</option>
-                      {categories.map((cat) => (
-                        <option key={cat.id} value={cat.id}>
-                          Kategori: {cat.name}
-                        </option>
-                      ))}
+                      <CategorySelectOptions
+                        categories={categories}
+                        parentGroupOptionSuffix="(Semua)"
+                      />
                       <option value="uncategorized">Tanpa Kategori</option>
                     </select>
                   </div>
