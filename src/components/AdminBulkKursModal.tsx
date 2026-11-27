@@ -64,6 +64,16 @@ export default function AdminBulkKursModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const directCategoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    products.forEach((p) => {
+      if (p.category_id) {
+        counts[p.category_id] = (counts[p.category_id] || 0) + 1;
+      }
+    });
+    return counts;
+  }, [products]);
+
   // Daftar produk yang memiliki data Harga Yuan (¥) sesuai filter kategori (inklusif)
   const previewRows = useMemo(() => {
     const inclusiveIds =
@@ -292,7 +302,8 @@ export default function AdminBulkKursModal({
                       <option value="all">Semua Kategori</option>
                       <CategorySelectOptions
                         categories={categories}
-                        parentGroupOptionSuffix="(Semua)"
+                        directCounts={directCategoryCounts}
+                        selectedCategoryId={selectedCategoryId}
                       />
                       <option value="uncategorized">Tanpa Kategori</option>
                     </select>

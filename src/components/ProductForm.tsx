@@ -1009,7 +1009,7 @@ export default function ProductForm({
                 <option value="">-- Tanpa Kategori --</option>
                 <CategorySelectOptions
                   categories={categories}
-                  parentGroupOptionSuffix="(Umum)"
+                  selectedCategoryId={watchedCategoryId}
                 />
               </select>
 

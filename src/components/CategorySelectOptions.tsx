@@ -6,21 +6,25 @@ import { buildCategoryTree } from "@/lib/category-utils";
 
 interface CategorySelectOptionsProps {
   categories: Category[];
-  /** Label untuk opsi kategori induk di dalam optgroup (mis. "Semua Squishy" atau "Squishy (Umum)"). */
-  parentGroupOptionSuffix?: string;
-  /** Opsional peta jumlah produk per category_id (untuk tampilan filter). */
+  /** Jumlah produk langsung pada masing-masing category_id (tanpa akumulasi sub-kategori). */
+  directCounts?: Record<string, number>;
+  /** Opsional peta jumlah produk untuk ditampilkan di sebelah nama kategori. */
   counts?: Record<string, number>;
+  /** ID kategori yang sedang terpilih (menjaga opsi induk tetap tampil bila masih dipakai). */
+  selectedCategoryId?: string | null;
 }
 
 /**
  * Merender daftar <option> dan <optgroup> 2-level untuk elemen <select> kategori.
- * Kategori tanpa sub-kategori dirender sebagai <option> biasa;
- * kategori yang memiliki sub-kategori dirender sebagai <optgroup> agar terstruktur.
+ * Untuk kategori induk yang punya sub-kategori, opsi induk "(Umum)" hanya ditampilkan
+ * selama masih ada produk langsung di induk tersebut (atau sedang terpilih), dan otomatis
+ * hilang ketika semua produk sudah masuk ke sub-kategori.
  */
 export default function CategorySelectOptions({
   categories,
-  parentGroupOptionSuffix = "(Umum)",
+  directCounts,
   counts,
+  selectedCategoryId,
 }: CategorySelectOptionsProps) {
   const tree = buildCategoryTree(categories);
 
@@ -39,12 +43,18 @@ export default function CategorySelectOptions({
           );
         }
 
+        const directCount = directCounts?.[parent.id] ?? 0;
+        const showParentOption =
+          directCount > 0 || selectedCategoryId === parent.id;
+
         return (
           <optgroup key={parent.id} label={parent.name}>
-            <option value={parent.id}>
-              {parent.name} {parentGroupOptionSuffix}
-              {formatCount(parent.id)}
-            </option>
+            {showParentOption && (
+              <option value={parent.id}>
+                {parent.name} (Semua)
+                {counts ? ` (${directCount})` : ""}
+              </option>
+            )}
             {children.map((child) => (
               <option key={child.id} value={child.id}>
                 {child.name}

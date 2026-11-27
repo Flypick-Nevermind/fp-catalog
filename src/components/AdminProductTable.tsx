@@ -204,25 +204,32 @@ export default function AdminProductTable({
     [products]
   );
 
-  // Hitung jumlah produk per kategori (akumulasi untuk kategori induk) dan tanpa kategori
-  const { categoryCounts, uncategorizedCount } = useMemo(() => {
-    const counts: Record<string, number> = {};
-    let uncategorized = 0;
-    const catById = new Map(categories.map((c) => [c.id, c]));
+  // Hitung jumlah produk per kategori (langsung & akumulasi) serta tanpa kategori
+  const { categoryCounts, directCategoryCounts, uncategorizedCount } =
+    useMemo(() => {
+      const counts: Record<string, number> = {};
+      const directCounts: Record<string, number> = {};
+      let uncategorized = 0;
+      const catById = new Map(categories.map((c) => [c.id, c]));
 
-    products.forEach((p) => {
-      if (p.category_id) {
-        counts[p.category_id] = (counts[p.category_id] || 0) + 1;
-        const cat = catById.get(p.category_id);
-        if (cat?.parent_id) {
-          counts[cat.parent_id] = (counts[cat.parent_id] || 0) + 1;
+      products.forEach((p) => {
+        if (p.category_id) {
+          directCounts[p.category_id] = (directCounts[p.category_id] || 0) + 1;
+          counts[p.category_id] = (counts[p.category_id] || 0) + 1;
+          const cat = catById.get(p.category_id);
+          if (cat?.parent_id) {
+            counts[cat.parent_id] = (counts[cat.parent_id] || 0) + 1;
+          }
+        } else {
+          uncategorized += 1;
         }
-      } else {
-        uncategorized += 1;
-      }
-    });
-    return { categoryCounts: counts, uncategorizedCount: uncategorized };
-  }, [products, categories]);
+      });
+      return {
+        categoryCounts: counts,
+        directCategoryCounts: directCounts,
+        uncategorizedCount: uncategorized,
+      };
+    }, [products, categories]);
 
   const selectedCategoryLabel = useMemo(() => {
     if (categoryFilter === "all") return null;
@@ -809,7 +816,8 @@ export default function AdminProductTable({
                     <option value="">Pindah ke Kategori...</option>
                     <CategorySelectOptions
                       categories={categories}
-                      parentGroupOptionSuffix="(Umum)"
+                      directCounts={directCategoryCounts}
+                      selectedCategoryId={bulkCategoryId}
                     />
                     <option value="__NONE__">— Tanpa Kategori —</option>
                   </select>
@@ -922,8 +930,9 @@ export default function AdminProductTable({
                   )}
                   <CategorySelectOptions
                     categories={categories}
-                    parentGroupOptionSuffix="(Semua)"
+                    directCounts={directCategoryCounts}
                     counts={categoryCounts}
+                    selectedCategoryId={categoryFilter}
                   />
                 </select>
               </div>
