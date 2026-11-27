@@ -1527,6 +1527,9 @@ export default function CatalogClient({
         isOpen={isVisualSearchOpen}
         onClose={() => setIsVisualSearchOpen(false)}
         onSearchComplete={(previewUrl, matches) => {
+          setSelectedCategory("all");
+          setPriceRange("all");
+          setSearchQuery("");
           setVisualSearchResult({ previewUrl, matches });
           setIsVisualSearchOpen(false);
           setVisibleCount(ITEMS_PER_LOAD);

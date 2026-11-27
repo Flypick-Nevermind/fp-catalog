@@ -17,8 +17,9 @@ interface MatchRow {
 function filterRelevantMatches(
   rows: MatchRow[],
   minThreshold: number,
-  maxGapFromTop = 0.12,
-  maxResults = 12
+  maxGapFromTop = 0.09,
+  maxResults = 10,
+  maxConsecutiveDrop = 0.06
 ) {
   if (!rows || rows.length === 0) return [];
   const sorted = [...rows]
@@ -29,11 +30,24 @@ function filterRelevantMatches(
     .sort((a, b) => b.similarity - a.similarity);
 
   const topScore = sorted[0].similarity;
-  const dynamicFloor = Math.max(minThreshold, topScore - maxGapFromTop);
+  if (topScore < minThreshold) return [];
 
-  return sorted
-    .filter((item) => item.similarity >= dynamicFloor)
-    .slice(0, maxResults);
+  const dynamicFloor = Math.max(minThreshold, topScore - maxGapFromTop);
+  const results: MatchRow[] = [];
+
+  for (let i = 0; i < sorted.length && results.length < maxResults; i++) {
+    const item = sorted[i];
+    if (item.similarity < dynamicFloor) break;
+
+    // Deteksi drop-off tajam antar peringkat berurutan (memisahkan klaster produk asli vs noise warna/background)
+    if (i > 0 && sorted[i - 1].similarity - item.similarity > maxConsecutiveDrop) {
+      break;
+    }
+
+    results.push(item);
+  }
+
+  return results;
 }
 
 export async function POST(request: NextRequest) {
@@ -62,7 +76,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const clipThreshold = 0.70;
+      const clipThreshold = 0.72;
       const { data, error } = await supabasePublic.rpc(
         "match_products_by_clip",
         {
@@ -82,7 +96,10 @@ export async function POST(request: NextRequest) {
 
       const matches = filterRelevantMatches(
         (data as MatchRow[]) || [],
-        clipThreshold
+        clipThreshold,
+        0.09,
+        10,
+        0.06
       );
 
       return NextResponse.json({ matches, provider: "browser" });
@@ -135,7 +152,7 @@ export async function POST(request: NextRequest) {
         ? "match_products_by_clip"
         : "match_products_by_image";
 
-    const matchThreshold = provider === "selfhosted" ? 0.70 : 0.42;
+    const matchThreshold = provider === "selfhosted" ? 0.72 : 0.44;
 
     const { data, error } = await supabasePublic.rpc(rpcName, {
       query_embedding: formatVectorForPg(embedding),
@@ -153,7 +170,10 @@ export async function POST(request: NextRequest) {
 
     const matches = filterRelevantMatches(
       (data as MatchRow[]) || [],
-      matchThreshold
+      matchThreshold,
+      provider === "selfhosted" ? 0.09 : 0.11,
+      10,
+      0.06
     );
 
     return NextResponse.json({ matches, provider });
