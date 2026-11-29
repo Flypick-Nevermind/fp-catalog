@@ -11,8 +11,8 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   title: {
-    default: `${process.env.NEXT_PUBLIC_STORE_NAME || "FP Catalog"} — Katalog Produk Resmi`,
-    template: `%s | ${process.env.NEXT_PUBLIC_STORE_NAME || "FP Catalog"}`,
+    default: `${process.env.NEXT_PUBLIC_STORE_NAME || "FLYPICK"} — WE FLY. YOU PICK.`,
+    template: `%s | ${process.env.NEXT_PUBLIC_STORE_NAME || "FLYPICK"}`,
   },
   description:
     "Katalog produk modern dan responsif. Lihat spesifikasi lengkap dan pesan langsung melalui WhatsApp.",

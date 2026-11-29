@@ -78,7 +78,7 @@ interface CatalogClientProps {
 export default function CatalogClient({
   products,
   categories,
-  storeName = process.env.NEXT_PUBLIC_STORE_NAME || "FP Catalog",
+  storeName = process.env.NEXT_PUBLIC_STORE_NAME || "FLYPICK",
 }: CatalogClientProps) {
   const { addItem, isInCart, setIsDrawerOpen, totalCount, items: cartItems } =
     useInquiryCart();
@@ -790,7 +790,7 @@ export default function CatalogClient({
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/90 shadow-2xs backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <Link
-            href="/"
+            href="/catalog"
             onClick={handleResetCatalog}
             className="flex items-center gap-3 group"
           >
@@ -1510,6 +1510,12 @@ export default function CatalogClient({
                 <MessageCircle className="h-4 w-4 text-sky-600" />
                 Konsultasi Cepat via WA
               </span>
+              <Link
+                href="/"
+                className="font-semibold text-slate-700 underline-offset-4 hover:text-slate-900 hover:underline"
+              >
+                Tentang Kami
+              </Link>
             </div>
           </div>
 

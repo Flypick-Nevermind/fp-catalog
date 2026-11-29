@@ -278,7 +278,7 @@ export default async function ProductDetailPage({
       : Promise.resolve(null),
   ]);
 
-  const storeName = process.env.NEXT_PUBLIC_STORE_NAME || "FP Catalog";
+  const storeName = process.env.NEXT_PUBLIC_STORE_NAME || "FLYPICK";
   const attributes: ProductAttribute[] = getPublicAttributes(
     product.attributes
   );
@@ -296,7 +296,7 @@ export default async function ProductDetailPage({
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <BackToCatalogButton />
 
-          <Link href="/" className="flex items-center gap-2.5">
+          <Link href="/catalog" className="flex items-center gap-2.5">
             <div className="h-8 w-8 shrink-0 overflow-hidden rounded-lg shadow-2xs ring-1 ring-slate-200/80">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -319,8 +319,8 @@ export default async function ProductDetailPage({
           aria-label="Breadcrumb"
           className="mb-6 flex flex-wrap items-center gap-1.5 text-xs font-medium text-slate-500"
         >
-          <Link href="/" className="transition hover:text-slate-900">
-            Beranda
+          <Link href="/catalog" className="transition hover:text-slate-900">
+            Katalog
           </Link>
           <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
           {parentCategory?.name && (
@@ -486,7 +486,7 @@ export default async function ProductDetailPage({
                 </p>
               </div>
               <Link
-                href="/"
+                href="/catalog"
                 className="text-xs font-semibold text-slate-700 hover:text-slate-900 underline underline-offset-4"
               >
                 Lihat Semua

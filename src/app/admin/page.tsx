@@ -78,7 +78,7 @@ export default async function AdminDashboardPage() {
 
           <div className="flex items-center gap-3">
             <Link
-              href="/"
+              href="/catalog"
               target="_blank"
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
             >
