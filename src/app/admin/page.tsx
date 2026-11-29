@@ -1,9 +1,10 @@
 import React from "react";
 import Link from "next/link";
 import { unstable_noStore as noStore } from "next/cache";
-import { ExternalLink, LogOut, AlertCircle } from "lucide-react";
+import { ExternalLink, AlertCircle } from "lucide-react";
 import { createSupabaseAdmin } from "@/lib/supabase";
-import { logoutAdminAction } from "@/app/actions/auth";
+import { getAdminSession } from "@/app/actions/auth";
+import AdminProfileMenu from "@/components/AdminProfileMenu";
 import AdminProductTable from "@/components/AdminProductTable";
 import { Category, Product } from "@/types/database";
 
@@ -12,6 +13,7 @@ export const revalidate = 0;
 
 export default async function AdminDashboardPage() {
   noStore();
+  const session = await getAdminSession();
   let products: Product[] = [];
   let categories: Category[] = [];
   let dbError: string | null = null;
@@ -86,15 +88,7 @@ export default async function AdminDashboardPage() {
               <ExternalLink className="h-3.5 w-3.5" />
             </Link>
 
-            <form action={logoutAdminAction}>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50/60 px-3.5 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span>Keluar</span>
-              </button>
-            </form>
+            <AdminProfileMenu user={session?.user ?? null} />
           </div>
         </div>
       </header>
