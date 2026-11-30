@@ -20,40 +20,42 @@ export default async function EditProductPage({
   params,
 }: EditProductPageProps) {
   noStore();
-  const categoriesRes = await listAdminCategoriesAction();
+  const [categoriesRes, productRes] = await Promise.all([
+    listAdminCategoriesAction(),
+    getAdminProductByIdAction(params.id),
+  ]);
   const categories = categoriesRes.data || [];
-
-  const productRes = await getAdminProductByIdAction(params.id, categories);
   if (!productRes.success || !productRes.data) {
     notFound();
   }
 
-  return (
-    <div className="min-h-screen bg-slate-50 pb-16">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/admin"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
-            <div>
-              <h1 className="text-base font-bold text-slate-900">
-                Edit Produk
-              </h1>
-              <p className="text-xs text-slate-500">
-                Perbarui detail produk, harga, atau galeri foto
-              </p>
-            </div>
-          </div>
-        </div>
-      </header>
+  const categoriesMap = new Map(categories.map((c) => [c.id, c]));
+  const product = {
+    ...productRes.data,
+    categories:
+      productRes.data.category_id && categoriesMap.has(productRes.data.category_id)
+        ? categoriesMap.get(productRes.data.category_id) ?? null
+        : productRes.data.categories ?? null,
+  };
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <ProductForm initialData={productRes.data} categories={categories} />
-      </main>
+  return (
+    <div className="space-y-6 pb-12">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/admin"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:text-slate-900"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Kembali</span>
+          </Link>
+          <p className="text-xs text-slate-500">
+            Perbarui detail produk, harga jual, atau galeri foto
+          </p>
+        </div>
+      </div>
+
+      <ProductForm initialData={product} categories={categories} />
     </div>
   );
 }

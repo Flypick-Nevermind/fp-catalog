@@ -121,3 +121,21 @@ export function computeMaxAgeFromIso(
     ? diffSeconds
     : fallbackSeconds;
 }
+
+/**
+ * Mengecek apakah payload JWT memiliki `exp` yang masih berlaku (tanpa network call).
+ * Verifikasi signature tetap dilakukan oleh backend pada request API & Server Components.
+ */
+export function isJwtNotExpired(token: string, skewSeconds = 30): boolean {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return false;
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const payload = JSON.parse(atob(padded)) as { exp?: number };
+    if (typeof payload.exp !== "number") return false;
+    return payload.exp > Math.floor(Date.now() / 1000) + skewSeconds;
+  } catch {
+    return false;
+  }
+}

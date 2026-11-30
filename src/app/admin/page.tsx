@@ -16,14 +16,24 @@ export default async function AdminDashboardPage() {
   let apiError: string | null = null;
 
   try {
-    const categoriesRes = await listAdminCategoriesAction();
-    categories = categoriesRes.data || [];
+    const [categoriesRes, productsRes] = await Promise.all([
+      listAdminCategoriesAction(),
+      listAdminProductsAction(),
+    ]);
 
-    const productsRes = await listAdminProductsAction(categories);
+    categories = categoriesRes.data || [];
+    const categoriesMap = new Map(categories.map((c) => [c.id, c]));
+
     if (!productsRes.success) {
       apiError = productsRes.error || "Gagal memuat produk dari server.";
     } else {
-      products = productsRes.data || [];
+      products = (productsRes.data || []).map((p) => ({
+        ...p,
+        categories:
+          p.category_id && categoriesMap.has(p.category_id)
+            ? categoriesMap.get(p.category_id) ?? null
+            : p.categories ?? null,
+      }));
     }
   } catch (err) {
     apiError =

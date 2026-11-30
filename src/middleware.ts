@@ -3,6 +3,7 @@ import {
   ADMIN_COOKIE_NAME,
   ADMIN_REFRESH_COOKIE_NAME,
   computeMaxAgeFromIso,
+  isJwtNotExpired,
   refreshAccessTokenWithBackend,
   verifyAccessTokenWithBackend,
 } from "@/lib/auth-token";
@@ -14,15 +15,10 @@ export async function middleware(request: NextRequest) {
     const accessToken = request.cookies.get(ADMIN_COOKIE_NAME)?.value;
     const refreshToken = request.cookies.get(ADMIN_REFRESH_COOKIE_NAME)?.value;
 
-    let isAuthenticated = false;
+    let isAuthenticated = Boolean(accessToken && isJwtNotExpired(accessToken));
     let refreshedAccessToken: string | null = null;
     let refreshedExpiresAt: string | undefined;
     let rotatedRefreshToken: string | null = null;
-
-    if (accessToken) {
-      const verified = await verifyAccessTokenWithBackend(accessToken);
-      isAuthenticated = Boolean(verified);
-    }
 
     if (!isAuthenticated && refreshToken) {
       const refreshed = await refreshAccessTokenWithBackend(refreshToken);

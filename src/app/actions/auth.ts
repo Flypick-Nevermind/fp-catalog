@@ -1,5 +1,6 @@
 "use server";
 
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getApiBaseUrl, parseApiResponse } from "@/lib/api-client";
@@ -117,7 +118,7 @@ export async function logoutAdminAction() {
   redirect("/admin/login");
 }
 
-export async function getAdminSession(): Promise<AdminSession | null> {
+const resolveAdminSession = cache(async (): Promise<AdminSession | null> => {
   const cookieStore = cookies();
   const accessToken = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
 
@@ -176,6 +177,10 @@ export async function getAdminSession(): Promise<AdminSession | null> {
       display_name: verified.display_name,
     },
   };
+});
+
+export async function getAdminSession(): Promise<AdminSession | null> {
+  return resolveAdminSession();
 }
 
 export async function verifyAdminSession(): Promise<boolean> {

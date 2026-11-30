@@ -836,20 +836,6 @@ export default function CatalogClient({
                   <X className="h-4 w-4" />
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => setIsVisualSearchOpen(true)}
-                aria-label="Cari produk dengan gambar"
-                title="Cari pakai foto"
-                className={cn(
-                  "absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 transition",
-                  visualSearchResult
-                    ? "bg-emerald-100 text-emerald-700"
-                    : "text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
-                )}
-              >
-                <Camera className="h-4 w-4" />
-              </button>
             </div>
 
             {totalCount > 0 && (
@@ -1528,20 +1514,6 @@ export default function CatalogClient({
           </div>
         </div>
       </footer>
-
-      <VisualSearchModal
-        isOpen={isVisualSearchOpen}
-        onClose={() => setIsVisualSearchOpen(false)}
-        onSearchComplete={(previewUrl, matches) => {
-          setSelectedCategory("all");
-          setPriceRange("all");
-          setSearchQuery("");
-          setVisualSearchResult({ previewUrl, matches });
-          setIsVisualSearchOpen(false);
-          setVisibleCount(ITEMS_PER_LOAD);
-          scrollToCatalogTop();
-        }}
-      />
     </div>
   );
 }
