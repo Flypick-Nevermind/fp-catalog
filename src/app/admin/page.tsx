@@ -2,6 +2,7 @@ import React from "react";
 import { unstable_noStore as noStore } from "next/cache";
 import { AlertCircle } from "lucide-react";
 import { createSupabaseAdmin } from "@/lib/supabase";
+import { listAdminCategoriesAction } from "@/app/actions/categories";
 import AdminProductTable from "@/components/AdminProductTable";
 import { Category, Product } from "@/types/database";
 
@@ -16,32 +17,27 @@ export default async function AdminDashboardPage() {
 
   try {
     const supabase = createSupabaseAdmin();
-    const [
-      { data: productsData, error: productsErr },
-      { data: categoriesData },
-    ] = await Promise.all([
-      supabase
-        .from("products")
-        .select(
-          `
+    const [{ data: productsData, error: productsErr }, categoriesRes] =
+      await Promise.all([
+        supabase
+          .from("products")
+          .select(
+            `
           *,
           categories (id, name, slug, parent_id),
           product_images (id, product_id, image_url, is_primary, order_index)
         `
-        )
-        .order("created_at", { ascending: true })
-        .order("id", { ascending: true }),
-      supabase
-        .from("categories")
-        .select("*")
-        .order("name", { ascending: true }),
-    ]);
+          )
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true }),
+        listAdminCategoriesAction(),
+      ]);
 
     if (productsErr) {
       dbError = productsErr.message;
     } else {
       products = (productsData as Product[]) || [];
-      categories = (categoriesData as Category[]) || [];
+      categories = categoriesRes.data || [];
     }
   } catch (err) {
     dbError =

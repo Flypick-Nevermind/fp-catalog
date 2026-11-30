@@ -17,7 +17,7 @@ import {
   createCategoryAction,
   updateCategoryAction,
   deleteCategoryAction,
-} from "@/app/actions/product";
+} from "@/app/actions/categories";
 import {
   buildCategoryTree,
   getParentCategories,
@@ -41,7 +41,6 @@ export default function AdminCategoryManager({
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
-  const [editingParentId, setEditingParentId] = useState<string>("");
   const [isUpdating, setIsUpdating] = useState(false);
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -87,7 +86,6 @@ export default function AdminCategoryManager({
     setConfirmDeleteId(null);
     setEditingId(cat.id);
     setEditingName(cat.name);
-    setEditingParentId(cat.parent_id || "");
   };
 
   const handleSaveEdit = async (categoryId: string) => {
@@ -95,11 +93,7 @@ export default function AdminCategoryManager({
 
     setErrorMsg(null);
     setIsUpdating(true);
-    const res = await updateCategoryAction(
-      categoryId,
-      editingName,
-      editingParentId || null
-    );
+    const res = await updateCategoryAction(categoryId, editingName);
     setIsUpdating(false);
 
     if (!res.success) {
@@ -109,7 +103,6 @@ export default function AdminCategoryManager({
 
     setEditingId(null);
     setEditingName("");
-    setEditingParentId("");
     router.refresh();
   };
 
@@ -318,24 +311,6 @@ export default function AdminCategoryManager({
                                 }}
                                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
                               />
-                              {!hasChildren && (
-                                <select
-                                  value={editingParentId}
-                                  onChange={(e) =>
-                                    setEditingParentId(e.target.value)
-                                  }
-                                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-slate-900 focus:outline-none sm:w-44"
-                                >
-                                  <option value="">Kategori Utama</option>
-                                  {parentCategories
-                                    .filter((p) => p.id !== cat.id)
-                                    .map((p) => (
-                                      <option key={p.id} value={p.id}>
-                                        Sub dari: {p.name}
-                                      </option>
-                                    ))}
-                                </select>
-                              )}
                               <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"

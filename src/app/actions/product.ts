@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createSupabaseAdmin } from "@/lib/supabase";
 import { verifyAdminSession } from "@/app/actions/auth";
+import { listAdminCategoriesAction } from "@/app/actions/categories";
 import { slugify } from "@/lib/utils";
 import {
   generateClipEmbeddingsMap,
@@ -88,10 +89,7 @@ export async function getLatestProductAndCategoriesAction(
 
     const supabase = createSupabaseAdmin();
 
-    const categoriesPromise = supabase
-      .from("categories")
-      .select("*")
-      .order("name", { ascending: true });
+    const categoriesPromise = listAdminCategoriesAction();
 
     const productPromise = productId
       ? supabase
@@ -107,14 +105,14 @@ export async function getLatestProductAndCategoriesAction(
           .single()
       : Promise.resolve({ data: null, error: null });
 
-    const [{ data: categoriesData }, { data: productData }] =
+    const [categoriesRes, { data: productData }] =
       await Promise.all([categoriesPromise, productPromise]);
 
     return {
       success: true,
       data: {
         product: (productData as Product) || null,
-        categories: (categoriesData as Category[]) || [],
+        categories: categoriesRes.data || [],
       },
     };
   } catch (err) {
@@ -696,297 +694,6 @@ export async function duplicateProductAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : "Gagal menduplikasi produk.",
-    };
-  }
-}
-
-/**
- * Membuat kategori baru (atau sub-kategori jika parentId diisi) secara cepat.
- */
-export async function createCategoryAction(
-  name: string,
-  parentId?: string | null
-): Promise<
-  ActionResponse<{
-    id: string;
-    name: string;
-    slug: string;
-    parent_id: string | null;
-  }>
-> {
-  try {
-    const isAdmin = await verifyAdminSession();
-    if (!isAdmin) {
-      return { success: false, error: "Akses ditolak." };
-    }
-
-    const trimmedName = name.trim();
-    if (trimmedName.length < 2) {
-      return { success: false, error: "Nama kategori minimal 2 karakter." };
-    }
-
-    const normalizedParentId = parentId?.trim() || null;
-    const supabase = createSupabaseAdmin();
-
-    let parentSlug: string | null = null;
-    if (normalizedParentId) {
-      const { data: parentRow, error: parentErr } = await supabase
-        .from("categories")
-        .select("id, slug, parent_id")
-        .eq("id", normalizedParentId)
-        .single();
-
-      if (parentErr || !parentRow) {
-        return {
-          success: false,
-          error: "Kategori induk yang dipilih tidak ditemukan.",
-        };
-      }
-      if (parentRow.parent_id) {
-        return {
-          success: false,
-          error:
-            "Maksimal 2 level kategori. Pilih kategori utama sebagai induk.",
-        };
-      }
-      parentSlug = parentRow.slug;
-    }
-
-    const baseSlug = slugify(trimmedName);
-    let { data, error } = await supabase
-      .from("categories")
-      .insert({
-        name: trimmedName,
-        slug: baseSlug,
-        parent_id: normalizedParentId,
-      })
-      .select("id, name, slug, parent_id")
-      .single();
-
-    // Jika slug bentrok dengan kategori lain dan ini sub-kategori, coba prefix slug induknya
-    if (error?.code === "23505" && parentSlug) {
-      const scopedSlug = `${parentSlug}-${baseSlug}`;
-      const retry = await supabase
-        .from("categories")
-        .insert({
-          name: trimmedName,
-          slug: scopedSlug,
-          parent_id: normalizedParentId,
-        })
-        .select("id, name, slug, parent_id")
-        .single();
-      data = retry.data;
-      error = retry.error;
-    }
-
-    if (error || !data) {
-      if (error?.code === "23505") {
-        return { success: false, error: "Kategori tersebut sudah ada." };
-      }
-      throw new Error(error?.message || "Gagal menambahkan kategori.");
-    }
-
-    revalidatePath("/", "layout");
-    revalidatePath("/admin", "layout");
-    revalidatePath("/admin/products/new");
-
-    return { success: true, data };
-  } catch (err) {
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : "Gagal membuat kategori.",
-    };
-  }
-}
-
-/**
- * Mengubah nama, slug, dan opsional parent_id kategori yang sudah ada.
- */
-export async function updateCategoryAction(
-  categoryId: string,
-  newName: string,
-  parentId?: string | null
-): Promise<
-  ActionResponse<{
-    id: string;
-    name: string;
-    slug: string;
-    parent_id: string | null;
-  }>
-> {
-  try {
-    const isAdmin = await verifyAdminSession();
-    if (!isAdmin) {
-      return { success: false, error: "Akses ditolak." };
-    }
-
-    const trimmedName = newName.trim();
-    if (trimmedName.length < 2) {
-      return { success: false, error: "Nama kategori minimal 2 karakter." };
-    }
-
-    const supabase = createSupabaseAdmin();
-
-    const updatePayload: {
-      name: string;
-      slug: string;
-      parent_id?: string | null;
-    } = {
-      name: trimmedName,
-      slug: slugify(trimmedName),
-    };
-
-    if (parentId !== undefined) {
-      const normalizedParentId = parentId?.trim() || null;
-      if (normalizedParentId === categoryId) {
-        return {
-          success: false,
-          error: "Kategori tidak dapat menjadi induk bagi dirinya sendiri.",
-        };
-      }
-
-      if (normalizedParentId) {
-        // Pastikan kategori ini tidak punya anak (maks 2 level)
-        const { count: childCount } = await supabase
-          .from("categories")
-          .select("id", { count: "exact", head: true })
-          .eq("parent_id", categoryId);
-
-        if ((childCount || 0) > 0) {
-          return {
-            success: false,
-            error:
-              "Kategori ini masih memiliki sub-kategori sehingga tidak bisa dijadikan sub-kategori.",
-          };
-        }
-
-        const { data: parentRow } = await supabase
-          .from("categories")
-          .select("id, parent_id")
-          .eq("id", normalizedParentId)
-          .single();
-
-        if (!parentRow) {
-          return {
-            success: false,
-            error: "Kategori induk yang dipilih tidak ditemukan.",
-          };
-        }
-        if (parentRow.parent_id) {
-          return {
-            success: false,
-            error:
-              "Maksimal 2 level kategori. Pilih kategori utama sebagai induk.",
-          };
-        }
-      }
-
-      updatePayload.parent_id = normalizedParentId;
-    }
-
-    const { data, error } = await supabase
-      .from("categories")
-      .update(updatePayload)
-      .eq("id", categoryId)
-      .select("id, name, slug, parent_id")
-      .single();
-
-    if (error || !data) {
-      if (error?.code === "23505") {
-        return {
-          success: false,
-          error: "Nama/slug kategori tersebut sudah digunakan.",
-        };
-      }
-      throw new Error(error?.message || "Gagal memperbarui kategori.");
-    }
-
-    revalidatePath("/", "layout");
-    revalidatePath("/admin", "layout");
-    revalidatePath("/admin/products/new");
-
-    return { success: true, data };
-  } catch (err) {
-    return {
-      success: false,
-      error:
-        err instanceof Error ? err.message : "Gagal memperbarui kategori.",
-    };
-  }
-}
-
-/**
- * Menghapus kategori (produk di dalamnya akan otomatis menjadi 'Tanpa Kategori').
- * Mencegah penghapusan kategori induk jika masih memiliki sub-kategori.
- */
-export async function deleteCategoryAction(
-  categoryId: string
-): Promise<ActionResponse> {
-  try {
-    const isAdmin = await verifyAdminSession();
-    if (!isAdmin) {
-      return { success: false, error: "Akses ditolak." };
-    }
-
-    const supabase = createSupabaseAdmin();
-
-    // 0. Pastikan kategori ini tidak masih memiliki sub-kategori
-    const { count: childCount, error: childErr } = await supabase
-      .from("categories")
-      .select("id", { count: "exact", head: true })
-      .eq("parent_id", categoryId);
-
-    if (childErr) {
-      throw new Error(childErr.message);
-    }
-
-    if ((childCount || 0) > 0) {
-      return {
-        success: false,
-        error:
-          "Kategori induk ini masih memiliki sub-kategori. Hapus atau pindahkan sub-kategorinya terlebih dahulu.",
-      };
-    }
-
-    // 1. Lepaskan relasi produk dari kategori ini terlebih dahulu (jadikan Tanpa Kategori)
-    //    agar tidak terblokir Foreign Key Constraint jika DB belum memakai ON DELETE SET NULL.
-    const { error: unlinkError } = await supabase
-      .from("products")
-      .update({ category_id: null })
-      .eq("category_id", categoryId);
-
-    if (unlinkError) {
-      throw new Error(
-        `Gagal melepaskan produk dari kategori: ${unlinkError.message}`
-      );
-    }
-
-    // 2. Hapus kategori dan pastikan baris benar-benar terhapus
-    const { data: deletedRows, error } = await supabase
-      .from("categories")
-      .delete()
-      .eq("id", categoryId)
-      .select("id");
-
-    if (error) {
-      throw new Error(error.message);
-    }
-
-    if (!deletedRows || deletedRows.length === 0) {
-      throw new Error(
-        "Kategori gagal dihapus atau tidak ditemukan di database."
-      );
-    }
-
-    revalidatePath("/", "layout");
-    revalidatePath("/admin", "layout");
-    revalidatePath("/admin/products/new");
-
-    return { success: true };
-  } catch (err) {
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : "Gagal menghapus kategori.",
     };
   }
 }
