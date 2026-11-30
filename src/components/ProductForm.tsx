@@ -220,11 +220,8 @@ export default function ProductForm({
     [initialData?.id, reset]
   );
 
-  // Jalankan sinkronisasi saat halaman pertama kali dibuka, saat kembali ke tab browser,
-  // dan polling ringan setiap 5 detik untuk kolaborasi multi-user
+  // Sinkronisasi daftar kategori & data produk hanya saat kembali fokus ke tab browser
   useEffect(() => {
-    syncLatestFromServer(true);
-
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === "visible") {
         syncLatestFromServer(false);
@@ -234,16 +231,9 @@ export default function ProductForm({
     window.addEventListener("focus", handleVisibilityOrFocus);
     document.addEventListener("visibilitychange", handleVisibilityOrFocus);
 
-    const interval = setInterval(() => {
-      if (document.visibilityState === "visible") {
-        syncLatestFromServer(false);
-      }
-    }, 5000);
-
     return () => {
       window.removeEventListener("focus", handleVisibilityOrFocus);
       document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
-      clearInterval(interval);
     };
   }, [syncLatestFromServer]);
 
@@ -348,6 +338,9 @@ export default function ProductForm({
 
     if (!response.success) {
       setServerError(response.error || "Gagal menyimpan produk.");
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
       return;
     }
 
@@ -359,8 +352,22 @@ export default function ProductForm({
     router.refresh();
   };
 
+  const onInvalid = (fieldErrors: Record<string, unknown>) => {
+    const firstKey = Object.keys(fieldErrors)[0];
+    const firstErr = firstKey
+      ? (fieldErrors[firstKey] as { message?: string } | undefined)
+      : undefined;
+    setServerError(
+      firstErr?.message ||
+        "Mohon periksa kembali isian form (pastikan nama, harga, dan minimal 1 foto sudah valid)."
+    );
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+    <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6">
       {/* Bar Sinkronisasi Multi-User */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600 shadow-2xs">
         <div className="flex items-center gap-2">
@@ -741,6 +748,12 @@ export default function ProductForm({
             </div>
 
             <hr className="border-slate-200" />
+
+            {serverError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                {serverError}
+              </div>
+            )}
 
             {/* Action Buttons */}
             <div className="flex flex-col gap-2.5">

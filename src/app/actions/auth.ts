@@ -10,7 +10,9 @@ import {
   AdminUser,
   LoginResponseData,
   computeMaxAgeFromIso,
+  decodeJwtUser,
   extractCookieValue,
+  isJwtNotExpired,
   refreshAccessTokenWithBackend,
   verifyAccessTokenWithBackend,
 } from "@/lib/auth-token";
@@ -122,17 +124,10 @@ const resolveAdminSession = cache(async (): Promise<AdminSession | null> => {
   const cookieStore = cookies();
   const accessToken = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
 
-  if (accessToken) {
-    const verified = await verifyAccessTokenWithBackend(accessToken);
-    if (verified) {
-      return {
-        accessToken,
-        user: {
-          email: verified.email,
-          role: verified.role,
-          display_name: verified.display_name,
-        },
-      };
+  if (accessToken && isJwtNotExpired(accessToken)) {
+    const user = decodeJwtUser(accessToken);
+    if (user) {
+      return { accessToken, user };
     }
   }
 
@@ -146,8 +141,10 @@ const resolveAdminSession = cache(async (): Promise<AdminSession | null> => {
     return null;
   }
 
-  const verified = await verifyAccessTokenWithBackend(refreshed.accessToken);
-  if (!verified) {
+  const user =
+    decodeJwtUser(refreshed.accessToken) ||
+    (await verifyAccessTokenWithBackend(refreshed.accessToken));
+  if (!user) {
     return null;
   }
 
@@ -172,9 +169,9 @@ const resolveAdminSession = cache(async (): Promise<AdminSession | null> => {
   return {
     accessToken: refreshed.accessToken,
     user: {
-      email: verified.email,
-      role: verified.role,
-      display_name: verified.display_name,
+      email: user.email,
+      role: user.role,
+      display_name: user.display_name,
     },
   };
 });

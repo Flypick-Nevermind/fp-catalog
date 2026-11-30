@@ -124,18 +124,43 @@ export function computeMaxAgeFromIso(
 
 /**
  * Mengecek apakah payload JWT memiliki `exp` yang masih berlaku (tanpa network call).
- * Verifikasi signature tetap dilakukan oleh backend pada request API & Server Components.
+ * Verifikasi signature tetap dilakukan oleh backend pada request API.
  */
 export function isJwtNotExpired(token: string, skewSeconds = 30): boolean {
+  const payload = decodeJwtPayload(token);
+  if (!payload || typeof payload.exp !== "number") return false;
+  return payload.exp > Math.floor(Date.now() / 1000) + skewSeconds;
+}
+
+interface JwtPayload {
+  exp?: number;
+  email?: string;
+  role?: string;
+  display?: string;
+  display_name?: string;
+}
+
+function decodeJwtPayload(token: string): JwtPayload | null {
   try {
     const parts = token.split(".");
-    if (parts.length !== 3) return false;
+    if (parts.length !== 3) return null;
     const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
     const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
-    const payload = JSON.parse(atob(padded)) as { exp?: number };
-    if (typeof payload.exp !== "number") return false;
-    return payload.exp > Math.floor(Date.now() / 1000) + skewSeconds;
+    return JSON.parse(atob(padded)) as JwtPayload;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/**
+ * Mengambil informasi user (`email`, `role`, `display_name`) langsung dari payload JWT.
+ */
+export function decodeJwtUser(token: string): AdminUser | null {
+  const payload = decodeJwtPayload(token);
+  if (!payload || !payload.email || !payload.role) return null;
+  return {
+    email: payload.email,
+    role: payload.role,
+    display_name: payload.display_name || payload.display || payload.email,
+  };
 }
