@@ -6,9 +6,101 @@
   html {
     scroll-behavior: smooth;
   }
-  body {
-    @apply bg-slate-50 text-slate-900 antialiased;
+  html.dark {
+    color-scheme: dark;
   }
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100;
+  }
+}
+
+/* Global Dark Mode surface, text, and border adjustments */
+html.dark .bg-white {
+  background-color: rgb(15 23 42);
+}
+html.dark .bg-white\/95 {
+  background-color: rgb(15 23 42 / 0.95);
+}
+html.dark .bg-white\/90 {
+  background-color: rgb(15 23 42 / 0.9);
+}
+html.dark .bg-white\/85 {
+  background-color: rgb(15 23 42 / 0.85);
+}
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/50,
+html.dark .bg-slate-50\/40,
+html.dark .bg-slate-50\/90 {
+  background-color: rgb(2 6 23);
+}
+html.dark .bg-slate-50\/80,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/60 {
+  background-color: rgb(15 23 42 / 0.7);
+}
+html.dark .bg-slate-100 {
+  background-color: rgb(30 41 59);
+}
+html.dark .text-slate-900 {
+  color: rgb(248 250 252);
+}
+html.dark .text-slate-800 {
+  color: rgb(241 245 249);
+}
+html.dark .text-slate-700 {
+  color: rgb(226 232 240);
+}
+html.dark .text-slate-600 {
+  color: rgb(203 213 225);
+}
+html.dark .text-slate-500 {
+  color: rgb(148 163 184);
+}
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/90 {
+  border-color: rgb(51 65 85);
+}
+html.dark .border-slate-300 {
+  border-color: rgb(71 85 105);
+}
+html.dark .border-slate-100 {
+  border-color: rgb(30 41 59);
+}
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgb(30 41 59);
+}
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-50\/70:hover,
+html.dark .hover\:bg-slate-100:hover {
+  background-color: rgb(30 41 59);
+}
+html.dark .hover\:text-slate-900:hover,
+html.dark .hover\:text-slate-700:hover {
+  color: rgb(248 250 252);
+}
+html.dark .text-\[\#0E0F12\]:not(.bg-\[\#00F0FF\]) {
+  color: rgb(241 245 249);
+}
+html.dark .text-\[\#0E0F12\]\/80,
+html.dark .text-\[\#0E0F12\]\/70 {
+  color: rgb(203 213 225);
+}
+html.dark .text-\[\#0E0F12\]\/60,
+html.dark .text-\[\#0E0F12\]\/40 {
+  color: rgb(148 163 184);
+}
+html.dark .text-\[\#2323FF\] {
+  color: #00f0ff;
+}
+html.dark .bg-\[\#FFF8E1\]\/60 {
+  background-color: rgb(30 41 59 / 0.85);
+}
+html.dark .border-\[\#2323FF\]\/15,
+html.dark .border-\[\#2323FF\]\/10,
+html.dark .border-\[\#0E0F12\]\/10 {
+  border-color: rgb(51 65 85);
 }
 
 @keyframes fadeUpIn {

@@ -23,6 +23,7 @@ import ProductGallery from "@/components/ProductGallery";
 import ProductDetailActions from "@/components/ProductDetailActions";
 import ShareProductButton from "@/components/ShareProductButton";
 import BackToCatalogButton from "@/components/BackToCatalogButton";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 import { Category, Product, ProductAttribute } from "@/types/database";
 import { getPublicAttributes } from "@/lib/jastip-calc";
 import { formatIDR } from "@/lib/utils";
@@ -241,25 +242,28 @@ export default async function ProductDetailPage({
     .filter(Boolean);
 
   return (
-    <div className="min-h-screen bg-slate-50/60 pb-24">
+    <div className="min-h-screen bg-slate-50/60 pb-24 dark:bg-slate-950">
       {/* Header Navigasi */}
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <BackToCatalogButton />
 
-          <Link href="/catalog" className="flex items-center gap-2.5">
-            <div className="h-8 w-8 shrink-0 overflow-hidden rounded-lg shadow-2xs ring-1 ring-slate-200/80">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/assets/flypick-logo.png"
-                alt={storeName}
-                className="h-full w-full object-cover"
-              />
-            </div>
-            <span className="text-sm font-bold tracking-tight text-slate-900">
-              {storeName}
-            </span>
-          </Link>
+          <div className="flex items-center gap-3">
+            <ThemeToggleButton />
+            <Link href="/catalog" className="flex items-center gap-2.5">
+              <div className="h-8 w-8 shrink-0 overflow-hidden rounded-lg shadow-2xs ring-1 ring-slate-200/80">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/assets/flypick-logo.png"
+                  alt={storeName}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <span className="text-sm font-bold tracking-tight text-slate-900">
+                {storeName}
+              </span>
+            </Link>
+          </div>
         </div>
       </header>
 

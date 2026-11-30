@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { AdminUser } from "@/lib/auth-token";
 import AdminProfileMenu from "@/components/AdminProfileMenu";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 
 interface AdminShellProps {
   user: AdminUser | null;
@@ -250,7 +251,10 @@ export default function AdminShell({ user, children }: AdminShellProps) {
             </h1>
           </div>
 
-          <AdminProfileMenu user={user} />
+          <div className="flex items-center gap-2.5">
+            <ThemeToggleButton />
+            <AdminProfileMenu user={user} />
+          </div>
         </header>
 
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">

@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Loader2, ArrowLeft, ShieldAlert } from "lucide-react";
 import { loginAdminAction } from "@/app/actions/auth";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 
 function AdminLoginForm() {
   const searchParams = useSearchParams();
@@ -134,7 +135,10 @@ function AdminLoginForm() {
 
 export default function AdminLoginPage() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4">
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4">
+      <div className="absolute right-4 top-4 sm:right-6 sm:top-6">
+        <ThemeToggleButton />
+      </div>
       <Suspense
         fallback={
           <div className="flex items-center gap-2 text-sm text-slate-500">

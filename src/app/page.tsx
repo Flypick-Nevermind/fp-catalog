@@ -25,6 +25,7 @@ import {
   fetchPublicCategories,
 } from "@/lib/public-api";
 import { buildCategoryTree } from "@/lib/category-utils";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 import {
   Reveal,
   CountUp,
@@ -128,10 +129,10 @@ export default async function HomePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#FFF8E1] text-[#0E0F12]">
+    <div className="min-h-screen bg-[#FFF8E1] text-[#0E0F12] transition-colors dark:bg-slate-950 dark:text-slate-100">
       <ScrollProgressBar />
       {/* Sticky Navbar */}
-      <header className="sticky top-0 z-40 border-b border-[#2323FF]/10 bg-[#FFF8E1]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-[#2323FF]/10 bg-[#FFF8E1]/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/90">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
           <Link href="/" className="flex items-center gap-2.5">
             <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xl ring-1 ring-[#2323FF]/20 shadow-2xs">
@@ -143,36 +144,37 @@ export default async function HomePage() {
               />
             </div>
             <div>
-              <span className="block text-sm font-black italic tracking-tight text-[#2323FF]">
+              <span className="block text-sm font-black italic tracking-tight text-[#2323FF] dark:text-[#00F0FF]">
                 {storeName}
               </span>
-              <span className="block text-[10px] font-bold tracking-[0.18em] text-[#0E0F12]/60 uppercase">
+              <span className="block text-[10px] font-bold tracking-[0.18em] text-[#0E0F12]/60 uppercase dark:text-slate-400">
                 WE FLY. YOU PICK.
               </span>
             </div>
           </Link>
 
-          <nav className="hidden items-center gap-6 text-xs font-bold text-[#0E0F12]/70 md:flex">
-            <a href="#solusi" className="transition hover:text-[#2323FF]">
+          <nav className="hidden items-center gap-6 text-xs font-bold text-[#0E0F12]/70 dark:text-slate-300 md:flex">
+            <a href="#solusi" className="transition hover:text-[#2323FF] dark:hover:text-[#00F0FF]">
               Solusi
             </a>
-            <a href="#layanan" className="transition hover:text-[#2323FF]">
+            <a href="#layanan" className="transition hover:text-[#2323FF] dark:hover:text-[#00F0FF]">
               Layanan
             </a>
-            <a href="#alur" className="transition hover:text-[#2323FF]">
+            <a href="#alur" className="transition hover:text-[#2323FF] dark:hover:text-[#00F0FF]">
               Cara Kerja
             </a>
-            <a href="#keunggulan" className="transition hover:text-[#2323FF]">
+            <a href="#keunggulan" className="transition hover:text-[#2323FF] dark:hover:text-[#00F0FF]">
               Kenapa Kami
             </a>
           </nav>
 
           <div className="flex items-center gap-2.5">
+            <ThemeToggleButton />
             <a
               href={waConsultUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden items-center gap-1.5 rounded-xl border border-[#2323FF]/25 bg-white px-3.5 py-2 text-xs font-bold text-[#2323FF] transition hover:border-[#2323FF] hover:bg-[#2323FF]/5 sm:inline-flex"
+              className="hidden items-center gap-1.5 rounded-xl border border-[#2323FF]/25 bg-white px-3.5 py-2 text-xs font-bold text-[#2323FF] transition hover:border-[#2323FF] hover:bg-[#2323FF]/5 dark:border-[#00F0FF]/30 dark:bg-slate-900 dark:text-[#00F0FF] dark:hover:border-[#00F0FF] sm:inline-flex"
             >
               <MessageCircle className="h-3.5 w-3.5" />
               <span>WhatsApp</span>
