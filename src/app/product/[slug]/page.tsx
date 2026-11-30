@@ -14,12 +14,16 @@ import {
   PackageCheck,
   ChevronRight,
 } from "lucide-react";
-import { supabasePublic } from "@/lib/supabase";
+import {
+  fetchPublicCategories,
+  fetchPublicProductBySlug,
+  fetchPublicProductsPage,
+} from "@/lib/public-api";
 import ProductGallery from "@/components/ProductGallery";
 import ProductDetailActions from "@/components/ProductDetailActions";
 import ShareProductButton from "@/components/ShareProductButton";
 import BackToCatalogButton from "@/components/BackToCatalogButton";
-import { Product, ProductAttribute } from "@/types/database";
+import { Category, Product, ProductAttribute } from "@/types/database";
 import { getPublicAttributes } from "@/lib/jastip-calc";
 import { formatIDR } from "@/lib/utils";
 
@@ -42,33 +46,10 @@ function getPrimaryImageUrl(product: Product): string | null {
 }
 
 async function getPublishedProductBySlug(
-  slug: string
+  slug: string,
+  categories?: Category[]
 ): Promise<Product | null> {
-  if (
-    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  ) {
-    return null;
-  }
-
-  const { data, error } = await supabasePublic
-    .from("products")
-    .select(
-      `
-      *,
-      categories (id, name, slug, parent_id),
-      product_images (id, product_id, image_url, is_primary, order_index)
-    `
-    )
-    .eq("slug", slug)
-    .eq("status", "published")
-    .single();
-
-  if (error || !data) {
-    return null;
-  }
-
-  return data as Product;
+  return fetchPublicProductBySlug(slug, categories);
 }
 
 const STOP_WORDS = new Set([
@@ -103,64 +84,40 @@ function extractProductKeywords(text: string): string[] {
  * - Ditambah variasi acak di antara kandidat relevan agar tidak selalu menampilkan 4 produk yang sama
  * - Jika kurang dari 4, dilengkapi secara acak dari produk terpublikasi lainnya
  */
-async function getRelatedProducts(currentProduct: Product): Promise<Product[]> {
-  if (
-    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  ) {
-    return [];
-  }
-
+async function getRelatedProducts(
+  currentProduct: Product,
+  categories: Category[]
+): Promise<Product[]> {
   const candidates: Product[] = [];
   const seenIds = new Set<string>([currentProduct.id]);
 
   // 1. Ambil kandidat lebih banyak dari kategori yang sama (hingga 40 produk)
   if (currentProduct.category_id) {
-    const { data: sameCategoryData } = await supabasePublic
-      .from("products")
-      .select(
-        `
-        *,
-        categories (id, name, slug, parent_id),
-        product_images (id, product_id, image_url, is_primary, order_index)
-      `
-      )
-      .eq("status", "published")
-      .eq("category_id", currentProduct.category_id)
-      .neq("id", currentProduct.id)
-      .limit(40);
+    const sameCategoryData = await fetchPublicProductsPage({
+      categoryId: currentProduct.category_id,
+      perPage: 40,
+      categories,
+    });
 
-    if (sameCategoryData) {
-      for (const item of sameCategoryData as Product[]) {
-        if (!seenIds.has(item.id)) {
-          seenIds.add(item.id);
-          candidates.push(item);
-        }
+    for (const item of sameCategoryData) {
+      if (!seenIds.has(item.id)) {
+        seenIds.add(item.id);
+        candidates.push(item);
       }
     }
   }
 
   // 2. Jika kandidat dari kategori sama masih kurang dari 8, ambil tambahan produk lain untuk diacak
   if (candidates.length < 8) {
-    const { data: otherProducts } = await supabasePublic
-      .from("products")
-      .select(
-        `
-        *,
-        categories (id, name, slug, parent_id),
-        product_images (id, product_id, image_url, is_primary, order_index)
-      `
-      )
-      .eq("status", "published")
-      .neq("id", currentProduct.id)
-      .limit(30);
+    const otherProducts = await fetchPublicProductsPage({
+      perPage: 30,
+      categories,
+    });
 
-    if (otherProducts) {
-      for (const item of otherProducts as Product[]) {
-        if (!seenIds.has(item.id)) {
-          seenIds.add(item.id);
-          candidates.push(item);
-        }
+    for (const item of otherProducts) {
+      if (!seenIds.has(item.id)) {
+        seenIds.add(item.id);
+        candidates.push(item);
       }
     }
   }
@@ -260,23 +217,17 @@ export default async function ProductDetailPage({
   params,
 }: ProductDetailPageProps) {
   noStore();
-  const product = await getPublishedProductBySlug(params.slug);
+  const categories = await fetchPublicCategories();
+  const product = await getPublishedProductBySlug(params.slug, categories);
 
   if (!product) {
     notFound();
   }
 
-  const [relatedProducts, parentCategory] = await Promise.all([
-    getRelatedProducts(product),
-    product.categories?.parent_id
-      ? supabasePublic
-          .from("categories")
-          .select("id, name, slug")
-          .eq("id", product.categories.parent_id)
-          .single()
-          .then(({ data }) => data)
-      : Promise.resolve(null),
-  ]);
+  const relatedProducts = await getRelatedProducts(product, categories);
+  const parentCategory = product.categories?.parent_id
+    ? categories.find((c) => c.id === product.categories?.parent_id) ?? null
+    : null;
 
   const storeName = process.env.NEXT_PUBLIC_STORE_NAME || "FLYPICK";
   const attributes: ProductAttribute[] = getPublicAttributes(

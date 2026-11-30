@@ -3,10 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { unstable_noStore as noStore } from "next/cache";
 import { ArrowLeft } from "lucide-react";
-import { createSupabaseAdmin } from "@/lib/supabase";
 import { listAdminCategoriesAction } from "@/app/actions/categories";
+import { getAdminProductByIdAction } from "@/app/actions/product";
 import ProductForm from "@/components/ProductForm";
-import { Category, Product } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -21,28 +20,13 @@ export default async function EditProductPage({
   params,
 }: EditProductPageProps) {
   noStore();
-  const supabase = createSupabaseAdmin();
+  const categoriesRes = await listAdminCategoriesAction();
+  const categories = categoriesRes.data || [];
 
-  const [{ data: product, error }, categoriesRes] = await Promise.all([
-    supabase
-      .from("products")
-      .select(
-        `
-          *,
-          categories (id, name, slug, parent_id),
-          product_images (id, product_id, image_url, is_primary, order_index)
-        `
-      )
-      .eq("id", params.id)
-      .single(),
-    listAdminCategoriesAction(),
-  ]);
-
-  if (error || !product) {
+  const productRes = await getAdminProductByIdAction(params.id, categories);
+  if (!productRes.success || !productRes.data) {
     notFound();
   }
-
-  const categories = categoriesRes.data || [];
 
   return (
     <div className="min-h-screen bg-slate-50 pb-16">
@@ -57,10 +41,10 @@ export default async function EditProductPage({
             </Link>
             <div>
               <h1 className="text-base font-bold text-slate-900">
-                Edit Produk: {product.name}
+                Edit Produk
               </h1>
               <p className="text-xs text-slate-500">
-                Perbarui informasi produk, spesifikasi, atau galeri foto
+                Perbarui detail produk, harga, atau galeri foto
               </p>
             </div>
           </div>
@@ -68,12 +52,8 @@ export default async function EditProductPage({
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <ProductForm
-          initialData={product as Product}
-          categories={categories}
-        />
+        <ProductForm initialData={productRes.data} categories={categories} />
       </main>
     </div>
   );
 }
-
