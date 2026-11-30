@@ -2,7 +2,7 @@ import React from "react";
 import { unstable_noStore as noStore } from "next/cache";
 import { AlertCircle } from "lucide-react";
 import { listAdminCategoriesAction } from "@/app/actions/categories";
-import { listAdminProductsAction } from "@/app/actions/product";
+import { listAdminProductsPagedAction } from "@/app/actions/product";
 import AdminProductTable from "@/components/AdminProductTable";
 import { Category, Product } from "@/types/database";
 
@@ -13,27 +13,44 @@ export default async function AdminDashboardPage() {
   noStore();
   let products: Product[] = [];
   let categories: Category[] = [];
+  let totalProducts = 0;
+  let publishedTotal = 0;
+  let draftTotal = 0;
   let apiError: string | null = null;
 
   try {
-    const [categoriesRes, productsRes] = await Promise.all([
-      listAdminCategoriesAction(),
-      listAdminProductsAction(),
-    ]);
+    const [categoriesRes, firstPageRes, publishedRes, draftRes] =
+      await Promise.all([
+        listAdminCategoriesAction(),
+        listAdminProductsPagedAction({ page: 1, perPage: 10 }),
+        listAdminProductsPagedAction({
+          page: 1,
+          perPage: 1,
+          status: "published",
+        }),
+        listAdminProductsPagedAction({
+          page: 1,
+          perPage: 1,
+          status: "draft",
+        }),
+      ]);
 
     categories = categoriesRes.data || [];
     const categoriesMap = new Map(categories.map((c) => [c.id, c]));
 
-    if (!productsRes.success) {
-      apiError = productsRes.error || "Gagal memuat produk dari server.";
+    if (!firstPageRes.success || !firstPageRes.data) {
+      apiError = firstPageRes.error || "Gagal memuat produk dari server.";
     } else {
-      products = (productsRes.data || []).map((p) => ({
+      products = firstPageRes.data.items.map((p) => ({
         ...p,
         categories:
           p.category_id && categoriesMap.has(p.category_id)
             ? categoriesMap.get(p.category_id) ?? null
             : p.categories ?? null,
       }));
+      totalProducts = firstPageRes.data.total;
+      publishedTotal = publishedRes.data?.total ?? 0;
+      draftTotal = draftRes.data?.total ?? 0;
     }
   } catch (err) {
     apiError =
@@ -53,7 +70,13 @@ export default async function AdminDashboardPage() {
       )}
 
       {/* Card Statistik Interaktif + Tabel Daftar Produk */}
-      <AdminProductTable products={products} categories={categories} />
+      <AdminProductTable
+        products={products}
+        categories={categories}
+        totalProductsCount={totalProducts}
+        publishedProductsCount={publishedTotal}
+        draftProductsCount={draftTotal}
+      />
     </div>
   );
 }
