@@ -43,7 +43,7 @@ const productSchema = z.object({
   yuan_multiplier: z.coerce.number().positive().optional(),
   rate_per_kg: z.coerce.number().min(0).optional(),
   use_auto_calc: z.boolean().optional(),
-  category_id: z.string().uuid().nullable().optional(),
+  category_id: z.string().nullable().optional(),
   status: z.enum(["published", "draft"]),
   attributes: z.array(productAttributeSchema).default([]),
   images: z

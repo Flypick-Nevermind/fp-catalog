@@ -15,10 +15,25 @@ export async function middleware(request: NextRequest) {
     const accessToken = request.cookies.get(ADMIN_COOKIE_NAME)?.value;
     const refreshToken = request.cookies.get(ADMIN_REFRESH_COOKIE_NAME)?.value;
 
-    let isAuthenticated = Boolean(accessToken && isJwtNotExpired(accessToken));
+    const isPrefetch =
+      request.headers.get("next-router-prefetch") === "1" ||
+      request.headers.get("purpose") === "prefetch";
+    const isServerAction = Boolean(request.headers.get("next-action"));
+
+    let isAuthenticated = false;
     let refreshedAccessToken: string | null = null;
     let refreshedExpiresAt: string | undefined;
     let rotatedRefreshToken: string | null = null;
+
+    if (accessToken && isJwtNotExpired(accessToken)) {
+      if (isPrefetch || isServerAction || pathname === "/admin/login") {
+        isAuthenticated = true;
+      } else {
+        // Verifikasi 1x ke backend saat navigasi halaman menu admin
+        const verified = await verifyAccessTokenWithBackend(accessToken);
+        isAuthenticated = Boolean(verified);
+      }
+    }
 
     if (!isAuthenticated && refreshToken) {
       const refreshed = await refreshAccessTokenWithBackend(refreshToken);

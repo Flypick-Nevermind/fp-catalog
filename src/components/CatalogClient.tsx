@@ -20,6 +20,7 @@ import {
   MessageCircle,
   Layers,
   Camera,
+  Heart,
 } from "lucide-react";
 import { Category, Product } from "@/types/database";
 import { formatIDR, cn } from "@/lib/utils";
@@ -29,8 +30,11 @@ import {
   getInclusiveCategoryIds,
 } from "@/lib/category-utils";
 import { useInquiryCart } from "@/context/InquiryCartContext";
+import { useWishlist } from "@/context/WishlistContext";
 import VisualSearchModal from "@/components/VisualSearchModal";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
+import WishlistButton from "@/components/WishlistButton";
+import RecentlyViewedSection from "@/components/RecentlyViewedSection";
 
 type SortOption =
   | "random"
@@ -83,6 +87,9 @@ export default function CatalogClient({
 }: CatalogClientProps) {
   const { addItem, isInCart, setIsDrawerOpen, totalCount, items: cartItems } =
     useInquiryCart();
+  const { favoriteIds } = useWishlist();
+
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
@@ -292,6 +299,7 @@ export default function CatalogClient({
     setVisualSearchResult(null);
     setSelectedCategory("all");
     setPriceRange("all");
+    setOnlyFavorites(false);
     setSortBy("random");
     setRandomSeed(Math.floor(Math.random() * 1000000) + 1);
     try {
@@ -310,6 +318,7 @@ export default function CatalogClient({
     setVisualSearchResult(null);
     setSelectedCategory("all");
     setPriceRange("all");
+    setOnlyFavorites(false);
     setSortBy("random");
     setRandomSeed(Math.floor(Math.random() * 1000000) + 1);
     setVisibleCount(ITEMS_PER_LOAD);
@@ -352,6 +361,10 @@ export default function CatalogClient({
         )
           return false;
         if (priceRange === "above-500k" && price <= 500000) return false;
+      }
+
+      if (onlyFavorites && !favoriteIds.includes(product.id)) {
+        return false;
       }
 
       if (visualSearchResult) {
@@ -419,6 +432,8 @@ export default function CatalogClient({
     sortBy,
     randomSeed,
     cartItems,
+    onlyFavorites,
+    favoriteIds,
   ]);
 
   const totalFiltered = filteredAndSortedProducts.length;
@@ -516,6 +531,7 @@ export default function CatalogClient({
     priceRange !== "all" ||
     searchQuery.trim() !== "" ||
     visualSearchResult !== null ||
+    onlyFavorites ||
     sortBy !== "random";
 
   const activeMobileFilterCount =
@@ -1169,6 +1185,25 @@ export default function CatalogClient({
 
               {/* Dropdown Sorting (Desktop) */}
               <div className="hidden shrink-0 items-center gap-2 lg:flex">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOnlyFavorites((prev) => !prev);
+                    setVisibleCount(ITEMS_PER_LOAD);
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition",
+                    onlyFavorites
+                      ? "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-rose-950/60 dark:text-rose-300"
+                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                  )}
+                >
+                  <Heart
+                    className={cn("h-3.5 w-3.5", onlyFavorites && "fill-current")}
+                  />
+                  <span>Favorit ({favoriteIds.length})</span>
+                </button>
+
                 <span className="text-xs font-medium text-slate-500">
                   Urutkan:
                 </span>
@@ -1270,11 +1305,12 @@ export default function CatalogClient({
                         {/* Body Card */}
                         <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
                           <div>
-                            {/* Tag Kategori (di bawah gambar agar tidak menutupi logo pada foto produk) */}
-                            <div className="mb-2">
+                            {/* Tag Kategori & Wishlist */}
+                            <div className="mb-2 flex items-center justify-between gap-2">
                               <span className="inline-flex items-center rounded-md bg-slate-100/90 px-2.5 py-1 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200/70">
                                 {categoryName}
                               </span>
+                              <WishlistButton productId={product.id} />
                             </div>
 
                             <Link
@@ -1411,6 +1447,8 @@ export default function CatalogClient({
             )}
           </div>
         </div>
+
+        <RecentlyViewedSection />
       </main>
 
       {/* Drawer Modal Filter untuk Mobile & Tablet (< lg) */}

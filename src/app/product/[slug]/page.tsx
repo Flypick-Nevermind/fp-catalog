@@ -24,6 +24,9 @@ import ProductDetailActions from "@/components/ProductDetailActions";
 import ShareProductButton from "@/components/ShareProductButton";
 import BackToCatalogButton from "@/components/BackToCatalogButton";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
+import WishlistButton from "@/components/WishlistButton";
+import RecentlyViewedTracker from "@/components/RecentlyViewedTracker";
+import RecentlyViewedSection from "@/components/RecentlyViewedSection";
 import { Category, Product, ProductAttribute } from "@/types/database";
 import { getPublicAttributes } from "@/lib/jastip-calc";
 import { formatIDR } from "@/lib/utils";
@@ -321,11 +324,14 @@ export default async function ProductDetailPage({
                 </span>
               </div>
 
-              <ShareProductButton
-                productName={product.name}
-                productSlug={product.slug}
-                productPrice={Number(product.price)}
-              />
+              <div className="flex items-center gap-2">
+                <WishlistButton productId={product.id} showLabel />
+                <ShareProductButton
+                  productName={product.name}
+                  productSlug={product.slug}
+                  productPrice={Number(product.price)}
+                />
+              </div>
             </div>
 
             {/* Nama & Kartu Harga */}
@@ -511,6 +517,16 @@ export default async function ProductDetailPage({
             </div>
           </section>
         )}
+
+        <RecentlyViewedTracker
+          id={product.id}
+          slug={product.slug}
+          name={product.name}
+          price={Number(product.price)}
+          imageUrl={getPrimaryImageUrl(product)}
+          categoryName={product.categories?.name ?? null}
+        />
+        <RecentlyViewedSection excludeProductId={product.id} />
       </main>
     </div>
   );
