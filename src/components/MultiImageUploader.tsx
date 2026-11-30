@@ -14,7 +14,7 @@ import {
   ClipboardPaste,
   CheckCircle2,
 } from "lucide-react";
-import { supabasePublic } from "@/lib/supabase";
+import { uploadProductImageAction } from "@/app/actions/product";
 import { cn } from "@/lib/utils";
 
 export interface UploadedImageItem {
@@ -114,12 +114,12 @@ export default function MultiImageUploader({
           setPendingUploads((prev) =>
             prev.map((item) =>
               item.id === pendingId
-                ? { ...item, progressText: "Mengunggah ke Supabase..." }
+                ? { ...item, progressText: "Mengunggah gambar..." }
                 : item
             )
           );
 
-          // 2. Buat nama file unik .webp
+          // 2. Buat nama file unik .webp lalu kirim ke backend POST /admin/upload/image
           const rawName = file.name || `paste-${Date.now()}.png`;
           const cleanBaseName =
             rawName
@@ -127,34 +127,24 @@ export default function MultiImageUploader({
               .toLowerCase()
               .replace(/[^a-z0-9]/g, "-")
               .slice(0, 40) || "image";
-          const filePath = `products/${Date.now()}-${Math.random()
-            .toString(36)
-            .substring(2, 8)}-${cleanBaseName}.webp`;
+          const uploadFile = new File(
+            [compressedBlob],
+            `${cleanBaseName}.webp`,
+            { type: "image/webp" }
+          );
 
-          // 3. Unggah ke Supabase Storage bucket `product-media`
-          const { error: storageError } = await supabasePublic.storage
-            .from("product-media")
-            .upload(filePath, compressedBlob, {
-              contentType: "image/webp",
-              cacheControl: "3600",
-              upsert: false,
-            });
+          const formData = new FormData();
+          formData.append("file", uploadFile);
 
-          if (storageError) {
-            throw new Error(storageError.message);
-          }
-
-          // 4. Dapatkan Public URL
-          const { data: publicUrlData } = supabasePublic.storage
-            .from("product-media")
-            .getPublicUrl(filePath);
-
-          if (!publicUrlData?.publicUrl) {
-            throw new Error("Gagal mendapatkan URL publik gambar.");
+          const uploadRes = await uploadProductImageAction(formData);
+          if (!uploadRes.success || !uploadRes.data?.url) {
+            throw new Error(
+              uploadRes.error || "Gagal mengunggah gambar ke server."
+            );
           }
 
           uploadedResults.push({
-            image_url: publicUrlData.publicUrl,
+            image_url: uploadRes.data.url,
             is_primary: false,
             order_index:
               latestValueRef.current.length + uploadedResults.length,
@@ -326,19 +316,7 @@ export default function MultiImageUploader({
     onChange(normalizeOrderedList(next));
   };
 
-  const handleRemoveImage = async (targetIndex: number) => {
-    const targetItem = value[targetIndex];
-
-    // Hapus dari bucket jika berasal dari product-media
-    const marker = "/storage/v1/object/public/product-media/";
-    const markerIdx = targetItem.image_url.indexOf(marker);
-    if (markerIdx !== -1) {
-      const storagePath = decodeURIComponent(
-        targetItem.image_url.slice(markerIdx + marker.length)
-      );
-      await supabasePublic.storage.from("product-media").remove([storagePath]);
-    }
-
+  const handleRemoveImage = (targetIndex: number) => {
     const remaining = value.filter((_, idx) => idx !== targetIndex);
     onChange(normalizeOrderedList(remaining));
   };

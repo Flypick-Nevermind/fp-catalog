@@ -1,8 +1,8 @@
 import React from "react";
 import { unstable_noStore as noStore } from "next/cache";
 import { AlertCircle } from "lucide-react";
-import { createSupabaseAdmin } from "@/lib/supabase";
 import { listAdminCategoriesAction } from "@/app/actions/categories";
+import { listAdminProductsAction } from "@/app/actions/product";
 import AdminProductTable from "@/components/AdminProductTable";
 import { Category, Product } from "@/types/database";
 
@@ -13,47 +13,31 @@ export default async function AdminDashboardPage() {
   noStore();
   let products: Product[] = [];
   let categories: Category[] = [];
-  let dbError: string | null = null;
+  let apiError: string | null = null;
 
   try {
-    const supabase = createSupabaseAdmin();
-    const [{ data: productsData, error: productsErr }, categoriesRes] =
-      await Promise.all([
-        supabase
-          .from("products")
-          .select(
-            `
-          *,
-          categories (id, name, slug, parent_id),
-          product_images (id, product_id, image_url, is_primary, order_index)
-        `
-          )
-          .order("created_at", { ascending: true })
-          .order("id", { ascending: true }),
-        listAdminCategoriesAction(),
-      ]);
+    const categoriesRes = await listAdminCategoriesAction();
+    categories = categoriesRes.data || [];
 
-    if (productsErr) {
-      dbError = productsErr.message;
+    const productsRes = await listAdminProductsAction(categories);
+    if (!productsRes.success) {
+      apiError = productsRes.error || "Gagal memuat produk dari server.";
     } else {
-      products = (productsData as Product[]) || [];
-      categories = categoriesRes.data || [];
+      products = productsRes.data || [];
     }
   } catch (err) {
-    dbError =
-      err instanceof Error
-        ? err.message
-        : "Konfigurasi Supabase belum lengkap.";
+    apiError =
+      err instanceof Error ? err.message : "Gagal terhubung ke server backend.";
   }
 
   return (
     <div className="space-y-8">
-      {dbError && (
+      {apiError && (
         <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
           <div>
-            <p className="font-semibold">Perhatian Konfigurasi Database</p>
-            <p className="mt-0.5 text-xs">{dbError}</p>
+            <p className="font-semibold">Perhatian Koneksi Backend</p>
+            <p className="mt-0.5 text-xs">{apiError}</p>
           </div>
         </div>
       )}

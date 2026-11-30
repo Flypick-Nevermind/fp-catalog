@@ -20,8 +20,10 @@ import {
   XCircle,
   Zap,
 } from "lucide-react";
-import { supabasePublic } from "@/lib/supabase";
-import { Category } from "@/types/database";
+import {
+  fetchAllPublicProducts,
+  fetchPublicCategories,
+} from "@/lib/public-api";
 import { buildCategoryTree } from "@/lib/category-utils";
 import {
   Reveal,
@@ -45,50 +47,29 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const isSupabaseConfigured =
-    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
-    Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+  const categories = await fetchPublicCategories();
+  const { items: products, total } = await fetchAllPublicProducts(categories);
 
-  let totalProducts = 0;
-  let parentCategories: { id: string; name: string; count: number }[] = [];
+  const totalProducts = total || products.length;
+  const directCounts: Record<string, number> = {};
+  products.forEach((p) => {
+    if (p.category_id) {
+      directCounts[p.category_id] = (directCounts[p.category_id] || 0) + 1;
+    }
+  });
 
-  if (isSupabaseConfigured) {
-    const [{ data: categoriesData }, { data: productsData }] =
-      await Promise.all([
-        supabasePublic
-          .from("categories")
-          .select("id, name, slug, parent_id, created_at")
-          .order("name", { ascending: true }),
-        supabasePublic
-          .from("products")
-          .select("id, category_id")
-          .eq("status", "published"),
-      ]);
-
-    const categories = (categoriesData as Category[]) || [];
-    const products = productsData || [];
-    totalProducts = products.length;
-
-    const directCounts: Record<string, number> = {};
-    products.forEach((p) => {
-      if (p.category_id) {
-        directCounts[p.category_id] = (directCounts[p.category_id] || 0) + 1;
-      }
-    });
-
-    const tree = buildCategoryTree(categories);
-    parentCategories = tree.map(({ parent, children }) => {
-      const childSum = children.reduce(
-        (sum, c) => sum + (directCounts[c.id] || 0),
-        0
-      );
-      return {
-        id: parent.id,
-        name: parent.name,
-        count: (directCounts[parent.id] || 0) + childSum,
-      };
-    });
-  }
+  const tree = buildCategoryTree(categories);
+  const parentCategories = tree.map(({ parent, children }) => {
+    const childSum = children.reduce(
+      (sum, c) => sum + (directCounts[c.id] || 0),
+      0
+    );
+    return {
+      id: parent.id,
+      name: parent.name,
+      count: (directCounts[parent.id] || 0) + childSum,
+    };
+  });
 
   const waConsultUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
     `Halo ${storeName}, saya ingin konsultasi / titip produk dari China.`
