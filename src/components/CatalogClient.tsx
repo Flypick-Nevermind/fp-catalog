@@ -30,6 +30,7 @@ import {
 } from "@/lib/category-utils";
 import { useInquiryCart } from "@/context/InquiryCartContext";
 import VisualSearchModal from "@/components/VisualSearchModal";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 
 type SortOption =
   | "random"
@@ -765,7 +766,7 @@ export default function CatalogClient({
   );
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-slate-50 via-slate-50 to-slate-100/70">
+    <div className="min-h-screen flex flex-col bg-gradient-to-b from-slate-50 via-slate-50 to-slate-100/70 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
       {/* Top Trust Strip */}
       <div className="bg-slate-950 px-4 py-2 text-center text-[11px] font-medium text-slate-300">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-5 gap-y-1">
@@ -837,6 +838,8 @@ export default function CatalogClient({
                 </button>
               )}
             </div>
+
+            <ThemeToggleButton />
 
             {totalCount > 0 && (
               <button
@@ -982,6 +985,8 @@ export default function CatalogClient({
             >
               Semua ({products.length})
             </button>
+            <ThemeToggleButton />
+
             {totalCount > 0 && (
               <button
                 type="button"
