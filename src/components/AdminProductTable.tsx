@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import {
   Edit3,
   Trash2,
@@ -324,9 +325,14 @@ export default function AdminProductTable({
     setTogglingId(null);
 
     if (!res.success) {
-      alert(res.error || "Gagal mengubah status produk.");
+      toast.error(res.error || "Gagal mengubah status produk.");
       return;
     }
+    toast.success(
+      `Status "${product.name}" diubah menjadi ${
+        nextStatus === "published" ? "Published" : "Draft"
+      }.`
+    );
     router.refresh();
   };
 
@@ -336,25 +342,28 @@ export default function AdminProductTable({
     setDuplicatingId(null);
 
     if (!res.success) {
-      alert(res.error || "Gagal menduplikasi produk.");
+      toast.error(res.error || "Gagal menduplikasi produk.");
       return;
     }
+    toast.success(`Produk "${product.name}" berhasil diduplikasi.`);
     router.refresh();
   };
 
   const handleConfirmDelete = async () => {
     if (!confirmDeleteProduct) return;
+    const targetName = confirmDeleteProduct.name;
     setIsDeleting(true);
     const res = await deleteProductAction(confirmDeleteProduct.id);
     setIsDeleting(false);
 
     if (!res.success) {
-      alert(res.error || "Gagal menghapus produk.");
+      toast.error(res.error || "Gagal menghapus produk.");
       return;
     }
 
     setSelectedIds((prev) => prev.filter((id) => id !== confirmDeleteProduct.id));
     setConfirmDeleteProduct(null);
+    toast.success(`Produk "${targetName}" berhasil dihapus.`);
     router.refresh();
   };
 
@@ -420,15 +429,15 @@ export default function AdminProductTable({
     setIsBulkProcessing(false);
 
     if (!res.success) {
-      alert(res.error || "Gagal mengubah status produk secara massal.");
+      toast.error(res.error || "Gagal mengubah status produk secara massal.");
       return;
     }
 
-    showNotice(
-      `Berhasil mengubah ${res.data?.updatedCount || selectedIds.length} produk menjadi ${
-        newStatus === "published" ? "Published" : "Draft"
-      }.`
-    );
+    const msg = `Berhasil mengubah ${
+      res.data?.updatedCount || selectedIds.length
+    } produk menjadi ${newStatus === "published" ? "Published" : "Draft"}.`;
+    toast.success(msg);
+    showNotice(msg);
     setSelectedIds([]);
     router.refresh();
   };
@@ -450,13 +459,15 @@ export default function AdminProductTable({
     setIsBulkProcessing(false);
 
     if (!res.success) {
-      alert(res.error || "Gagal memindahkan kategori produk secara massal.");
+      toast.error(res.error || "Gagal memindahkan kategori produk secara massal.");
       return;
     }
 
-    showNotice(
-      `Berhasil memindahkan ${res.data?.updatedCount || selectedIds.length} produk ke "${categoryName}".`
-    );
+    const msg = `Berhasil memindahkan ${
+      res.data?.updatedCount || selectedIds.length
+    } produk ke "${categoryName}".`;
+    toast.success(msg);
+    showNotice(msg);
     setBulkCategoryId("");
     setSelectedIds([]);
     router.refresh();
@@ -469,13 +480,15 @@ export default function AdminProductTable({
     setIsBulkProcessing(false);
 
     if (!res.success) {
-      alert(res.error || "Gagal menghapus produk secara massal.");
+      toast.error(res.error || "Gagal menghapus produk secara massal.");
       return;
     }
 
-    showNotice(
-      `Berhasil menghapus ${res.data?.deletedCount || selectedIds.length} produk secara permanen.`
-    );
+    const msg = `Berhasil menghapus ${
+      res.data?.deletedCount || selectedIds.length
+    } produk secara permanen.`;
+    toast.success(msg);
+    showNotice(msg);
     setShowBulkDeleteConfirm(false);
     setSelectedIds([]);
     router.refresh();

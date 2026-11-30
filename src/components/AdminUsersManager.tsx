@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import {
   Plus,
   Pencil,
@@ -44,7 +45,6 @@ export default function AdminUsersManager({
   initialError,
 }: AdminUsersManagerProps) {
   const router = useRouter();
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   // Create modal state
   const [createOpen, setCreateOpen] = useState(false);
@@ -69,12 +69,6 @@ export default function AdminUsersManager({
   const [deletingUser, setDeletingUser] = useState<AdminUserItem | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!toastMsg) return;
-    const timer = setTimeout(() => setToastMsg(null), 4000);
-    return () => clearTimeout(timer);
-  }, [toastMsg]);
 
   const openCreateModal = () => {
     setCreateName("");
@@ -109,12 +103,14 @@ export default function AdminUsersManager({
 
     setCreateLoading(false);
     if (!res.success) {
-      setCreateError(res.error || "Gagal membuat akun admin.");
+      const msg = res.error || "Gagal membuat akun admin.";
+      setCreateError(msg);
+      toast.error(msg);
       return;
     }
 
     setCreateOpen(false);
-    setToastMsg("Akun admin baru berhasil dibuat.");
+    toast.success("Akun admin baru berhasil dibuat.");
     router.refresh();
   };
 
@@ -133,12 +129,14 @@ export default function AdminUsersManager({
 
     setEditLoading(false);
     if (!res.success) {
-      setEditError(res.error || "Gagal memperbarui akun admin.");
+      const msg = res.error || "Gagal memperbarui akun admin.";
+      setEditError(msg);
+      toast.error(msg);
       return;
     }
 
     setEditingUser(null);
-    setToastMsg("Data akun admin berhasil diperbarui.");
+    toast.success("Data akun admin berhasil diperbarui.");
     router.refresh();
   };
 
@@ -151,12 +149,14 @@ export default function AdminUsersManager({
     setDeleteLoading(false);
 
     if (!res.success) {
-      setDeleteError(res.error || "Gagal menghapus akun admin.");
+      const msg = res.error || "Gagal menghapus akun admin.";
+      setDeleteError(msg);
+      toast.error(msg);
       return;
     }
 
     setDeletingUser(null);
-    setToastMsg("Akun admin berhasil dihapus.");
+    toast.success("Akun admin berhasil dihapus.");
     router.refresh();
   };
 
@@ -586,24 +586,6 @@ export default function AdminUsersManager({
               </button>
             </div>
           </div>
-        </div>
-      )}
-
-      {toastMsg && (
-        <div
-          role="status"
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800 shadow-lg"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-          <span>{toastMsg}</span>
-          <button
-            type="button"
-            onClick={() => setToastMsg(null)}
-            className="ml-1 rounded-md p-0.5 text-emerald-600 transition hover:bg-emerald-100"
-            aria-label="Tutup notifikasi"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
         </div>
       )}
     </div>

@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import { InquiryCartProvider } from "@/context/InquiryCartContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { WishlistProvider } from "@/context/WishlistContext";
+import ToastProvider from "@/components/ToastProvider";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -49,6 +50,7 @@ export default function RootLayout({
           <WishlistProvider>
             <InquiryCartProvider>{children}</InquiryCartProvider>
           </WishlistProvider>
+          <ToastProvider />
         </ThemeProvider>
       </body>
     </html>
