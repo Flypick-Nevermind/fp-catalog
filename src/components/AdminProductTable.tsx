@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { Category, Product } from "@/types/database";
 import {
+  listAdminProductsPagedAction,
   deleteProductAction,
   toggleProductStatusAction,
   duplicateProductAction,
@@ -61,13 +62,25 @@ interface SavedTableState {
 interface AdminProductTableProps {
   products: Product[];
   categories?: Category[];
+  totalProductsCount?: number;
+  publishedProductsCount?: number;
+  draftProductsCount?: number;
 }
 
 export default function AdminProductTable({
   products,
   categories = [],
+  totalProductsCount,
+  publishedProductsCount,
+  draftProductsCount,
 }: AdminProductTableProps) {
   const router = useRouter();
+  const [pageProducts, setPageProducts] = useState<Product[]>(products);
+  const [serverTotalItems, setServerTotalItems] = useState<number>(
+    totalProductsCount ?? products.length
+  );
+  const [isLoadingPage, setIsLoadingPage] = useState(false);
+  const isFirstPageFetchRef = useRef(true);
   const [confirmDeleteProduct, setConfirmDeleteProduct] =
     useState<Product | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -184,15 +197,97 @@ export default function AdminProductTable({
     };
   }, [router]);
 
-  const totalProducts = products.length;
-  const publishedCount = useMemo(
-    () => products.filter((p) => p.status === "published").length,
-    [products]
-  );
-  const draftCount = useMemo(
-    () => products.filter((p) => p.status === "draft").length,
-    [products]
-  );
+  const totalProducts = totalProductsCount ?? serverTotalItems;
+  const publishedCount =
+    publishedProductsCount ??
+    pageProducts.filter((p) => p.status === "published").length;
+  const draftCount =
+    draftProductsCount ??
+    pageProducts.filter((p) => p.status === "draft").length;
+
+  const fetchCurrentPage = useCallback(async () => {
+    setIsLoadingPage(true);
+    try {
+      const res = await listAdminProductsPagedAction({
+        page: currentPage,
+        perPage: pageSize,
+        status: statusFilter === "all" ? undefined : statusFilter,
+        categoryId:
+          categoryFilter !== "all" && categoryFilter !== "uncategorized"
+            ? categoryFilter
+            : undefined,
+        q: searchQuery.trim() || undefined,
+        categories,
+      });
+      if (res.success && res.data) {
+        setPageProducts(res.data.items);
+        setServerTotalItems(res.data.total);
+      }
+    } finally {
+      setIsLoadingPage(false);
+    }
+  }, [
+    currentPage,
+    pageSize,
+    statusFilter,
+    categoryFilter,
+    searchQuery,
+    categories,
+  ]);
+
+  useEffect(() => {
+    if (!isStateRestored) return;
+    if (isFirstPageFetchRef.current) {
+      isFirstPageFetchRef.current = false;
+      if (
+        currentPage === 1 &&
+        pageSize === 10 &&
+        statusFilter === "all" &&
+        categoryFilter === "all" &&
+        !searchQuery.trim()
+      ) {
+        return;
+      }
+    }
+
+    const delay = searchQuery.trim() ? 250 : 0;
+    const timer = setTimeout(() => {
+      fetchCurrentPage();
+    }, delay);
+
+    return () => clearTimeout(timer);
+  }, [
+    isStateRestored,
+    currentPage,
+    pageSize,
+    statusFilter,
+    categoryFilter,
+    searchQuery,
+    fetchCurrentPage,
+  ]);
+
+  useEffect(() => {
+    if (
+      currentPage === 1 &&
+      pageSize === 10 &&
+      statusFilter === "all" &&
+      categoryFilter === "all" &&
+      !searchQuery.trim()
+    ) {
+      setPageProducts(products);
+      if (typeof totalProductsCount === "number") {
+        setServerTotalItems(totalProductsCount);
+      }
+    }
+  }, [
+    products,
+    totalProductsCount,
+    currentPage,
+    pageSize,
+    statusFilter,
+    categoryFilter,
+    searchQuery,
+  ]);
 
   // Hitung jumlah produk per kategori (langsung & akumulasi) serta tanpa kategori
   const { categoryCounts, directCategoryCounts, uncategorizedCount } =
@@ -262,8 +357,8 @@ export default function AdminProductTable({
     });
   }, [products, categories, statusFilter, categoryFilter, searchQuery]);
 
-  // Hitung total halaman & potong data sesuai halaman aktif
-  const totalItems = filteredProducts.length;
+  // Hitung total halaman berdasarkan total dari backend (per-page)
+  const totalItems = serverTotalItems;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
 
   // Jika baru selesai Edit Produk tertentu, pastikan otomatis membuka halaman tempat produk tersebut berada
@@ -297,10 +392,7 @@ export default function AdminProductTable({
   }, [isStateRestored, currentPage, totalPages, totalItems]);
 
   const startIndex = (currentPage - 1) * pageSize;
-  const paginatedProducts = filteredProducts.slice(
-    startIndex,
-    startIndex + pageSize
-  );
+  const paginatedProducts = pageProducts;
 
   const handleSelectStatusCard = (target: StatusFilter) => {
     setStatusFilter((prev) =>
@@ -333,6 +425,7 @@ export default function AdminProductTable({
         nextStatus === "published" ? "Published" : "Draft"
       }.`
     );
+    await fetchCurrentPage();
     router.refresh();
   };
 
@@ -346,6 +439,7 @@ export default function AdminProductTable({
       return;
     }
     toast.success(`Produk "${product.name}" berhasil diduplikasi.`);
+    await fetchCurrentPage();
     router.refresh();
   };
 
@@ -364,6 +458,7 @@ export default function AdminProductTable({
     setSelectedIds((prev) => prev.filter((id) => id !== confirmDeleteProduct.id));
     setConfirmDeleteProduct(null);
     toast.success(`Produk "${targetName}" berhasil dihapus.`);
+    await fetchCurrentPage();
     router.refresh();
   };
 
@@ -1204,6 +1299,12 @@ export default function AdminProductTable({
               dari{" "}
               <span className="font-semibold text-slate-900">{totalItems}</span>{" "}
               produk
+              {isLoadingPage && (
+                <span className="ml-2 inline-flex items-center gap-1 text-slate-400">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  Memuat...
+                </span>
+              )}
             </p>
 
             <div className="flex items-center gap-1.5">

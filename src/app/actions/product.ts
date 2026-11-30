@@ -160,6 +160,82 @@ function mapBackendProduct(
 }
 
 /**
+ * Mengambil 1 halaman daftar produk admin (`GET /admin/products?page=...&per_page=...`).
+ */
+export async function listAdminProductsPagedAction(options?: {
+  page?: number;
+  perPage?: number;
+  status?: "published" | "draft";
+  categoryId?: string;
+  q?: string;
+  categories?: Category[];
+}): Promise<
+  ActionResponse<{
+    items: Product[];
+    total: number;
+    page: number;
+    perPage: number;
+  }>
+> {
+  const session = await getAdminSession();
+  if (!session) {
+    return { success: false, error: "Sesi login telah berakhir." };
+  }
+
+  const categoriesMap = new Map<string, Category>(
+    (options?.categories || []).map((c) => [c.id, c])
+  );
+
+  const page = Math.max(1, options?.page ?? 1);
+  const perPage = Math.min(100, Math.max(1, options?.perPage ?? 10));
+
+  const params = new URLSearchParams();
+  params.set("page", String(page));
+  params.set("per_page", String(perPage));
+  if (options?.status) params.set("status", options.status);
+  if (options?.categoryId) params.set("category_id", options.categoryId);
+  if (options?.q) params.set("q", options.q);
+
+  try {
+    const res = await fetch(
+      `${getApiBaseUrl()}/admin/products?${params.toString()}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${session.accessToken}`,
+        },
+        cache: "no-store",
+      }
+    );
+
+    const parsed = await parseApiResponse<BackendProductListResponse>(res);
+    if (!parsed.ok || !parsed.data) {
+      return {
+        success: false,
+        error: parsed.errorMessage || "Gagal memuat daftar produk.",
+      };
+    }
+
+    return {
+      success: true,
+      data: {
+        items: (parsed.data.items || []).map((item) =>
+          mapBackendProduct(item, categoriesMap)
+        ),
+        total: parsed.data.total ?? 0,
+        page: parsed.data.page ?? page,
+        perPage: parsed.data.per_page ?? perPage,
+      },
+    };
+  } catch {
+    return {
+      success: false,
+      error: "Gagal terhubung ke server produk.",
+    };
+  }
+}
+
+/**
  * Mengambil seluruh daftar produk admin (paginasi otomatis per 100 item).
  */
 export async function listAdminProductsAction(
