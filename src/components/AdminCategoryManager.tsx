@@ -169,7 +169,7 @@ export default function AdminCategoryManager({
                       onClick={() => setNewParentId("")}
                       className={`rounded-md px-2.5 py-1 transition ${
                         !newParentId
-                          ? "bg-slate-900 text-white shadow-2xs"
+                          ? "bg-slate-900 text-white shadow-2xs dark:bg-white dark:text-slate-950"
                           : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
@@ -185,7 +185,7 @@ export default function AdminCategoryManager({
                       }}
                       className={`rounded-md px-2.5 py-1 transition disabled:cursor-not-allowed disabled:opacity-40 ${
                         newParentId
-                          ? "bg-slate-900 text-white shadow-2xs"
+                          ? "bg-slate-900 text-white shadow-2xs dark:bg-white dark:text-slate-950"
                           : "text-slate-600 hover:text-slate-900"
                       }`}
                     >

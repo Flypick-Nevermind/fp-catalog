@@ -153,8 +153,8 @@ export default function AdminShell({ user, children }: AdminShellProps) {
                 isCollapsed ? "justify-center px-2" : "gap-3 px-3"
               } ${
                 item.active
-                  ? "bg-slate-900 text-white shadow-2xs"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  ? "bg-slate-900 text-white shadow-2xs dark:bg-white dark:text-slate-950"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
               }`}
             >
               <Icon className="h-4 w-4 shrink-0" />
