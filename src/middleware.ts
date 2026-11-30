@@ -1,24 +1,72 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   ADMIN_COOKIE_NAME,
-  computeAdminSessionToken,
+  ADMIN_REFRESH_COOKIE_NAME,
+  computeMaxAgeFromIso,
+  refreshAccessTokenWithBackend,
+  verifyAccessTokenWithBackend,
 } from "@/lib/auth-token";
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Hanya proteksi rute /admin/*
   if (pathname.startsWith("/admin")) {
-    const sessionCookie = request.cookies.get(ADMIN_COOKIE_NAME)?.value;
-    const expectedToken = await computeAdminSessionToken();
-    const isAuthenticated =
-      Boolean(process.env.ADMIN_SECRET_PASSWORD) &&
-      sessionCookie === expectedToken;
+    const accessToken = request.cookies.get(ADMIN_COOKIE_NAME)?.value;
+    const refreshToken = request.cookies.get(ADMIN_REFRESH_COOKIE_NAME)?.value;
+
+    let isAuthenticated = false;
+    let refreshedAccessToken: string | null = null;
+    let refreshedExpiresAt: string | undefined;
+    let rotatedRefreshToken: string | null = null;
+
+    if (accessToken) {
+      const verified = await verifyAccessTokenWithBackend(accessToken);
+      isAuthenticated = Boolean(verified);
+    }
+
+    if (!isAuthenticated && refreshToken) {
+      const refreshed = await refreshAccessTokenWithBackend(refreshToken);
+      if (refreshed) {
+        const verified = await verifyAccessTokenWithBackend(
+          refreshed.accessToken
+        );
+        if (verified) {
+          isAuthenticated = true;
+          refreshedAccessToken = refreshed.accessToken;
+          refreshedExpiresAt = refreshed.expiresAt;
+          rotatedRefreshToken = refreshed.rotatedRefreshToken;
+        }
+      }
+    }
+
+    const applyRefreshedCookies = (response: NextResponse) => {
+      if (refreshedAccessToken) {
+        response.cookies.set(ADMIN_COOKIE_NAME, refreshedAccessToken, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          path: "/",
+          maxAge: computeMaxAgeFromIso(refreshedExpiresAt),
+        });
+      }
+      if (rotatedRefreshToken) {
+        response.cookies.set(ADMIN_REFRESH_COOKIE_NAME, rotatedRefreshToken, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          path: "/",
+          maxAge: 60 * 60 * 24 * 30,
+        });
+      }
+      return response;
+    };
 
     // Jika sudah login dan membuka halaman /admin/login, arahkan ke dashboard /admin
     if (pathname === "/admin/login") {
       if (isAuthenticated) {
-        return NextResponse.redirect(new URL("/admin", request.url));
+        return applyRefreshedCookies(
+          NextResponse.redirect(new URL("/admin", request.url))
+        );
       }
       return NextResponse.next();
     }
@@ -27,8 +75,12 @@ export async function middleware(request: NextRequest) {
     if (!isAuthenticated) {
       const loginUrl = new URL("/admin/login", request.url);
       loginUrl.searchParams.set("from", pathname);
-      return NextResponse.redirect(loginUrl);
+      const response = NextResponse.redirect(loginUrl);
+      response.cookies.delete(ADMIN_COOKIE_NAME);
+      return response;
     }
+
+    return applyRefreshedCookies(NextResponse.next());
   }
 
   return NextResponse.next();

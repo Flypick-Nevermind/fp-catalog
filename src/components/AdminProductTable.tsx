@@ -168,10 +168,8 @@ export default function AdminProductTable({
     }
   }, [categoryFilter, categories]);
 
-  // Sinkronisasi daftar produk otomatis untuk multi-user (saat tab fokus atau setiap 5 detik)
+  // Sinkronisasi daftar produk saat tab kembali aktif/fokus
   useEffect(() => {
-    router.refresh();
-
     const handleFocus = () => {
       if (document.visibilityState === "visible") {
         router.refresh();
@@ -181,16 +179,9 @@ export default function AdminProductTable({
     window.addEventListener("focus", handleFocus);
     document.addEventListener("visibilitychange", handleFocus);
 
-    const interval = setInterval(() => {
-      if (document.visibilityState === "visible") {
-        router.refresh();
-      }
-    }, 5000);
-
     return () => {
       window.removeEventListener("focus", handleFocus);
       document.removeEventListener("visibilitychange", handleFocus);
-      clearInterval(interval);
     };
   }, [router]);
 
