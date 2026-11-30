@@ -682,7 +682,7 @@ export default function ProductForm({
                         onClick={() => setNewCategoryParentId("")}
                         className={`rounded-md px-2 py-0.5 transition ${
                           !newCategoryParentId
-                            ? "bg-slate-900 text-white"
+                            ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950"
                             : "text-slate-600 hover:text-slate-900"
                         }`}
                       >
@@ -699,7 +699,7 @@ export default function ProductForm({
                         }}
                         className={`rounded-md px-2 py-0.5 transition disabled:cursor-not-allowed disabled:opacity-40 ${
                           newCategoryParentId
-                            ? "bg-slate-900 text-white"
+                            ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950"
                             : "text-slate-600 hover:text-slate-900"
                         }`}
                       >

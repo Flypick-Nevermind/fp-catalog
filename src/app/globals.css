@@ -38,8 +38,17 @@ html.dark .bg-slate-50\/70,
 html.dark .bg-slate-50\/60 {
   background-color: rgb(15 23 42 / 0.7);
 }
-html.dark .bg-slate-100 {
+html.dark .bg-slate-100,
+html.dark .bg-slate-100\/70,
+html.dark .bg-slate-100\/90 {
   background-color: rgb(30 41 59);
+}
+html.dark .bg-slate-200,
+html.dark .bg-slate-200\/80 {
+  background-color: rgb(51 65 85);
+}
+html.dark .focus\:bg-white:focus {
+  background-color: rgb(15 23 42);
 }
 html.dark .text-slate-900 {
   color: rgb(248 250 252);
@@ -72,13 +81,30 @@ html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
   border-color: rgb(30 41 59);
 }
 html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-50\/50:hover,
 html.dark .hover\:bg-slate-50\/70:hover,
+html.dark .hover\:bg-slate-50\/80:hover,
 html.dark .hover\:bg-slate-100:hover {
   background-color: rgb(30 41 59);
+}
+html.dark .hover\:bg-slate-200:hover,
+html.dark .hover\:bg-slate-200\/60:hover {
+  background-color: rgb(51 65 85);
 }
 html.dark .hover\:text-slate-900:hover,
 html.dark .hover\:text-slate-700:hover {
   color: rgb(248 250 252);
+}
+html.dark .bg-slate-900 {
+  background-color: rgb(248 250 252);
+  color: rgb(15 23 42);
+}
+html.dark .bg-slate-900.text-white,
+html.dark .bg-slate-900 .text-white {
+  color: rgb(15 23 42);
+}
+html.dark .hover\:bg-slate-800:hover {
+  background-color: rgb(226 232 240);
 }
 html.dark .text-\[\#0E0F12\]:not(.bg-\[\#00F0FF\]) {
   color: rgb(241 245 249);
