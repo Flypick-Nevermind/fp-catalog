@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { unstable_noStore as noStore } from "next/cache";
 import { ArrowLeft } from "lucide-react";
 import { createSupabaseAdmin } from "@/lib/supabase";
+import { listAdminCategoriesAction } from "@/app/actions/categories";
 import ProductForm from "@/components/ProductForm";
 import { Category, Product } from "@/types/database";
 
@@ -22,30 +23,26 @@ export default async function EditProductPage({
   noStore();
   const supabase = createSupabaseAdmin();
 
-  const [{ data: product, error }, { data: categoriesData }] =
-    await Promise.all([
-      supabase
-        .from("products")
-        .select(
-          `
+  const [{ data: product, error }, categoriesRes] = await Promise.all([
+    supabase
+      .from("products")
+      .select(
+        `
           *,
           categories (id, name, slug, parent_id),
           product_images (id, product_id, image_url, is_primary, order_index)
         `
-        )
-        .eq("id", params.id)
-        .single(),
-      supabase
-        .from("categories")
-        .select("*")
-        .order("name", { ascending: true }),
-    ]);
+      )
+      .eq("id", params.id)
+      .single(),
+    listAdminCategoriesAction(),
+  ]);
 
   if (error || !product) {
     notFound();
   }
 
-  const categories = (categoriesData as Category[]) || [];
+  const categories = categoriesRes.data || [];
 
   return (
     <div className="min-h-screen bg-slate-50 pb-16">

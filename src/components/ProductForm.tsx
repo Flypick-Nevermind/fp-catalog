@@ -27,9 +27,9 @@ import {
 } from "@/lib/category-utils";
 import {
   saveProductAction,
-  createCategoryAction,
   getLatestProductAndCategoriesAction,
 } from "@/app/actions/product";
+import { createCategoryAction } from "@/app/actions/categories";
 import { Category, Product } from "@/types/database";
 import {
   DEFAULT_RATE_PER_KG,

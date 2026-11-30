@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { unstable_noStore as noStore } from "next/cache";
 import { ArrowLeft } from "lucide-react";
-import { createSupabaseAdmin } from "@/lib/supabase";
+import { listAdminCategoriesAction } from "@/app/actions/categories";
 import ProductForm from "@/components/ProductForm";
 import { Category } from "@/types/database";
 
@@ -14,12 +14,8 @@ export default async function NewProductPage() {
   let categories: Category[] = [];
 
   try {
-    const supabase = createSupabaseAdmin();
-    const { data } = await supabase
-      .from("categories")
-      .select("*")
-      .order("name", { ascending: true });
-    categories = (data as Category[]) || [];
+    const categoriesRes = await listAdminCategoriesAction();
+    categories = categoriesRes.data || [];
   } catch {
     categories = [];
   }
