@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import { useForm, useFieldArray, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -313,8 +314,9 @@ export default function ProductForm({
       setNewCategoryName("");
       setNewCategoryParentId("");
       setShowNewCategoryInput(false);
+      toast.success(`Kategori "${created.name}" berhasil ditambahkan.`);
     } else {
-      alert(res.error || "Gagal membuat kategori.");
+      toast.error(res.error || "Gagal membuat kategori.");
     }
   };
 
@@ -323,33 +325,46 @@ export default function ProductForm({
 
     const actualWeightGrams = extractSpecWeightGrams(values.attributes);
 
-    const response = await saveProductAction({
-      id: initialData?.id,
-      ...values,
-      actual_weight_grams: actualWeightGrams,
-      weight_grams: weightGrams,
-      yuan_price: yuanPrice,
-      yuan_multiplier: yuanMultiplier,
-      rate_per_kg: ratePerKg,
-      use_auto_calc: useAutoCalc,
-      attributes: getPublicAttributes(values.attributes),
-      category_id: values.category_id || null,
-    });
+    try {
+      const response = await saveProductAction({
+        id: initialData?.id,
+        ...values,
+        actual_weight_grams: actualWeightGrams,
+        weight_grams: weightGrams,
+        yuan_price: yuanPrice,
+        yuan_multiplier: yuanMultiplier,
+        rate_per_kg: ratePerKg,
+        use_auto_calc: useAutoCalc,
+        attributes: getPublicAttributes(values.attributes),
+        category_id: values.category_id || null,
+      });
 
-    if (!response.success) {
-      setServerError(response.error || "Gagal menyimpan produk.");
-      if (typeof window !== "undefined") {
-        window.scrollTo({ top: 0, behavior: "smooth" });
+      if (!response.success) {
+        const msg = response.error || "Gagal menyimpan produk.";
+        setServerError(msg);
+        toast.error(msg);
+        if (typeof window !== "undefined") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        return;
       }
-      return;
-    }
 
-    if (typeof window !== "undefined" && response.data?.id) {
-      sessionStorage.setItem("fp_admin_last_edited_id", response.data.id);
-    }
+      if (typeof window !== "undefined" && response.data?.id) {
+        sessionStorage.setItem("fp_admin_last_edited_id", response.data.id);
+      }
 
-    router.push("/admin");
-    router.refresh();
+      toast.success(
+        initialData
+          ? `Produk "${values.name}" berhasil diperbarui.`
+          : `Produk "${values.name}" berhasil ditambahkan.`
+      );
+      router.push("/admin");
+      router.refresh();
+    } catch {
+      const msg = "Terjadi kesalahan saat menyimpan produk. Silakan coba lagi.";
+      setServerError(msg);
+      toast.error(msg);
+    }
   };
 
   const onInvalid = (fieldErrors: Record<string, unknown>) => {
@@ -357,10 +372,11 @@ export default function ProductForm({
     const firstErr = firstKey
       ? (fieldErrors[firstKey] as { message?: string } | undefined)
       : undefined;
-    setServerError(
+    const msg =
       firstErr?.message ||
-        "Mohon periksa kembali isian form (pastikan nama, harga, dan minimal 1 foto sudah valid)."
-    );
+      "Mohon periksa kembali isian form (pastikan nama, harga, dan minimal 1 foto sudah valid).";
+    setServerError(msg);
+    toast.error(msg);
     if (typeof window !== "undefined") {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }

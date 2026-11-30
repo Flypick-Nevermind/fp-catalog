@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { toast } from "react-toastify";
 import {
   Loader2,
   X,
@@ -69,13 +70,6 @@ export default function AdminChangePasswordModal({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!toastMsg) return;
-    const timer = setTimeout(() => setToastMsg(null), 4000);
-    return () => clearTimeout(timer);
-  }, [toastMsg]);
 
   const resetForm = () => {
     setCurrentPassword("");
@@ -103,16 +97,20 @@ export default function AdminChangePasswordModal({
     try {
       const res = await changePasswordAction(currentPassword, newPassword);
       if (!res.success) {
-        setError(res.error || "Gagal mengubah password.");
+        const msg = res.error || "Gagal mengubah password.";
+        setError(msg);
+        toast.error(msg);
         setIsLoading(false);
         return;
       }
 
       resetForm();
       onClose();
-      setToastMsg("Password berhasil diperbarui.");
+      toast.success("Password berhasil diperbarui.");
     } catch {
-      setError("Terjadi kesalahan saat menghubungi server.");
+      const msg = "Terjadi kesalahan saat menghubungi server.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setIsLoading(false);
     }
@@ -191,24 +189,6 @@ export default function AdminChangePasswordModal({
               </div>
             </form>
           </div>
-        </div>
-      )}
-
-      {toastMsg && (
-        <div
-          role="status"
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800 shadow-lg"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-          <span>{toastMsg}</span>
-          <button
-            type="button"
-            onClick={() => setToastMsg(null)}
-            className="ml-1 rounded-md p-0.5 text-emerald-600 transition hover:bg-emerald-100"
-            aria-label="Tutup notifikasi"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
         </div>
       )}
     </>

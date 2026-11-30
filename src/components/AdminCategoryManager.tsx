@@ -2,6 +2,7 @@
 
 import React, { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import {
   FolderKanban,
   Plus,
@@ -71,10 +72,13 @@ export default function AdminCategoryManager({
     setIsCreating(false);
 
     if (!res.success) {
-      setErrorMsg(res.error || "Gagal menambah kategori.");
+      const msg = res.error || "Gagal menambah kategori.";
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
 
+    toast.success(`Kategori "${newName.trim()}" berhasil ditambahkan.`);
     setNewName("");
     setNewParentId("");
     router.refresh();
@@ -96,10 +100,13 @@ export default function AdminCategoryManager({
     setIsUpdating(false);
 
     if (!res.success) {
-      setErrorMsg(res.error || "Gagal mengubah nama kategori.");
+      const msg = res.error || "Gagal mengubah nama kategori.";
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
 
+    toast.success(`Kategori berhasil diubah menjadi "${editingName.trim()}".`);
     setEditingId(null);
     setEditingName("");
     router.refresh();
@@ -112,10 +119,13 @@ export default function AdminCategoryManager({
     setDeletingId(null);
 
     if (!res.success) {
-      setErrorMsg(res.error || "Gagal menghapus kategori.");
+      const msg = res.error || "Gagal menghapus kategori.";
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
 
+    toast.success(`Kategori "${cat.name}" berhasil dihapus.`);
     setConfirmDeleteId(null);
     router.refresh();
   };
