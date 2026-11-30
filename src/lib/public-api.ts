@@ -6,6 +6,7 @@ interface PublicCategoryOut {
   name: string;
   slug: string;
   parent_id?: string | null;
+  product_count?: number;
   created_at?: string;
 }
 
@@ -127,6 +128,8 @@ export async function fetchPublicCategories(): Promise<Category[]> {
       name: c.name,
       slug: c.slug,
       parent_id: c.parent_id ?? null,
+      product_count:
+        typeof c.product_count === "number" ? c.product_count : undefined,
       created_at: c.created_at || new Date().toISOString(),
     }));
   } catch {
@@ -183,13 +186,29 @@ export async function fetchAllPublicProducts(
   }
 }
 
-export async function fetchPublicProductsPage(options: {
+export async function fetchPublicProductsTotal(): Promise<number> {
+  try {
+    const res = await fetch(
+      `${getApiBaseUrl()}/public/products?page=1&per_page=1`,
+      {
+        method: "GET",
+        cache: "no-store",
+      }
+    );
+    const parsed = await parseApiResponse<PublicProductListResponse>(res);
+    return parsed.ok && parsed.data ? parsed.data.total ?? 0 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export async function fetchPublicProductsPaged(options: {
   q?: string;
   categoryId?: string;
   page?: number;
   perPage?: number;
   categories?: Category[];
-}): Promise<Product[]> {
+}): Promise<{ items: Product[]; total: number; page: number; perPage: number }> {
   const categoriesMap = new Map<string, Category>(
     (options.categories || []).map((c) => [c.id, c])
   );
@@ -198,7 +217,7 @@ export async function fetchPublicProductsPage(options: {
   if (options.q) params.set("q", options.q);
   if (options.categoryId) params.set("category_id", options.categoryId);
   params.set("page", String(options.page ?? 1));
-  params.set("per_page", String(options.perPage ?? 20));
+  params.set("per_page", String(options.perPage ?? 12));
 
   try {
     const res = await fetch(
@@ -209,16 +228,42 @@ export async function fetchPublicProductsPage(options: {
       }
     );
     const parsed = await parseApiResponse<PublicProductListResponse>(res);
-    if (!parsed.ok || !parsed.data?.items) {
-      return [];
+    if (!parsed.ok || !parsed.data) {
+      return {
+        items: [],
+        total: 0,
+        page: options.page ?? 1,
+        perPage: options.perPage ?? 12,
+      };
     }
 
-    return parsed.data.items.map((item) =>
-      mapPublicProduct(item, categoriesMap)
-    );
+    return {
+      items: (parsed.data.items || []).map((item) =>
+        mapPublicProduct(item, categoriesMap)
+      ),
+      total: parsed.data.total ?? 0,
+      page: parsed.data.page ?? (options.page ?? 1),
+      perPage: parsed.data.per_page ?? (options.perPage ?? 12),
+    };
   } catch {
-    return [];
+    return {
+      items: [],
+      total: 0,
+      page: options.page ?? 1,
+      perPage: options.perPage ?? 12,
+    };
   }
+}
+
+export async function fetchPublicProductsPage(options: {
+  q?: string;
+  categoryId?: string;
+  page?: number;
+  perPage?: number;
+  categories?: Category[];
+}): Promise<Product[]> {
+  const res = await fetchPublicProductsPaged(options);
+  return res.items;
 }
 
 export async function fetchPublicProductBySlug(

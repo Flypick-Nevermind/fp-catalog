@@ -3,6 +3,7 @@ export interface Category {
   name: string;
   slug: string;
   parent_id?: string | null;
+  product_count?: number;
   created_at: string;
 }
 
