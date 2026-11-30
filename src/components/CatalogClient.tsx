@@ -121,7 +121,8 @@ export default function CatalogClient({
 
   const isRestoringRef = useRef(true);
   const isInitialMountRef = useRef(true);
-  const isFirstFilterFetchRef = useRef(true);
+
+  const prevFilterRef = useRef({ searchQuery: "", selectedCategory: "all" });
   const catalogContentRef = useRef<HTMLDivElement>(null);
   const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
   const productBatchMapRef = useRef<Map<string, number>>(new Map());
@@ -141,12 +142,13 @@ export default function CatalogClient({
 
   // Fetch ulang halaman 1 dari backend saat searchQuery (debounced) atau selectedCategory berubah
   useEffect(() => {
-    if (isFirstFilterFetchRef.current) {
-      isFirstFilterFetchRef.current = false;
-      if (selectedCategory === "all" && !searchQuery.trim()) {
-        return;
-      }
+    if (
+      prevFilterRef.current.searchQuery === searchQuery &&
+      prevFilterRef.current.selectedCategory === selectedCategory
+    ) {
+      return;
     }
+    prevFilterRef.current = { searchQuery, selectedCategory };
 
     if (selectedCategory === "inquiry_cart" || onlyFavorites) {
       setIsFiltering(false);
