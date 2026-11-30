@@ -34,8 +34,6 @@ import {
   bulkDeleteProductsAction,
   bulkSetProductWeightAction,
 } from "@/app/actions/product";
-import AdminCategoryManager from "@/components/AdminCategoryManager";
-import AdminBulkKursModal from "@/components/AdminBulkKursModal";
 import AdminExcelMenu from "@/components/AdminExcelMenu";
 import CategorySelectOptions from "@/components/CategorySelectOptions";
 import {
@@ -681,8 +679,6 @@ export default function AdminProductTable({
               Boolean(searchQuery.trim())
             }
           />
-          <AdminBulkKursModal products={products} categories={categories} />
-          <AdminCategoryManager categories={categories} products={products} />
           <Link
             href="/admin/products/new"
             prefetch={false}
@@ -821,22 +817,6 @@ export default function AdminProductTable({
                     Pindahkan
                   </button>
                 </div>
-
-                {/* Bulk Set Berat 0 gr (Harga Riil Yuan) */}
-                <button
-                  type="button"
-                  disabled={isBulkProcessing}
-                  onClick={handleBulkSetZeroWeight}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-amber-600 disabled:opacity-50"
-                  title="Ubah berat menjadi 0 gr agar harga jual murni harga riil Yuan dikali kurs tanpa ongkir"
-                >
-                  {isBulkProcessing ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Scale className="h-3.5 w-3.5" />
-                  )}
-                  Set Berat 0 gr ({selectedIds.length})
-                </button>
 
                 {/* Bulk Export Excel */}
                 <button

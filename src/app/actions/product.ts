@@ -25,7 +25,7 @@ const productImageSchema = z.object({
 const productSchema = z.object({
   id: z.string().uuid().optional(),
   name: z.string().trim().min(2, "Nama produk minimal 2 karakter"),
-  slug: z.string().trim().min(2, "Slug produk minimal 2 karakter"),
+  slug: z.string().trim().optional().default(""),
   description: z.string().trim().optional().default(""),
   source_url: z
     .string()

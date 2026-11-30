@@ -46,7 +46,7 @@ import { formatIDR, slugify } from "@/lib/utils";
 
 const formSchema = z.object({
   name: z.string().min(2, "Nama produk minimal 2 karakter"),
-  slug: z.string().min(2, "Slug wajib diisi"),
+  slug: z.string().optional().default(""),
   source_url: z.string().optional().default(""),
   category_id: z.string().nullable().optional(),
   price: z.coerce.number().min(0, "Harga tidak boleh negatif"),
@@ -120,17 +120,9 @@ export default function ProductForm({
 
   const initialCalcMeta = extractJastipCalcMeta(initialData);
 
-  // State Kalkulator Otomatis Jastip (Berat, Kurs Yuan & Harga)
-  const [useAutoCalc, setUseAutoCalc] = useState<boolean>(() =>
-    initialData
-      ? initialCalcMeta.yuanPrice > 0
-        ? initialCalcMeta.useAutoCalc
-        : false
-      : true
-  );
-  const [weightGrams, setWeightGrams] = useState<number>(
-    () => initialCalcMeta.weightGrams
-  );
+  // State Kalkulator Otomatis Jastip dinonaktifkan sementara (gunakan harga riil langsung)
+  const [useAutoCalc] = useState<boolean>(false);
+  const [weightGrams, setWeightGrams] = useState<number>(0);
   const [ratePerKg, setRatePerKg] = useState<number>(
     () => initialCalcMeta.ratePerKg
   );
@@ -151,10 +143,10 @@ export default function ProductForm({
         slug: "",
         source_url: "",
         category_id: "",
-        price: 220000,
+        price: 0,
         status: "published",
         description: "",
-        attributes: [{ key: "Weight", value: "" }],
+        attributes: [],
         images: [],
       };
 
@@ -206,9 +198,6 @@ export default function ProductForm({
               keepDirtyValues: !forceOverwrite,
             });
             const freshMeta = extractJastipCalcMeta(res.data.product);
-            setUseAutoCalc(
-              freshMeta.yuanPrice > 0 ? freshMeta.useAutoCalc : false
-            );
             setWeightGrams(freshMeta.weightGrams);
             setRatePerKg(freshMeta.ratePerKg);
             setYuanPrice(freshMeta.yuanPrice);
@@ -444,33 +433,26 @@ export default function ProductForm({
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <label className="block text-sm font-medium text-slate-700">
-                  Slug URL <span className="text-red-500">*</span>
+                  Slug URL
                 </label>
-                <button
-                  type="button"
-                  onClick={handleAutoSlug}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Generate dari Nama
-                </button>
               </div>
-              <div className="flex items-center rounded-xl border border-slate-300 bg-slate-50 px-3.5">
+              <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3.5">
                 <span className="text-xs text-slate-400 select-none">
                   /product/
                 </span>
                 <input
                   type="text"
-                  placeholder="sepatu-sneakers-limited-edition"
+                  readOnly
+                  placeholder="otomatis-dari-nama-produk"
                   {...register("slug")}
-                  className="w-full bg-transparent px-2 py-2.5 text-sm text-slate-900 focus:outline-none"
+                  className="w-full cursor-not-allowed bg-transparent px-2 py-2.5 text-sm text-slate-500 focus:outline-none"
                 />
               </div>
-              {errors.slug && (
-                <p className="mt-1 text-xs text-red-600">
-                  {errors.slug.message}
-                </p>
-              )}
+              <p className="mt-1 text-[11px] text-slate-400">
+                {initialData
+                  ? "Slug bersifat permanen agar URL katalog tidak berubah."
+                  : "Slug dibuat otomatis oleh server dari nama produk."}
+              </p>
             </div>
 
             {/* Link Sumber Barang (Khusus Internal Admin) */}
@@ -516,8 +498,8 @@ export default function ProductForm({
                   Spesifikasi Produk (Atribut Dinamis)
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Isi spesifikasi produk secara manual (misalnya Weight aktual
-                  barang).
+                  Tambahkan spesifikasi produk sesuai kebutuhan (misalnya Bahan,
+                  Ukuran, Warna).
                 </p>
               </div>
               <button
@@ -545,7 +527,7 @@ export default function ProductForm({
                     <div className="flex-1">
                       <input
                         type="text"
-                        placeholder="Label (mis: Weight)"
+                        placeholder="Label (mis: Bahan)"
                         {...register(`attributes.${index}.key`)}
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
                       />
@@ -608,330 +590,8 @@ export default function ProductForm({
           </div>
         </div>
 
-        {/* Kolom Kanan (1/3): Kalkulator Berat Jastip, Harga, Kategori & Tombol Simpan */}
+        {/* Kolom Kanan (1/3): Harga, Kategori & Tombol Simpan */}
         <div className="space-y-6">
-          {/* KALKULATOR OTOMATIS JASTIP & BERAT */}
-          <div className="rounded-2xl border border-sky-200 bg-gradient-to-b from-sky-50/70 to-white p-6 shadow-sm space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-600 text-white">
-                  <Calculator className="h-4 w-4" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900">
-                    Kalkulator Jastip (Per KG)
-                  </h2>
-                  <p className="text-[11px] text-slate-500">
-                    {isFoodCategory
-                      ? "Rumus Food: berat (kg) × Tarif/kg (Tanpa min. 200g)"
-                      : "Rumus: max(berat, 0,2 kg) × Tarif/kg"}
-                  </p>
-                </div>
-              </div>
-
-              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={useAutoCalc}
-                  onChange={(e) => setUseAutoCalc(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
-                />
-                Otomatis
-              </label>
-            </div>
-
-            {useAutoCalc && (
-              <div className="space-y-4 pt-1">
-                {/* 1. Input Berat Tagihan Jastip (Gram) — Default 1000g (1 kg) atau 0g untuk Food */}
-                <div>
-                  <div className="mb-1 flex items-center justify-between">
-                    <label className="text-xs font-semibold text-slate-700">
-                      Berat Tagihan (Gram)
-                    </label>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-700">
-                      <Scale className="h-3 w-3" />
-                      Dikenakan:{" "}
-                      <strong>
-                        {chargeableKg.toLocaleString("id-ID")} kg
-                      </strong>
-                      {isFoodCategory ? (
-                        <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                          Food: Murni per Gram
-                        </span>
-                      ) : (
-                        isMinWeightApplied && " (Min 200gr)"
-                      )}
-                    </span>
-                  </div>
-                  <div className="flex items-center rounded-xl border border-slate-300 bg-white px-3.5 focus-within:border-sky-600">
-                    <input
-                      type="number"
-                      min={0}
-                      step="any"
-                      value={weightGrams}
-                      onChange={(e) => setWeightGrams(Number(e.target.value))}
-                      placeholder={isFoodCategory ? "0 (isi jika sudah ditimbang)" : "Contoh: 1000"}
-                      className="w-full bg-transparent py-2 text-sm font-semibold text-slate-900 focus:outline-none"
-                    />
-                    <span className="text-xs font-medium text-slate-400">
-                      gram
-                    </span>
-                  </div>
-
-                  {/* Preset Cepat Berat Sesuai Kategori */}
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {(isFoodCategory
-                      ? [
-                          { label: "0 gr (Belum Tahu)", val: 0 },
-                          { label: "50 gr", val: 50 },
-                          { label: "100 gr", val: 100 },
-                          { label: "150 gr", val: 150 },
-                          { label: "200 gr", val: 200 },
-                          { label: "500 gr", val: 500 },
-                        ]
-                      : [
-                          { label: "0 gr (Harga Riil)", val: 0 },
-                          { label: "200 gr", val: 200 },
-                          { label: "500 gr", val: 500 },
-                          { label: "1 kg", val: 1000 },
-                          { label: "2,5 kg", val: 2500 },
-                          { label: "5 kg", val: 5000 },
-                        ]
-                    ).map((preset) => (
-                      <button
-                        key={preset.val}
-                        type="button"
-                        onClick={() => setWeightGrams(preset.val)}
-                        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                          weightGrams === preset.val
-                            ? "bg-sky-600 text-white shadow-2xs"
-                            : "border border-slate-200 bg-white text-slate-600 hover:border-sky-300 hover:text-sky-700"
-                        }`}
-                      >
-                        {preset.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <p className="mt-1.5 text-[11px] text-slate-500">
-                    {weightGrams === 0 ? (
-                      <span className="font-semibold text-amber-800">
-                        ⚡ Berat 0 gr: Ongkir Rp 0. Harga jual dihitung murni Harga Yuan &times; Kurs (Harga Riil).
-                      </span>
-                    ) : isFoodCategory ? (
-                      <>
-                        Kategori <strong className="text-amber-700">Food / Snack</strong>: Tidak
-                        ada batas min. 200g. Jika berat belum jelas, isi{" "}
-                        <strong className="text-slate-700">0 gr</strong> (ongkir Rp 0, harga =
-                        Yuan &times; Kurs).
-                      </>
-                    ) : (
-                      <>
-                        Berat Riil (Spesifikasi{" "}
-                        <code className="rounded bg-slate-100 px-1 py-0.5 text-[10px]">
-                          Weight
-                        </code>
-                        ):{" "}
-                        <strong className="text-slate-700">
-                          {liveActualWeightGrams > 0
-                            ? `${liveActualWeightGrams.toLocaleString("id-ID")} gr`
-                            : "Belum diisi"}
-                        </strong>{" "}
-                        &bull; Default tagihan tas:{" "}
-                        <strong className="text-sky-700">1.000 gr (1 kg)</strong>
-                      </>
-                    )}
-                  </p>
-                </div>
-
-                {/* 2. Input Harga Yuan (¥) & Faktor Pengali Kurs (Default 2800) */}
-                <div className="rounded-xl border border-sky-200/70 bg-sky-50/40 p-3 space-y-3">
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold text-slate-700">
-                        Harga Yuan (&yen;)
-                      </label>
-                      <div className="flex items-center rounded-xl border border-slate-300 bg-white px-3 focus-within:border-sky-600">
-                        <span className="text-xs font-semibold text-slate-400">
-                          &yen;
-                        </span>
-                        <input
-                          type="number"
-                          min={0}
-                          step="any"
-                          value={yuanPrice || ""}
-                          onChange={(e) => {
-                            const val = Number(e.target.value) || 0;
-                            setYuanPrice(val);
-                            setBaseItemPrice(
-                              Math.round(val * (Number(yuanMultiplier) || 0))
-                            );
-                          }}
-                          placeholder="Mis: 211"
-                          className="w-full bg-transparent px-2 py-2 text-sm font-semibold text-slate-900 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="mb-1 flex items-center justify-between">
-                        <label className="text-xs font-semibold text-slate-700">
-                          Pengali Kurs
-                        </label>
-                        {yuanMultiplier !== DEFAULT_YUAN_MULTIPLIER && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setYuanMultiplier(DEFAULT_YUAN_MULTIPLIER);
-                              setBaseItemPrice(
-                                Math.round(
-                                  (Number(yuanPrice) || 0) *
-                                    DEFAULT_YUAN_MULTIPLIER
-                                )
-                              );
-                            }}
-                            className="text-[10px] font-semibold text-sky-600 hover:underline"
-                          >
-                            Reset 2800
-                          </button>
-                        )}
-                      </div>
-                      <div className="flex items-center rounded-xl border border-slate-300 bg-white px-3 focus-within:border-sky-600">
-                        <span className="text-xs font-medium text-slate-400">
-                          &times;
-                        </span>
-                        <input
-                          type="number"
-                          min={0}
-                          step="any"
-                          value={yuanMultiplier}
-                          onChange={(e) => {
-                            const mult = Number(e.target.value) || 0;
-                            setYuanMultiplier(mult);
-                            setBaseItemPrice(
-                              Math.round((Number(yuanPrice) || 0) * mult)
-                            );
-                          }}
-                          placeholder="2800"
-                          className="w-full bg-transparent px-1.5 py-2 text-sm font-semibold text-slate-900 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Hasil Konversi ke Harga Barang Dasar (Rp) — otomatis (disabled) */}
-                  <div>
-                    <div className="mb-1 flex items-center justify-between">
-                      <label className="text-xs font-semibold text-slate-700">
-                        Harga Barang Dasar (Rp)
-                      </label>
-                      {yuanPrice > 0 && (
-                        <span className="text-[11px] font-medium text-sky-700">
-                          &yen;{yuanPrice.toLocaleString("id-ID")} &times;{" "}
-                          {yuanMultiplier.toLocaleString("id-ID")}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center rounded-xl border border-slate-200 bg-slate-100 px-3.5">
-                      <span className="text-xs font-medium text-slate-400">
-                        Rp
-                      </span>
-                      <input
-                        type="text"
-                        disabled
-                        readOnly
-                        value={
-                          Number(baseItemPrice || 0).toLocaleString("id-ID")
-                        }
-                        placeholder="0"
-                        className="w-full cursor-not-allowed bg-transparent px-2 py-2 text-sm font-semibold text-slate-600 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* 3. Tarif Jastip per KG (Default Rp 220.000/kg) */}
-                <div>
-                  <div className="mb-1 flex items-center justify-between">
-                    <label className="text-xs font-semibold text-slate-700">
-                      Tarif Jastip per KG
-                    </label>
-                    <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setRatePerKg(220000)}
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                          ratePerKg === 220000
-                            ? "bg-sky-100 text-sky-800"
-                            : "text-slate-400 hover:text-slate-700"
-                        }`}
-                      >
-                        220rb (Standar)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setRatePerKg(240000)}
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                          ratePerKg === 240000
-                            ? "bg-sky-100 text-sky-800"
-                            : "text-slate-400 hover:text-slate-700"
-                        }`}
-                      >
-                        240rb (Margin Sehat)
-                      </button>
-                    </div>
-                  </div>
-                  <div className="flex items-center rounded-xl border border-slate-300 bg-white px-3.5 focus-within:border-sky-600">
-                    <span className="text-xs font-medium text-slate-400">
-                      Rp
-                    </span>
-                    <input
-                      type="number"
-                      min={0}
-                      step="any"
-                      value={ratePerKg}
-                      onChange={(e) => setRatePerKg(Number(e.target.value))}
-                      className="w-full bg-transparent px-2 py-2 text-sm text-slate-900 focus:outline-none"
-                    />
-                    <span className="text-xs text-slate-400">/kg</span>
-                  </div>
-                </div>
-
-                {/* Ringkasan Hitungan & Estimasi Untung */}
-                <div className="rounded-xl border border-sky-200/80 bg-white p-3.5 text-xs space-y-2">
-                  <div className="flex items-center justify-between text-slate-600">
-                    <span>
-                      Biaya Berat ({chargeableKg.toLocaleString("id-ID")} kg &times;{" "}
-                      {formatIDR(ratePerKg)})
-                    </span>
-                    <span className="font-semibold text-slate-900">
-                      {formatIDR(weightCostBuyer)}
-                    </span>
-                  </div>
-
-                  {baseItemPrice > 0 && (
-                    <div className="flex items-center justify-between text-slate-600">
-                      <span>Harga Barang Dasar</span>
-                      <span className="font-semibold text-slate-900">
-                        {formatIDR(baseItemPrice)}
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-emerald-700">
-                    <span className="inline-flex items-center gap-1 font-medium">
-                      <TrendingUp className="h-3.5 w-3.5" />
-                      Est. Untung Berat (vs Proxy 200rb/kg)
-                    </span>
-                    <span className="font-bold">
-                      +{formatIDR(estimatedMargin)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
             <h2 className="text-base font-semibold text-slate-900">
               Publikasi & Harga Final
@@ -943,11 +603,6 @@ export default function ProductForm({
                 <label className="block text-sm font-medium text-slate-700">
                   Harga Jual Final (IDR) <span className="text-red-500">*</span>
                 </label>
-                {useAutoCalc && (
-                  <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
-                    Terisi Otomatis
-                  </span>
-                )}
               </div>
               <div className="flex items-center rounded-xl border border-slate-300 bg-white px-3.5 focus-within:border-slate-900">
                 <span className="text-sm font-medium text-slate-400">Rp</span>
@@ -956,12 +611,7 @@ export default function ProductForm({
                   min={0}
                   step="any"
                   placeholder="44000"
-                  {...register("price", {
-                    onChange: () => {
-                      // Jika admin mengetik langsung di kolom harga final, matikan auto-override
-                      setUseAutoCalc(false);
-                    },
-                  })}
+                  {...register("price")}
                   className="w-full bg-transparent px-2.5 py-2.5 text-base font-bold text-slate-900 focus:outline-none"
                 />
               </div>

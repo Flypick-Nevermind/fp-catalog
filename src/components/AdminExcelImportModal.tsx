@@ -381,8 +381,6 @@ export default function AdminExcelImportModal({
                             <th className="py-2.5 px-3 text-center">Tipe</th>
                             <th className="py-2.5 px-3">Nama Produk</th>
                             <th className="py-2.5 px-3">Kategori</th>
-                            <th className="py-2.5 px-3">Harga Yuan</th>
-                            <th className="py-2.5 px-3">Berat Tagihan</th>
                             <th className="py-2.5 px-3">Harga Jual (Rp)</th>
                             <th className="py-2.5 px-3">Status</th>
                           </tr>
@@ -444,28 +442,8 @@ export default function AdminExcelImportModal({
                                     </span>
                                   )}
                                 </td>
-                                <td className="py-2.5 px-3 whitespace-nowrap text-slate-700">
-                                  {row.yuanPrice > 0 ? (
-                                    <span>
-                                      &yen;{row.yuanPrice.toLocaleString("id-ID")}{" "}
-                                      <span className="text-[10px] text-slate-400">
-                                        (&times;{row.yuanMultiplier})
-                                      </span>
-                                    </span>
-                                  ) : (
-                                    <span className="text-slate-400">-</span>
-                                  )}
-                                </td>
-                                <td className="py-2.5 px-3 whitespace-nowrap text-slate-700">
-                                  {row.weightGrams} gr
-                                </td>
                                 <td className="py-2.5 px-3 whitespace-nowrap font-bold text-slate-900">
                                   {formatIDR(row.finalPrice)}
-                                  {row.isPriceCalculated && (
-                                    <span className="block text-[10px] font-normal text-sky-600">
-                                      (Dihitung Otomatis)
-                                    </span>
-                                  )}
                                 </td>
                                 <td className="py-2.5 px-3 whitespace-nowrap">
                                   <span
