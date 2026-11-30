@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { ChevronDown, KeyRound, LogOut, User } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, KeyRound, LogOut, User, Users } from "lucide-react";
 import { logoutAdminAction } from "@/app/actions/auth";
 import type { AdminUser } from "@/lib/auth-token";
 import AdminChangePasswordModal from "@/components/AdminChangePasswordModal";
@@ -87,6 +88,18 @@ export default function AdminProfileMenu({ user }: AdminProfileMenuProps) {
             )}
 
             <div className="p-1.5">
+              {user?.role === "superadmin" && (
+                <Link
+                  href="/admin/users"
+                  role="menuitem"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                >
+                  <Users className="h-3.5 w-3.5 text-slate-500" />
+                  <span>Kelola Admin</span>
+                </Link>
+              )}
+
               <button
                 type="button"
                 role="menuitem"
