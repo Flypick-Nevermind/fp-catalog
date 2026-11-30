@@ -20,13 +20,23 @@ export default async function EditProductPage({
   params,
 }: EditProductPageProps) {
   noStore();
-  const categoriesRes = await listAdminCategoriesAction();
+  const [categoriesRes, productRes] = await Promise.all([
+    listAdminCategoriesAction(),
+    getAdminProductByIdAction(params.id),
+  ]);
   const categories = categoriesRes.data || [];
-
-  const productRes = await getAdminProductByIdAction(params.id, categories);
   if (!productRes.success || !productRes.data) {
     notFound();
   }
+
+  const categoriesMap = new Map(categories.map((c) => [c.id, c]));
+  const product = {
+    ...productRes.data,
+    categories:
+      productRes.data.category_id && categoriesMap.has(productRes.data.category_id)
+        ? categoriesMap.get(productRes.data.category_id) ?? null
+        : productRes.data.categories ?? null,
+  };
 
   return (
     <div className="space-y-6 pb-12">
@@ -45,7 +55,7 @@ export default async function EditProductPage({
         </div>
       </div>
 
-      <ProductForm initialData={productRes.data} categories={categories} />
+      <ProductForm initialData={product} categories={categories} />
     </div>
   );
 }

@@ -16,14 +16,17 @@ export default async function AdminCategoriesPage() {
   let apiError: string | null = null;
 
   try {
-    const categoriesRes = await listAdminCategoriesAction();
+    const [categoriesRes, productsRes] = await Promise.all([
+      listAdminCategoriesAction(),
+      listAdminProductsAction(),
+    ]);
+
     if (!categoriesRes.success) {
       apiError = categoriesRes.error || "Gagal memuat daftar kategori.";
     } else {
       categories = categoriesRes.data || [];
     }
 
-    const productsRes = await listAdminProductsAction(categories);
     if (productsRes.success) {
       products = productsRes.data || [];
     }
