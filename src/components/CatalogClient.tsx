@@ -226,6 +226,20 @@ export default function CatalogClient({
     };
   }, []);
 
+  // Jika sedang memfilter "Titipan Saya" atau "Favorit" lalu item terakhir dihapus,
+  // otomatis kembalikan ke semua produk agar tidak terjebak di "Produk Tidak Ditemukan".
+  useEffect(() => {
+    if (selectedCategory === "inquiry_cart" && cartItems.length === 0) {
+      setSelectedCategory("all");
+    }
+  }, [selectedCategory, cartItems.length]);
+
+  useEffect(() => {
+    if (onlyFavorites && favoriteIds.length === 0) {
+      setOnlyFavorites(false);
+    }
+  }, [onlyFavorites, favoriteIds.length]);
+
   // 2. Reset jumlah produk yang tampil ke 12 HANYA jika pengguna manual mengubah filter/pencarian
   useEffect(() => {
     if (isInitialMountRef.current) {
