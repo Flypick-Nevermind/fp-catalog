@@ -21,8 +21,8 @@ import {
   Zap,
 } from "lucide-react";
 import {
-  fetchAllPublicProducts,
   fetchPublicCategories,
+  fetchPublicProductsTotal,
 } from "@/lib/public-api";
 import { buildCategoryTree } from "@/lib/category-utils";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
@@ -48,15 +48,14 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const categories = await fetchPublicCategories();
-  const { items: products, total } = await fetchAllPublicProducts(categories);
+  const [categories, totalProducts] = await Promise.all([
+    fetchPublicCategories(),
+    fetchPublicProductsTotal(),
+  ]);
 
-  const totalProducts = total || products.length;
   const directCounts: Record<string, number> = {};
-  products.forEach((p) => {
-    if (p.category_id) {
-      directCounts[p.category_id] = (directCounts[p.category_id] || 0) + 1;
-    }
+  categories.forEach((c) => {
+    directCounts[c.id] = c.product_count ?? 0;
   });
 
   const tree = buildCategoryTree(categories);

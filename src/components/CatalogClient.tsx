@@ -31,6 +31,7 @@ import {
 } from "@/lib/category-utils";
 import { useInquiryCart } from "@/context/InquiryCartContext";
 import { useWishlist } from "@/context/WishlistContext";
+import { fetchPublicProductsPaged } from "@/lib/public-api";
 import VisualSearchModal from "@/components/VisualSearchModal";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 import WishlistButton from "@/components/WishlistButton";
@@ -76,18 +77,31 @@ function getProductRandomScore(id: string, seed: number): number {
 
 interface CatalogClientProps {
   products: Product[];
+  totalProducts?: number;
   categories: Category[];
   storeName?: string;
 }
 
 export default function CatalogClient({
   products,
+  totalProducts,
   categories,
   storeName = process.env.NEXT_PUBLIC_STORE_NAME || "FLYPICK",
 }: CatalogClientProps) {
   const { addItem, isInCart, setIsDrawerOpen, totalCount, items: cartItems } =
     useInquiryCart();
   const { favoriteIds } = useWishlist();
+
+  const [loadedProducts, setLoadedProducts] = useState<Product[]>(products);
+  const [serverPage, setServerPage] = useState(1);
+  const [serverTotal, setServerTotal] = useState(
+    totalProducts ?? products.length
+  );
+  const [hasMoreServer, setHasMoreServer] = useState(
+    (totalProducts ?? products.length) > products.length
+  );
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [isFiltering, setIsFiltering] = useState(false);
 
   const [onlyFavorites, setOnlyFavorites] = useState(false);
 
@@ -107,8 +121,79 @@ export default function CatalogClient({
 
   const isRestoringRef = useRef(true);
   const isInitialMountRef = useRef(true);
+  const isFirstFilterFetchRef = useRef(true);
   const catalogContentRef = useRef<HTMLDivElement>(null);
   const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
+  const productBatchMapRef = useRef<Map<string, number>>(new Map());
+
+  const resolveCategoryIdForApi = useCallback(
+    (catVal: string): string | undefined => {
+      if (!catVal || catVal === "all" || catVal === "inquiry_cart") {
+        return undefined;
+      }
+      const matched = categories.find(
+        (c) => c.id === catVal || c.slug === catVal
+      );
+      return matched?.id ?? catVal;
+    },
+    [categories]
+  );
+
+  // Fetch ulang halaman 1 dari backend saat searchQuery (debounced) atau selectedCategory berubah
+  useEffect(() => {
+    if (isFirstFilterFetchRef.current) {
+      isFirstFilterFetchRef.current = false;
+      if (selectedCategory === "all" && !searchQuery.trim()) {
+        return;
+      }
+    }
+
+    if (selectedCategory === "inquiry_cart" || onlyFavorites) {
+      setIsFiltering(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsFiltering(true);
+    const delay = searchQuery.trim() ? 300 : 0;
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetchPublicProductsPaged({
+          q: searchQuery.trim() || undefined,
+          categoryId: resolveCategoryIdForApi(selectedCategory),
+          page: 1,
+          perPage: ITEMS_PER_LOAD,
+          categories,
+        });
+        if (cancelled) return;
+        productBatchMapRef.current.clear();
+        res.items.forEach((p) => productBatchMapRef.current.set(p.id, 1));
+        setLoadedProducts(res.items);
+        setServerPage(1);
+        setServerTotal(res.total);
+        setHasMoreServer(
+          res.items.length >= ITEMS_PER_LOAD && res.items.length < res.total
+        );
+        setVisibleCount(ITEMS_PER_LOAD);
+      } finally {
+        if (!cancelled) {
+          setIsFiltering(false);
+        }
+      }
+    }, delay);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    searchQuery,
+    selectedCategory,
+    onlyFavorites,
+    categories,
+    resolveCategoryIdForApi,
+  ]);
 
   // 1. Pulihkan posisi scroll, filter kategori, harga, pencarian, dan pagination dari sessionStorage
   useEffect(() => {
@@ -346,7 +431,7 @@ export default function CatalogClient({
         ? getInclusiveCategoryIds(categories, selectedCategory)
         : null;
 
-    const filtered = products.filter((product) => {
+    const filtered = loadedProducts.filter((product) => {
       const matchesCategory =
         selectedCategory === "all"
           ? true
@@ -411,6 +496,9 @@ export default function CatalogClient({
       switch (sortBy) {
         case "random": {
           if (randomSeed === null) return 0;
+          const batchA = productBatchMapRef.current.get(a.id) ?? 1;
+          const batchB = productBatchMapRef.current.get(b.id) ?? 1;
+          if (batchA !== batchB) return batchA - batchB;
           const scoreA = getProductRandomScore(a.id, randomSeed);
           const scoreB = getProductRandomScore(b.id, randomSeed);
           return scoreA !== scoreB ? scoreA - scoreB : a.id.localeCompare(b.id);
@@ -438,7 +526,7 @@ export default function CatalogClient({
       }
     });
   }, [
-    products,
+    loadedProducts,
     selectedCategory,
     priceRange,
     searchQuery,
@@ -452,30 +540,104 @@ export default function CatalogClient({
 
   const totalFiltered = filteredAndSortedProducts.length;
   const visibleProducts = filteredAndSortedProducts.slice(0, visibleCount);
-  const hasMore = visibleCount < totalFiltered;
+  const canLoadMoreFromServer =
+    selectedCategory !== "inquiry_cart" &&
+    !onlyFavorites &&
+    hasMoreServer &&
+    loadedProducts.length < serverTotal;
+  const hasMore = visibleCount < totalFiltered || canLoadMoreFromServer;
+  const displayTotal =
+    selectedCategory !== "inquiry_cart" &&
+    !onlyFavorites &&
+    priceRange === "all"
+      ? serverTotal
+      : totalFiltered;
 
-  // 3. Infinite Scroll otomatis menggunakan IntersectionObserver saat mendekati akhir daftar
+  const handleLoadMore = useCallback(async () => {
+    if (isLoadingMore) return;
+
+    if (visibleCount < totalFiltered) {
+      setVisibleCount((prev) =>
+        Math.min(totalFiltered, prev + ITEMS_PER_LOAD)
+      );
+      return;
+    }
+
+    if (canLoadMoreFromServer) {
+      setIsLoadingMore(true);
+      try {
+        const nextPage = serverPage + 1;
+        const res = await fetchPublicProductsPaged({
+          q: searchQuery.trim() || undefined,
+          categoryId: resolveCategoryIdForApi(selectedCategory),
+          page: nextPage,
+          perPage: ITEMS_PER_LOAD,
+          categories,
+        });
+        res.items.forEach((p) => {
+          if (!productBatchMapRef.current.has(p.id)) {
+            productBatchMapRef.current.set(p.id, nextPage);
+          }
+        });
+        setLoadedProducts((prev) => {
+          const seen = new Set(prev.map((p) => p.id));
+          const uniqueNew = res.items.filter((p) => !seen.has(p.id));
+          return [...prev, ...uniqueNew];
+        });
+        setServerPage(nextPage);
+        setServerTotal(res.total);
+        setHasMoreServer(
+          res.items.length >= ITEMS_PER_LOAD &&
+            nextPage * ITEMS_PER_LOAD < res.total
+        );
+        setVisibleCount((prev) => prev + ITEMS_PER_LOAD);
+      } finally {
+        setIsLoadingMore(false);
+      }
+    }
+  }, [
+    isLoadingMore,
+    visibleCount,
+    totalFiltered,
+    canLoadMoreFromServer,
+    serverPage,
+    searchQuery,
+    selectedCategory,
+    categories,
+    resolveCategoryIdForApi,
+  ]);
+
+  const handleLoadMoreRef = useRef(handleLoadMore);
+  handleLoadMoreRef.current = handleLoadMore;
+
+  const lastLoadTriggerRef = useRef(0);
+
+  const shouldObserveSentinel = hasMore && !isFiltering && totalFiltered > 0;
+
+  // Infinite Scroll otomatis saat sentinel di bawah grid masuk ke viewport (tanpa loop berulang)
   useEffect(() => {
     const sentinel = loadMoreSentinelRef.current;
-    if (!sentinel || !hasMore) return;
+    if (!sentinel || !shouldObserveSentinel) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
-        if (entry?.isIntersecting && !isRestoringRef.current) {
-          setVisibleCount((prev) =>
-            Math.min(totalFiltered, prev + ITEMS_PER_LOAD)
-          );
-        }
+        if (!entry?.isIntersecting || isRestoringRef.current) return;
+
+        const now = Date.now();
+        if (now - lastLoadTriggerRef.current < 500) return;
+        lastLoadTriggerRef.current = now;
+
+        handleLoadMoreRef.current();
       },
       {
-        rootMargin: "400px 0px",
+        rootMargin: "0px 0px 150px 0px",
       }
     );
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMore, totalFiltered, visibleCount]);
+  }, [shouldObserveSentinel]);
 
   // Struktur pohon kategori 2-level dan hitungan inklusif untuk parent + sub-kategori
   const categoryTree = useMemo(
@@ -503,6 +665,27 @@ export default function CatalogClient({
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     const catById = new Map(categories.map((c) => [c.id, c]));
+    const hasServerCounts = categories.some(
+      (c) => typeof c.product_count === "number"
+    );
+
+    if (hasServerCounts) {
+      categories.forEach((c) => {
+        const count = c.product_count ?? 0;
+        counts[c.id] = (counts[c.id] || 0) + count;
+        if (c.slug) {
+          counts[c.slug] = (counts[c.slug] || 0) + count;
+        }
+        if (c.parent_id) {
+          counts[c.parent_id] = (counts[c.parent_id] || 0) + count;
+          const parent = catById.get(c.parent_id);
+          if (parent?.slug) {
+            counts[parent.slug] = (counts[parent.slug] || 0) + count;
+          }
+        }
+      });
+      return counts;
+    }
 
     products.forEach((p) => {
       if (p.category_id) {
@@ -596,7 +779,7 @@ export default function CatalogClient({
                   : "bg-slate-100 text-slate-600"
               )}
             >
-              {products.length}
+              {totalProducts ?? products.length}
             </span>
           </button>
 
@@ -1013,7 +1196,7 @@ export default function CatalogClient({
                   : "border border-slate-200 bg-white text-slate-600"
               )}
             >
-              Semua ({products.length})
+              Semua ({totalProducts ?? products.length})
             </button>
             <ThemeToggleButton />
 
@@ -1248,7 +1431,21 @@ export default function CatalogClient({
             </div>
 
             {/* Grid Katalog Produk Responsif (1 kolom mobile, 2 kolom tablet, 3 kolom desktop) */}
-            {totalFiltered === 0 ? (
+            {isFiltering ? (
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3 animate-pulse"
+                  >
+                    <div className="aspect-square w-full rounded-xl bg-slate-200/70" />
+                    <div className="mt-3 h-3 w-1/3 rounded bg-slate-200/70" />
+                    <div className="mt-2 h-4 w-4/5 rounded bg-slate-200/70" />
+                    <div className="mt-3 h-4 w-1/2 rounded bg-slate-200/70" />
+                  </div>
+                ))}
+              </div>
+            ) : totalFiltered === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-slate-300 bg-white py-20 px-4 text-center">
                 <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
                   <PackageOpen className="h-7 w-7" />
@@ -1412,7 +1609,7 @@ export default function CatalogClient({
                     </span>{" "}
                     dari{" "}
                     <span className="font-bold text-slate-900">
-                      {totalFiltered}
+                      {displayTotal}
                     </span>{" "}
                     produk
                   </p>
@@ -1422,26 +1619,41 @@ export default function CatalogClient({
                     <div
                       className="h-full rounded-full bg-slate-900 transition-all duration-300"
                       style={{
-                        width: `${Math.min(
-                          100,
-                          Math.round(
-                            (visibleProducts.length / totalFiltered) * 100
-                          )
-                        )}%`,
+                        width: `${
+                          displayTotal > 0
+                            ? Math.min(
+                                100,
+                                Math.round(
+                                  (visibleProducts.length / displayTotal) * 100
+                                )
+                              )
+                            : 0
+                        }%`,
                       }}
                     />
                   </div>
 
                   {hasMore ? (
-                    <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-600 shadow-2xs">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-700" />
-                      <span>Memuat produk lainnya secara otomatis...</span>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={handleLoadMore}
+                      disabled={isLoadingMore}
+                      className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      {isLoadingMore ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span>Memuat produk...</span>
+                        </>
+                      ) : (
+                        <span>Muat Produk Lainnya</span>
+                      )}
+                    </button>
                   ) : (
-                    totalFiltered > ITEMS_PER_LOAD && (
+                    displayTotal > ITEMS_PER_LOAD && (
                       <div className="flex flex-col items-center gap-2.5 pt-1">
                         <span className="text-xs font-medium text-slate-400">
-                          Semua {totalFiltered} produk telah ditampilkan
+                          Semua {displayTotal} produk telah ditampilkan
                         </span>
                         <button
                           type="button"
