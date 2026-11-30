@@ -14,6 +14,12 @@ test.describe("Katalog Publik", () => {
     ).toBeVisible();
   });
 
+  test("halaman /about mengarahkan ke beranda", async ({ page }) => {
+    await page.goto("/about");
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('a[href="/catalog"]').first()).toBeVisible();
+  });
+
   test("infinite scroll memuat batch baru tanpa mengacak ulang produk lama", async ({
     page,
   }) => {
