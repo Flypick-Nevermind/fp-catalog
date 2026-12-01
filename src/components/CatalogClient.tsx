@@ -36,7 +36,6 @@ import {
 import { useInquiryCart } from "@/context/InquiryCartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { fetchPublicProductsPaged } from "@/lib/public-api";
-import VisualSearchModal from "@/components/VisualSearchModal";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 import WishlistButton from "@/components/WishlistButton";
 import RecentlyViewedSection from "@/components/RecentlyViewedSection";
@@ -122,11 +121,6 @@ export default function CatalogClient({
   const [randomSeed, setRandomSeed] = useState<number | null>(null);
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [showStickyFilterBtn, setShowStickyFilterBtn] = useState(false);
-  const [isVisualSearchOpen, setIsVisualSearchOpen] = useState(false);
-  const [visualSearchResult, setVisualSearchResult] = useState<{
-    previewUrl: string;
-    matches: Record<string, number>;
-  } | null>(null);
 
   const isRestoringRef = useRef(true);
   const isInitialMountRef = useRef(true);
@@ -407,7 +401,6 @@ export default function CatalogClient({
   // Reset filter pencarian, kategori, harga, & urutan ke default
   const handleClearFilters = useCallback(() => {
     setSearchQuery("");
-    setVisualSearchResult(null);
     setSelectedCategory("all");
     setPriceRange("all");
     setOnlyFavorites(false);
@@ -426,7 +419,6 @@ export default function CatalogClient({
     } catch {}
     isRestoringRef.current = false;
     setSearchQuery("");
-    setVisualSearchResult(null);
     setSelectedCategory("all");
     setPriceRange("all");
     setOnlyFavorites(false);
@@ -478,10 +470,6 @@ export default function CatalogClient({
         return false;
       }
 
-      if (visualSearchResult) {
-        if (visualSearchResult.matches[product.id] === undefined) return false;
-      }
-
       const query = searchQuery.trim().toLowerCase();
       if (!query) return true;
 
@@ -499,12 +487,6 @@ export default function CatalogClient({
     });
 
     return [...filtered].sort((a, b) => {
-      if (visualSearchResult && sortBy === "random") {
-        const simA = visualSearchResult.matches[a.id] ?? 0;
-        const simB = visualSearchResult.matches[b.id] ?? 0;
-        if (simA !== simB) return simB - simA;
-      }
-
       switch (sortBy) {
         case "random": {
           if (randomSeed === null) return 0;
@@ -542,7 +524,6 @@ export default function CatalogClient({
     selectedCategory,
     priceRange,
     searchQuery,
-    visualSearchResult,
     sortBy,
     randomSeed,
     cartItems,
@@ -757,7 +738,6 @@ export default function CatalogClient({
     selectedCategory !== "all" ||
     priceRange !== "all" ||
     searchQuery.trim() !== "" ||
-    visualSearchResult !== null ||
     onlyFavorites ||
     sortBy !== "random";
 
@@ -1656,26 +1636,6 @@ export default function CatalogClient({
                       onClick={() => setPriceRange("all")}
                       aria-label="Hapus filter harga"
                       className="rounded-full p-0.5 hover:bg-white/20"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                )}
-
-                {visualSearchResult && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 py-0.5 pl-1 pr-2 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={visualSearchResult.previewUrl}
-                      alt="Hasil scan gambar"
-                      className="h-4 w-4 rounded-full object-cover"
-                    />
-                    <span>Pencarian Gambar</span>
-                    <button
-                      type="button"
-                      onClick={() => setVisualSearchResult(null)}
-                      aria-label="Hapus pencarian gambar"
-                      className="rounded-full p-0.5 hover:bg-emerald-200/60"
                     >
                       <X className="h-3 w-3" />
                     </button>
