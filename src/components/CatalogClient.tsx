@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   Search,
   X,
@@ -1747,7 +1748,7 @@ export default function CatalogClient({
             ) : (
               <>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {visibleProducts.map((product) => {
+                  {visibleProducts.map((product, idx) => {
                     const coverUrl = getCoverImage(product);
                     const categoryName =
                       getCategoryPathLabel(
@@ -1777,11 +1778,13 @@ export default function CatalogClient({
                           className="relative aspect-square w-full overflow-hidden bg-slate-100"
                         >
                           {coverUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
+                            <Image
                               src={coverUrl}
                               alt={product.name}
-                              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                              fill
+                              priority={idx < 4}
+                              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
+                              className="object-cover transition-transform duration-500 group-hover:scale-105"
                             />
                           ) : (
                             <div className="flex h-full w-full items-center justify-center text-xs text-slate-400">
