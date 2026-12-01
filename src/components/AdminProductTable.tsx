@@ -409,14 +409,43 @@ export default function AdminProductTable({
     return imgs[0]?.image_url || null;
   };
 
+  const applyOptimisticStatus = (
+    targetIds: Set<string>,
+    nextStatus: "published" | "draft"
+  ) => {
+    const prevProducts = pageProducts;
+    const prevTotal = serverTotalItems;
+    const shouldFilterOut =
+      statusFilter !== "all" && nextStatus !== statusFilter;
+
+    setPageProducts((curr) =>
+      shouldFilterOut
+        ? curr.filter((p) => !targetIds.has(p.id))
+        : curr.map((p) =>
+            targetIds.has(p.id) ? { ...p, status: nextStatus } : p
+          )
+    );
+    if (shouldFilterOut) {
+      setServerTotalItems((curr) => Math.max(0, curr - targetIds.size));
+    }
+
+    return () => {
+      setPageProducts(prevProducts);
+      setServerTotalItems(prevTotal);
+    };
+  };
+
   const handleQuickToggleStatus = async (product: Product) => {
     const nextStatus =
       product.status === "published" ? "draft" : "published";
+    const rollback = applyOptimisticStatus(new Set([product.id]), nextStatus);
+
     setTogglingId(product.id);
     const res = await toggleProductStatusAction(product.id, nextStatus);
     setTogglingId(null);
 
     if (!res.success) {
+      rollback();
       toast.error(res.error || "Gagal mengubah status produk.");
       return;
     }
@@ -425,7 +454,7 @@ export default function AdminProductTable({
         nextStatus === "published" ? "Published" : "Draft"
       }.`
     );
-    await fetchCurrentPage();
+    void fetchCurrentPage();
     router.refresh();
   };
 
@@ -519,21 +548,27 @@ export default function AdminProductTable({
 
   const handleBulkStatusChange = async (newStatus: "published" | "draft") => {
     if (selectedIds.length === 0 || isBulkProcessing) return;
+    const targetIds = [...selectedIds];
+    const rollback = applyOptimisticStatus(new Set(targetIds), newStatus);
+    setSelectedIds([]);
     setIsBulkProcessing(true);
-    const res = await bulkUpdateProductStatusAction(selectedIds, newStatus);
+
+    const res = await bulkUpdateProductStatusAction(targetIds, newStatus);
     setIsBulkProcessing(false);
 
     if (!res.success) {
+      rollback();
+      setSelectedIds(targetIds);
       toast.error(res.error || "Gagal mengubah status produk secara massal.");
       return;
     }
 
     const msg = `Berhasil mengubah ${
-      res.data?.updatedCount || selectedIds.length
+      res.data?.updatedCount || targetIds.length
     } produk menjadi ${newStatus === "published" ? "Published" : "Draft"}.`;
     toast.success(msg);
     showNotice(msg);
-    setSelectedIds([]);
+    void fetchCurrentPage();
     router.refresh();
   };
 

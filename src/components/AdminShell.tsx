@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Coins,
   ExternalLink,
   FolderKanban,
   Menu,
@@ -26,6 +27,7 @@ const SIDEBAR_STORAGE_KEY = "fp_admin_sidebar_collapsed";
 
 function getPageTitle(pathname: string): string {
   if (pathname.startsWith("/admin/categories")) return "Kelola Kategori";
+  if (pathname.startsWith("/admin/yuan-rates")) return "Kurs Yuan";
   if (pathname.startsWith("/admin/users")) return "Kelola Admin";
   if (pathname === "/admin/products/new") return "Tambah Produk";
   if (pathname.startsWith("/admin/products/")) return "Edit Produk";
@@ -81,6 +83,13 @@ export default function AdminShell({ user, children }: AdminShellProps) {
       href: "/admin/categories",
       icon: FolderKanban,
       active: pathname.startsWith("/admin/categories"),
+      visible: true,
+    },
+    {
+      label: "Kurs Yuan",
+      href: "/admin/yuan-rates",
+      icon: Coins,
+      active: pathname.startsWith("/admin/yuan-rates"),
       visible: true,
     },
     {
