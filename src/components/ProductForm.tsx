@@ -31,6 +31,7 @@ import {
   getLatestProductAndCategoriesAction,
 } from "@/app/actions/product";
 import { createCategoryAction } from "@/app/actions/categories";
+import { fetchPublicActiveYuanRate } from "@/lib/public-api";
 import { Category, Product } from "@/types/database";
 import {
   DEFAULT_RATE_PER_KG,
@@ -44,6 +45,12 @@ import {
   computeJastipFinalPrice,
 } from "@/lib/jastip-calc";
 import { formatIDR, slugify } from "@/lib/utils";
+
+function isEmptyOrZero(val: unknown): boolean {
+  if (val === "" || val === null || val === undefined) return true;
+  const num = Number(val);
+  return !Number.isFinite(num) || num === 0;
+}
 
 const formSchema = z.object({
   name: z.string().min(2, "Nama produk minimal 2 karakter"),
@@ -130,6 +137,13 @@ export default function ProductForm({
   const [yuanPrice, setYuanPrice] = useState<number>(
     () => initialCalcMeta.yuanPrice
   );
+  const [cnyInput, setCnyInput] = useState<string>(() =>
+    String(initialCalcMeta.yuanPrice || 0)
+  );
+  const [activeYuanRate, setActiveYuanRate] = useState<number | null>(null);
+  const didFetchYuanRateRef = useRef(false);
+  const cnyInputRef = useRef(cnyInput);
+  cnyInputRef.current = cnyInput;
   const [yuanMultiplier, setYuanMultiplier] = useState<number>(
     () => initialCalcMeta.yuanMultiplier
   );
@@ -160,6 +174,7 @@ export default function ProductForm({
     control,
     handleSubmit,
     setValue,
+    getValues,
     reset,
     watch,
     formState: { errors, isSubmitting },
@@ -167,6 +182,25 @@ export default function ProductForm({
     resolver: zodResolver(formSchema),
     defaultValues,
   });
+
+  // Ambil kurs Yuan aktif sekali saja saat form dimuat
+  useEffect(() => {
+    if (didFetchYuanRateRef.current) return;
+    didFetchYuanRateRef.current = true;
+    fetchPublicActiveYuanRate().then((rate) => {
+      if (rate && rate > 0) {
+        setActiveYuanRate(rate);
+        if (
+          !isEmptyOrZero(cnyInputRef.current) &&
+          isEmptyOrZero(getValues("price"))
+        ) {
+          setValue("price", Math.round(Number(cnyInputRef.current) * rate), {
+            shouldValidate: true,
+          });
+        }
+      }
+    });
+  }, [getValues, setValue]);
 
   const { fields, append, remove } = useFieldArray({
     control,
@@ -202,6 +236,7 @@ export default function ProductForm({
             setWeightGrams(freshMeta.weightGrams);
             setRatePerKg(freshMeta.ratePerKg);
             setYuanPrice(freshMeta.yuanPrice);
+            setCnyInput(String(freshMeta.yuanPrice || 0));
             setYuanMultiplier(freshMeta.yuanMultiplier);
             setBaseItemPrice(
               Math.round(freshMeta.yuanPrice * freshMeta.yuanMultiplier)
@@ -286,8 +321,34 @@ export default function ProductForm({
   }, [useAutoCalc, calculatedTotalPrice, setValue]);
 
   const watchedName = watch("name");
+  const watchedPrice = watch("price");
   const watchedAttributes = watch("attributes");
   const liveActualWeightGrams = extractSpecWeightGrams(watchedAttributes);
+
+  const isCnyFilled = !isEmptyOrZero(cnyInput);
+  const isIdrFilled = !isCnyFilled && !isEmptyOrZero(watchedPrice);
+  const priceField = register("price");
+
+  const handleCnyChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value;
+    setCnyInput(raw);
+
+    if (isEmptyOrZero(raw)) {
+      setYuanPrice(0);
+      setValue("price", 0, { shouldValidate: true });
+      return;
+    }
+
+    const numCny = Number(raw);
+    if (Number.isFinite(numCny) && numCny >= 0) {
+      setYuanPrice(numCny);
+      if (activeYuanRate && activeYuanRate > 0) {
+        setValue("price", Math.round(numCny * activeYuanRate), {
+          shouldValidate: true,
+        });
+      }
+    }
+  };
 
   const handleAutoSlug = () => {
     if (watchedName) {
@@ -324,14 +385,17 @@ export default function ProductForm({
     setServerError(null);
 
     const actualWeightGrams = extractSpecWeightGrams(values.attributes);
+    const submitPrice = isCnyFilled ? 0 : Number(values.price) || 0;
+    const submitYuanPrice = isCnyFilled ? Number(cnyInput) || 0 : 0;
 
     try {
       const response = await saveProductAction({
         id: initialData?.id,
         ...values,
+        price: submitPrice,
         actual_weight_grams: actualWeightGrams,
         weight_grams: weightGrams,
-        yuan_price: yuanPrice,
+        yuan_price: submitYuanPrice,
         yuan_multiplier: yuanMultiplier,
         rate_per_kg: ratePerKg,
         use_auto_calc: useAutoCalc,
@@ -620,6 +684,45 @@ export default function ProductForm({
               Publikasi & Harga Final
             </h2>
 
+            {/* Harga Jual Final (CNY) */}
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label className="block text-sm font-medium text-slate-700">
+                  Harga Jual Final (CNY)
+                </label>
+                {activeYuanRate && (
+                  <span className="text-[11px] font-medium text-slate-500">
+                    Kurs: {formatIDR(activeYuanRate)}
+                  </span>
+                )}
+              </div>
+              <div
+                className={`flex items-center rounded-xl border px-3.5 ${
+                  isIdrFilled
+                    ? "border-slate-200 bg-slate-100"
+                    : "border-slate-300 bg-white focus-within:border-slate-900"
+                }`}
+              >
+                <span className="text-sm font-medium text-slate-400">¥</span>
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  placeholder="0"
+                  value={cnyInput}
+                  onChange={handleCnyChange}
+                  readOnly={isIdrFilled}
+                  tabIndex={isIdrFilled ? -1 : undefined}
+                  aria-disabled={isIdrFilled}
+                  className={`w-full bg-transparent px-2.5 py-2.5 text-base font-bold focus:outline-none ${
+                    isIdrFilled
+                      ? "cursor-not-allowed text-slate-400"
+                      : "text-slate-900"
+                  }`}
+                />
+              </div>
+            </div>
+
             {/* Harga Jual Final (IDR) */}
             <div>
               <div className="mb-1.5 flex items-center justify-between">
@@ -627,15 +730,35 @@ export default function ProductForm({
                   Harga Jual Final (IDR) <span className="text-red-500">*</span>
                 </label>
               </div>
-              <div className="flex items-center rounded-xl border border-slate-300 bg-white px-3.5 focus-within:border-slate-900">
+              <div
+                className={`flex items-center rounded-xl border px-3.5 ${
+                  isCnyFilled
+                    ? "border-slate-200 bg-slate-100"
+                    : "border-slate-300 bg-white focus-within:border-slate-900"
+                }`}
+              >
                 <span className="text-sm font-medium text-slate-400">Rp</span>
                 <input
                   type="number"
                   min={0}
                   step="any"
                   placeholder="44000"
-                  {...register("price")}
-                  className="w-full bg-transparent px-2.5 py-2.5 text-base font-bold text-slate-900 focus:outline-none"
+                  {...priceField}
+                  onChange={(e) => {
+                    priceField.onChange(e);
+                    if (!isCnyFilled && !isEmptyOrZero(e.target.value)) {
+                      setCnyInput("0");
+                      setYuanPrice(0);
+                    }
+                  }}
+                  readOnly={isCnyFilled}
+                  tabIndex={isCnyFilled ? -1 : undefined}
+                  aria-disabled={isCnyFilled}
+                  className={`w-full bg-transparent px-2.5 py-2.5 text-base font-bold focus:outline-none ${
+                    isCnyFilled
+                      ? "cursor-not-allowed text-slate-400"
+                      : "text-slate-900"
+                  }`}
                 />
               </div>
               {errors.price && (
