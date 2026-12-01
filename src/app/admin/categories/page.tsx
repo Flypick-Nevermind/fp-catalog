@@ -16,19 +16,21 @@ export default async function AdminCategoriesPage() {
   let apiError: string | null = null;
 
   try {
-    const [categoriesRes, productsRes] = await Promise.all([
-      listAdminCategoriesAction(),
-      listAdminProductsAction(),
-    ]);
+    const categoriesRes = await listAdminCategoriesAction();
 
     if (!categoriesRes.success) {
       apiError = categoriesRes.error || "Gagal memuat daftar kategori.";
     } else {
       categories = categoriesRes.data || [];
-    }
-
-    if (productsRes.success) {
-      products = productsRes.data || [];
+      const hasServerCounts = categories.some(
+        (c) => typeof c.product_count === "number"
+      );
+      if (!hasServerCounts) {
+        const productsRes = await listAdminProductsAction();
+        if (productsRes.success) {
+          products = productsRes.data || [];
+        }
+      }
     }
   } catch (err) {
     apiError =

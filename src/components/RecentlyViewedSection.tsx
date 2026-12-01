@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Clock, Trash2 } from "lucide-react";
 import {
   clearRecentlyViewed,
@@ -58,14 +59,14 @@ export default function RecentlyViewedSection({
             href={`/product/${item.slug}`}
             className="group w-40 shrink-0 overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:-translate-y-0.5 hover:shadow-md sm:w-44"
           >
-            <div className="aspect-square overflow-hidden bg-slate-100">
+            <div className="relative aspect-square overflow-hidden bg-slate-100">
               {item.imageUrl ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
+                <Image
                   src={item.imageUrl}
                   alt={item.name}
-                  className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                  loading="lazy"
+                  fill
+                  sizes="176px"
+                  className="object-cover transition duration-300 group-hover:scale-105"
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center text-[11px] text-slate-400">

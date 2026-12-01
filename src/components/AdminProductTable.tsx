@@ -180,23 +180,6 @@ export default function AdminProductTable({
     }
   }, [categoryFilter, categories]);
 
-  // Sinkronisasi daftar produk saat tab kembali aktif/fokus
-  useEffect(() => {
-    const handleFocus = () => {
-      if (document.visibilityState === "visible") {
-        router.refresh();
-      }
-    };
-
-    window.addEventListener("focus", handleFocus);
-    document.addEventListener("visibilitychange", handleFocus);
-
-    return () => {
-      window.removeEventListener("focus", handleFocus);
-      document.removeEventListener("visibilitychange", handleFocus);
-    };
-  }, [router]);
-
   const totalProducts = totalProductsCount ?? serverTotalItems;
   const publishedCount =
     publishedProductsCount ??
@@ -482,6 +465,19 @@ export default function AdminProductTable({
     };
   };
 
+  const refreshAfterMutation = () => {
+    const isDefaultPageOne =
+      currentPage === 1 &&
+      pageSize === 10 &&
+      statusFilter === "all" &&
+      categoryFilter === "all" &&
+      !searchQuery.trim();
+    if (!isDefaultPageOne) {
+      void fetchCurrentPage();
+    }
+    router.refresh();
+  };
+
   const handleQuickToggleStatus = async (product: Product) => {
     const nextStatus =
       product.status === "published" ? "draft" : "published";
@@ -501,8 +497,7 @@ export default function AdminProductTable({
         nextStatus === "published" ? "Published" : "Draft"
       }.`
     );
-    void fetchCurrentPage();
-    router.refresh();
+    refreshAfterMutation();
   };
 
   const handleDuplicateProduct = async (product: Product) => {
@@ -515,8 +510,7 @@ export default function AdminProductTable({
       return;
     }
     toast.success(`Produk "${product.name}" berhasil diduplikasi.`);
-    await fetchCurrentPage();
-    router.refresh();
+    refreshAfterMutation();
   };
 
   const handleConfirmDelete = async () => {
@@ -534,8 +528,7 @@ export default function AdminProductTable({
     setSelectedIds((prev) => prev.filter((id) => id !== confirmDeleteProduct.id));
     setConfirmDeleteProduct(null);
     toast.success(`Produk "${targetName}" berhasil dihapus.`);
-    await fetchCurrentPage();
-    router.refresh();
+    refreshAfterMutation();
   };
 
   // Bersihkan ID yang sudah tidak ada di daftar produk terbaru
@@ -615,8 +608,7 @@ export default function AdminProductTable({
     } produk menjadi ${newStatus === "published" ? "Published" : "Draft"}.`;
     toast.success(msg);
     showNotice(msg);
-    void fetchCurrentPage();
-    router.refresh();
+    refreshAfterMutation();
   };
 
   const handleBulkMoveCategory = async () => {

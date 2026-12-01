@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { getApiBaseUrl, parseApiResponse } from "@/lib/api-client";
 import { getAdminSession } from "@/app/actions/auth";
@@ -509,6 +509,8 @@ export async function saveProductAction(
       };
     }
 
+    revalidateTag("public-products");
+    revalidateTag("public-categories");
     revalidatePath("/", "layout");
     revalidatePath("/admin", "layout");
     revalidatePath("/catalog");
@@ -559,6 +561,8 @@ export async function deleteProductAction(
       };
     }
 
+    revalidateTag("public-products");
+    revalidateTag("public-categories");
     revalidatePath("/", "layout");
     revalidatePath("/admin", "layout");
     revalidatePath("/catalog");
@@ -606,6 +610,8 @@ export async function toggleProductStatusAction(
       };
     }
 
+    revalidateTag("public-products");
+    revalidateTag("public-categories");
     revalidatePath("/", "layout");
     revalidatePath("/admin", "layout");
     revalidatePath("/catalog");
@@ -671,6 +677,8 @@ export async function duplicateProductAction(
     const duplicatedName = wrapped?.data?.name || wrapped?.name || "";
 
     revalidatePath("/admin", "layout");
+    revalidateTag("public-products");
+    revalidateTag("public-categories");
     revalidatePath("/", "layout");
 
     return {
@@ -786,6 +794,8 @@ export async function bulkUpdateProductCategoryAction(
     };
   }
 
+  revalidateTag("public-products");
+  revalidateTag("public-categories");
   revalidatePath("/", "layout");
   revalidatePath("/admin", "layout");
   revalidatePath("/catalog");
@@ -983,6 +993,8 @@ export async function bulkImportProductsAction(
     }
   }
 
+  revalidateTag("public-products");
+  revalidateTag("public-categories");
   revalidatePath("/", "layout");
   revalidatePath("/admin", "layout");
   revalidatePath("/catalog");

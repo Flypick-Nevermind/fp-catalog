@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { getApiBaseUrl, parseApiResponse } from "@/lib/api-client";
 import { getAdminSession } from "@/app/actions/auth";
 import { Category } from "@/types/database";
@@ -17,6 +17,7 @@ interface BackendCategoryOut {
   slug: string;
   parent_id?: string | null;
   parent_name?: string | null;
+  product_count?: number;
   created_at?: string;
 }
 
@@ -26,6 +27,8 @@ function mapCategoryOut(item: BackendCategoryOut): Category {
     name: item.name,
     slug: item.slug,
     parent_id: item.parent_id ?? null,
+    product_count:
+      typeof item.product_count === "number" ? item.product_count : undefined,
     created_at: item.created_at || new Date().toISOString(),
   };
 }
@@ -136,6 +139,7 @@ export async function createCategoryAction(
       }
     }
 
+    revalidateTag("public-categories");
     revalidatePath("/", "layout");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin/products/new");
@@ -195,6 +199,7 @@ export async function updateCategoryAction(
       };
     }
 
+    revalidateTag("public-categories");
     revalidatePath("/", "layout");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin/products/new");
@@ -236,6 +241,7 @@ export async function deleteCategoryAction(
       };
     }
 
+    revalidateTag("public-categories");
     revalidatePath("/", "layout");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin/products/new");

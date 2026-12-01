@@ -47,8 +47,10 @@ export default function AdminCategoryManager({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const getProductCount = (categoryId: string) =>
-    products.filter((p) => p.category_id === categoryId).length;
+  const getProductCount = (cat: Category) =>
+    typeof cat.product_count === "number"
+      ? cat.product_count
+      : products.filter((p) => p.category_id === cat.id).length;
 
   const parentCategories = getParentCategories(categories);
   const categoryTree = buildCategoryTree(categories);
@@ -265,7 +267,7 @@ export default function AdminCategoryManager({
                     const isEditing = editingId === cat.id;
                     const isConfirmingDelete = confirmDeleteId === cat.id;
                     const isDeleting = deletingId === cat.id;
-                    const count = getProductCount(cat.id);
+                    const count = getProductCount(cat);
 
                     return (
                       <div

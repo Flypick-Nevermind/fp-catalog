@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   Search,
   X,
@@ -36,7 +37,6 @@ import {
 import { useInquiryCart } from "@/context/InquiryCartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { fetchPublicProductsPaged } from "@/lib/public-api";
-import VisualSearchModal from "@/components/VisualSearchModal";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 import WishlistButton from "@/components/WishlistButton";
 import RecentlyViewedSection from "@/components/RecentlyViewedSection";
@@ -122,11 +122,6 @@ export default function CatalogClient({
   const [randomSeed, setRandomSeed] = useState<number | null>(null);
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [showStickyFilterBtn, setShowStickyFilterBtn] = useState(false);
-  const [isVisualSearchOpen, setIsVisualSearchOpen] = useState(false);
-  const [visualSearchResult, setVisualSearchResult] = useState<{
-    previewUrl: string;
-    matches: Record<string, number>;
-  } | null>(null);
 
   const isRestoringRef = useRef(true);
   const isInitialMountRef = useRef(true);
@@ -407,7 +402,6 @@ export default function CatalogClient({
   // Reset filter pencarian, kategori, harga, & urutan ke default
   const handleClearFilters = useCallback(() => {
     setSearchQuery("");
-    setVisualSearchResult(null);
     setSelectedCategory("all");
     setPriceRange("all");
     setOnlyFavorites(false);
@@ -426,7 +420,6 @@ export default function CatalogClient({
     } catch {}
     isRestoringRef.current = false;
     setSearchQuery("");
-    setVisualSearchResult(null);
     setSelectedCategory("all");
     setPriceRange("all");
     setOnlyFavorites(false);
@@ -478,10 +471,6 @@ export default function CatalogClient({
         return false;
       }
 
-      if (visualSearchResult) {
-        if (visualSearchResult.matches[product.id] === undefined) return false;
-      }
-
       const query = searchQuery.trim().toLowerCase();
       if (!query) return true;
 
@@ -499,12 +488,6 @@ export default function CatalogClient({
     });
 
     return [...filtered].sort((a, b) => {
-      if (visualSearchResult && sortBy === "random") {
-        const simA = visualSearchResult.matches[a.id] ?? 0;
-        const simB = visualSearchResult.matches[b.id] ?? 0;
-        if (simA !== simB) return simB - simA;
-      }
-
       switch (sortBy) {
         case "random": {
           if (randomSeed === null) return 0;
@@ -542,7 +525,6 @@ export default function CatalogClient({
     selectedCategory,
     priceRange,
     searchQuery,
-    visualSearchResult,
     sortBy,
     randomSeed,
     cartItems,
@@ -757,7 +739,6 @@ export default function CatalogClient({
     selectedCategory !== "all" ||
     priceRange !== "all" ||
     searchQuery.trim() !== "" ||
-    visualSearchResult !== null ||
     onlyFavorites ||
     sortBy !== "random";
 
@@ -1662,26 +1643,6 @@ export default function CatalogClient({
                   </span>
                 )}
 
-                {visualSearchResult && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 py-0.5 pl-1 pr-2 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={visualSearchResult.previewUrl}
-                      alt="Hasil scan gambar"
-                      className="h-4 w-4 rounded-full object-cover"
-                    />
-                    <span>Pencarian Gambar</span>
-                    <button
-                      type="button"
-                      onClick={() => setVisualSearchResult(null)}
-                      aria-label="Hapus pencarian gambar"
-                      className="rounded-full p-0.5 hover:bg-emerald-200/60"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                )}
-
                 {searchQuery.trim() && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800 ring-1 ring-sky-200">
                     <span>&ldquo;{searchQuery.trim()}&rdquo;</span>
@@ -1787,7 +1748,7 @@ export default function CatalogClient({
             ) : (
               <>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {visibleProducts.map((product) => {
+                  {visibleProducts.map((product, idx) => {
                     const coverUrl = getCoverImage(product);
                     const categoryName =
                       getCategoryPathLabel(
@@ -1817,11 +1778,13 @@ export default function CatalogClient({
                           className="relative aspect-square w-full overflow-hidden bg-slate-100"
                         >
                           {coverUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
+                            <Image
                               src={coverUrl}
                               alt={product.name}
-                              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                              fill
+                              priority={idx < 4}
+                              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
+                              className="object-cover transition-transform duration-500 group-hover:scale-105"
                             />
                           ) : (
                             <div className="flex h-full w-full items-center justify-center text-xs text-slate-400">
