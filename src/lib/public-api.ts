@@ -217,7 +217,7 @@ export async function fetchPublicProductsPaged(options: {
   if (options.q) params.set("q", options.q);
   if (options.categoryId) params.set("category_id", options.categoryId);
   params.set("page", String(options.page ?? 1));
-  params.set("per_page", String(options.perPage ?? 12));
+  params.set("per_page", String(options.perPage ?? 20));
 
   try {
     const endpoint =
@@ -234,7 +234,7 @@ export async function fetchPublicProductsPaged(options: {
         items: [],
         total: 0,
         page: options.page ?? 1,
-        perPage: options.perPage ?? 12,
+        perPage: options.perPage ?? 20,
       };
     }
 
@@ -244,14 +244,14 @@ export async function fetchPublicProductsPaged(options: {
       ),
       total: parsed.data.total ?? 0,
       page: parsed.data.page ?? (options.page ?? 1),
-      perPage: parsed.data.per_page ?? (options.perPage ?? 12),
+      perPage: parsed.data.per_page ?? (options.perPage ?? 20),
     };
   } catch {
     return {
       items: [],
       total: 0,
       page: options.page ?? 1,
-      perPage: options.perPage ?? 12,
+      perPage: options.perPage ?? 20,
     };
   }
 }

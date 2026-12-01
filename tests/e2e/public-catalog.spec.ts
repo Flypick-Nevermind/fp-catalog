@@ -26,7 +26,7 @@ test.describe("Katalog Publik", () => {
     await page.goto("/catalog");
 
     const cards = page.locator('article[id^="product-"]');
-    await expect(cards).toHaveCount(12);
+    await expect(cards).toHaveCount(20);
 
     const initialIds = await cards.evaluateAll((els) =>
       els.map((el) => el.id)
@@ -38,12 +38,12 @@ test.describe("Katalog Publik", () => {
 
     await expect
       .poll(async () => cards.count(), { timeout: 15000 })
-      .toBeGreaterThan(12);
+      .toBeGreaterThan(20);
 
     const updatedIds = await cards.evaluateAll((els) =>
       els.map((el) => el.id)
     );
-    expect(updatedIds.slice(0, 12)).toEqual(initialIds);
+    expect(updatedIds.slice(0, 20)).toEqual(initialIds);
   });
 
   test("filter kategori menampilkan loading lalu hasil sesuai dan search bekerja", async ({
@@ -52,7 +52,7 @@ test.describe("Katalog Publik", () => {
     await page.goto("/catalog");
 
     const cards = page.locator('article[id^="product-"]');
-    await expect(cards).toHaveCount(12);
+    await expect(cards).toHaveCount(20);
 
     // Ambil tombol kategori pertama di sidebar desktop (setelah "Semua Produk")
     const sidebar = page.locator("aside").first();
@@ -79,7 +79,7 @@ test.describe("Katalog Publik", () => {
 
     // Reset semua filter
     await page.getByRole("button", { name: "Reset Semua Filter" }).click();
-    await expect(cards).toHaveCount(12, { timeout: 15000 });
+    await expect(cards).toHaveCount(20, { timeout: 15000 });
   });
 });
 
@@ -92,16 +92,16 @@ test.describe("Katalog Publik - Mobile", () => {
     await page.goto("/catalog");
 
     const cards = page.locator('article[id^="product-"]');
-    await expect(cards).toHaveCount(12);
+    await expect(cards).toHaveCount(20);
 
-    // Pill "Semua (...)" tampil di mobile dan menampilkan total > 12
+    // Pill "Semua (...)" tampil di mobile dan menampilkan total > 20
     const mobileAllPill = page
       .getByRole("button", { name: /^Semua \(\d+\)$/ })
       .first();
     await expect(mobileAllPill).toBeVisible();
     const pillText = (await mobileAllPill.textContent()) || "";
     const match = pillText.match(/Semua \((\d+)\)/);
-    expect(Number(match?.[1] ?? 0)).toBeGreaterThan(12);
+    expect(Number(match?.[1] ?? 0)).toBeGreaterThan(20);
 
     // Buka drawer filter mobile
     await page.getByRole("button", { name: "Filter", exact: true }).click();
@@ -117,6 +117,6 @@ test.describe("Katalog Publik - Mobile", () => {
     await counter.scrollIntoViewIfNeeded();
     await expect
       .poll(async () => cards.count(), { timeout: 15000 })
-      .toBeGreaterThan(12);
+      .toBeGreaterThan(20);
   });
 });
