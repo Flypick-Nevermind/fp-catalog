@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 import { useForm, useFieldArray, Controller } from "react-hook-form";
@@ -17,7 +17,6 @@ import {
   Calculator,
   Scale,
   TrendingUp,
-  RefreshCw,
 } from "lucide-react";
 import Link from "next/link";
 import MultiImageUploader from "@/components/MultiImageUploader";
@@ -26,10 +25,7 @@ import {
   getParentCategories,
   isCategoryOrParentSub200g,
 } from "@/lib/category-utils";
-import {
-  saveProductAction,
-  getLatestProductAndCategoriesAction,
-} from "@/app/actions/product";
+import { saveProductAction } from "@/app/actions/product";
 import { createCategoryAction } from "@/app/actions/categories";
 import { fetchPublicActiveYuanRate } from "@/lib/public-api";
 import { Category, Product } from "@/types/database";
@@ -119,8 +115,6 @@ export default function ProductForm({
   const router = useRouter();
   const [categories, setCategories] = useState<Category[]>(initialCategories);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [syncNotice, setSyncNotice] = useState<string | null>(null);
-  const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [newCategoryParentId, setNewCategoryParentId] = useState<string>("");
   const [isCreatingCategory, setIsCreatingCategory] = useState(false);
@@ -165,17 +159,12 @@ export default function ProductForm({
         images: [],
       };
 
-  const lastSnapshotRef = useRef<string>(
-    initialData ? JSON.stringify(initialData) : ""
-  );
-
   const {
     register,
     control,
     handleSubmit,
     setValue,
     getValues,
-    reset,
     watch,
     formState: { errors, isSubmitting },
   } = useForm<ProductFormValues>({
@@ -206,72 +195,6 @@ export default function ProductForm({
     control,
     name: "attributes",
   });
-
-  /**
-   * Fungsi sinkronisasi real-time:
-   * Mengambil data terbaru dari Supabase agar jika User 1 baru saja menambah/mengedit
-   * produk atau kategori, User 2 langsung mendapatkan perubahan terakhir tersebut.
-   */
-  const syncLatestFromServer = useCallback(
-    async (forceOverwrite = false) => {
-      setIsSyncing(true);
-      try {
-        const res = await getLatestProductAndCategoriesAction(initialData?.id);
-        if (!res.success || !res.data) return;
-
-        // 1. Selalu perbarui daftar kategori terbaru
-        setCategories(res.data.categories);
-
-        // 2. Jika sedang di halaman Edit Produk, cek apakah ada perubahan terbaru di DB
-        if (initialData?.id && res.data.product) {
-          const freshFormValues = mapProductToFormValues(res.data.product);
-          const freshSnapshot = JSON.stringify(res.data.product);
-
-          if (forceOverwrite || freshSnapshot !== lastSnapshotRef.current) {
-            lastSnapshotRef.current = freshSnapshot;
-            reset(freshFormValues, {
-              keepDirtyValues: !forceOverwrite,
-            });
-            const freshMeta = extractJastipCalcMeta(res.data.product);
-            setWeightGrams(freshMeta.weightGrams);
-            setRatePerKg(freshMeta.ratePerKg);
-            setYuanPrice(freshMeta.yuanPrice);
-            setCnyInput(String(freshMeta.yuanPrice || 0));
-            setYuanMultiplier(freshMeta.yuanMultiplier);
-            setBaseItemPrice(
-              Math.round(freshMeta.yuanPrice * freshMeta.yuanMultiplier)
-            );
-            if (!forceOverwrite) {
-              setSyncNotice(
-                "Data telah disinkronkan dengan perubahan terbaru dari database."
-              );
-              setTimeout(() => setSyncNotice(null), 4000);
-            }
-          }
-        }
-      } finally {
-        setIsSyncing(false);
-      }
-    },
-    [initialData?.id, reset]
-  );
-
-  // Sinkronisasi daftar kategori & data produk hanya saat kembali fokus ke tab browser
-  useEffect(() => {
-    const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === "visible") {
-        syncLatestFromServer(false);
-      }
-    };
-
-    window.addEventListener("focus", handleVisibilityOrFocus);
-    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
-
-    return () => {
-      window.removeEventListener("focus", handleVisibilityOrFocus);
-      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
-    };
-  }, [syncLatestFromServer]);
 
   const watchedCategoryId = watch("category_id");
   const isFoodCategory = isCategoryOrParentSub200g(
@@ -448,33 +371,6 @@ export default function ProductForm({
 
   return (
     <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6">
-      {/* Bar Sinkronisasi Multi-User */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-600 shadow-2xs">
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span>
-            Sinkronisasi Multi-Admin Aktif (otomatis memuat perubahan terbaru)
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={() => syncLatestFromServer(true)}
-          disabled={isSyncing}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
-        >
-          <RefreshCw
-            className={`h-3.5 w-3.5 ${isSyncing ? "animate-spin" : ""}`}
-          />
-          Muat Ulang Data Terbaru
-        </button>
-      </div>
-
-      {syncNotice && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
-          {syncNotice}
-        </div>
-      )}
-
       {serverError && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {serverError}
