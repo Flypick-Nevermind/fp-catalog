@@ -116,7 +116,7 @@ export async function fetchPublicCategories(): Promise<Category[]> {
   try {
     const res = await fetch(`${getApiBaseUrl()}/public/categories`, {
       method: "GET",
-      cache: "no-store",
+      next: { revalidate: 60, tags: ["public-categories"] },
     });
     const parsed = await parseApiResponse<PublicCategoryOut[]>(res);
     if (!parsed.ok || !Array.isArray(parsed.data)) {
@@ -150,7 +150,7 @@ export async function fetchAllPublicProducts(
         `${getApiBaseUrl()}/public/products?page=${page}&per_page=100`,
         {
           method: "GET",
-          cache: "no-store",
+          next: { revalidate: 60, tags: ["public-products"] },
         }
       );
       return parseApiResponse<PublicProductListResponse>(res);
@@ -192,7 +192,7 @@ export async function fetchPublicProductsTotal(): Promise<number> {
       `${getApiBaseUrl()}/public/products?page=1&per_page=1`,
       {
         method: "GET",
-        cache: "no-store",
+        next: { revalidate: 60, tags: ["public-products"] },
       }
     );
     const parsed = await parseApiResponse<PublicProductListResponse>(res);
@@ -220,14 +220,16 @@ export async function fetchPublicProductsPaged(options: {
   params.set("per_page", String(options.perPage ?? 20));
 
   try {
-    const endpoint =
-      typeof window !== "undefined"
-        ? `/api/public/products?${params.toString()}`
-        : `${getApiBaseUrl()}/public/products?${params.toString()}`;
-    const res = await fetch(endpoint, {
-      method: "GET",
-      cache: "no-store",
-    });
+    const isBrowser = typeof window !== "undefined";
+    const endpoint = isBrowser
+      ? `/api/public/products?${params.toString()}`
+      : `${getApiBaseUrl()}/public/products?${params.toString()}`;
+    const res = await fetch(
+      endpoint,
+      isBrowser
+        ? { method: "GET", cache: "no-store" }
+        : { method: "GET", next: { revalidate: 60, tags: ["public-products"] } }
+    );
     const parsed = await parseApiResponse<PublicProductListResponse>(res);
     if (!parsed.ok || !parsed.data) {
       return {
@@ -280,7 +282,7 @@ export async function fetchPublicProductBySlug(
       `${getApiBaseUrl()}/public/products/${encodeURIComponent(slug)}`,
       {
         method: "GET",
-        cache: "no-store",
+        next: { revalidate: 60, tags: ["public-products"] },
       }
     );
     const parsed = await parseApiResponse<PublicProductOut>(res);

@@ -1,7 +1,6 @@
 import React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { unstable_noStore as noStore } from "next/cache";
 import type { Metadata } from "next";
 import {
   ArrowLeft,
@@ -31,8 +30,7 @@ import { Category, Product, ProductAttribute } from "@/types/database";
 import { getPublicAttributes } from "@/lib/jastip-calc";
 import { formatIDR } from "@/lib/utils";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const revalidate = 60;
 
 interface ProductDetailPageProps {
   params: {
@@ -220,7 +218,6 @@ export async function generateMetadata({
 export default async function ProductDetailPage({
   params,
 }: ProductDetailPageProps) {
-  noStore();
   const categories = await fetchPublicCategories();
   const product = await getPublishedProductBySlug(params.slug, categories);
 

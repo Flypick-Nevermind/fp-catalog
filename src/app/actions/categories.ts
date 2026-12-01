@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { getApiBaseUrl, parseApiResponse } from "@/lib/api-client";
 import { getAdminSession } from "@/app/actions/auth";
 import { Category } from "@/types/database";
@@ -136,6 +136,7 @@ export async function createCategoryAction(
       }
     }
 
+    revalidateTag("public-categories");
     revalidatePath("/", "layout");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin/products/new");
@@ -195,6 +196,7 @@ export async function updateCategoryAction(
       };
     }
 
+    revalidateTag("public-categories");
     revalidatePath("/", "layout");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin/products/new");
@@ -236,6 +238,7 @@ export async function deleteCategoryAction(
       };
     }
 
+    revalidateTag("public-categories");
     revalidatePath("/", "layout");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin/products/new");

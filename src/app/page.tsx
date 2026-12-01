@@ -32,8 +32,7 @@ import {
   SpotlightCard,
 } from "@/components/MotionPrimitives";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const revalidate = 60;
 
 const storeName = process.env.NEXT_PUBLIC_STORE_NAME || "FLYPICK";
 const whatsappNumber = (
