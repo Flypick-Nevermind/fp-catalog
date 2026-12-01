@@ -395,9 +395,15 @@ export default function AdminProductTable({
   const paginatedProducts = pageProducts;
 
   const handleSelectStatusCard = (target: StatusFilter) => {
-    setStatusFilter((prev) =>
-      target !== "all" && prev === target ? "all" : target
-    );
+    const nextStatus: StatusFilter =
+      target !== "all" && statusFilter === target ? "all" : target;
+    if (nextStatus === statusFilter) {
+      setCurrentPage(1);
+      return;
+    }
+    setPageProducts([]);
+    setIsLoadingPage(true);
+    setStatusFilter(nextStatus);
     setCurrentPage(1);
   };
 
@@ -779,7 +785,7 @@ export default function AdminProductTable({
                 Status: {statusFilter === "published" ? "Published" : "Draft"}
                 <button
                   type="button"
-                  onClick={() => setStatusFilter("all")}
+                  onClick={() => handleSelectStatusCard("all")}
                   className="ml-0.5 rounded-full p-0.5 hover:bg-black/10"
                   title="Hapus filter status"
                 >
@@ -1035,17 +1041,20 @@ export default function AdminProductTable({
                   className="w-full cursor-pointer rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-8 text-xs font-semibold text-slate-800 transition hover:border-slate-300 focus:border-slate-900 focus:outline-none"
                 >
                   <option value="all">
-                    Semua Kategori ({totalProducts})
+                    Semua Kategori (
+                    {statusFilter === "published"
+                      ? publishedCount
+                      : statusFilter === "draft"
+                      ? draftCount
+                      : totalProducts}
+                    )
                   </option>
                   {uncategorizedCount > 0 && (
-                    <option value="uncategorized">
-                      Tanpa Kategori ({uncategorizedCount})
-                    </option>
+                    <option value="uncategorized">Tanpa Kategori</option>
                   )}
                   <CategorySelectOptions
                     categories={categories}
                     directCounts={directCategoryCounts}
-                    counts={categoryCounts}
                     selectedCategoryId={categoryFilter}
                   />
                 </select>
@@ -1107,47 +1116,61 @@ export default function AdminProductTable({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {paginatedProducts.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={7}
-                      className="px-6 py-10 text-center text-xs text-slate-500"
-                    >
-                      <div className="flex flex-col items-center gap-2">
-                        <span>
-                          Tidak ada produk{" "}
-                          {statusFilter !== "all"
-                            ? `berstatus "${
-                                statusFilter === "published"
-                                  ? "Published"
-                                  : "Draft"
-                              }" `
-                            : ""}
-                          {selectedCategoryLabel
-                            ? `dalam kategori "${selectedCategoryLabel}" `
-                            : ""}
-                          {searchQuery
-                            ? `yang cocok dengan pencarian "${searchQuery}".`
-                            : "yang sesuai filter saat ini."}
-                        </span>
-                        {(statusFilter !== "all" ||
-                          categoryFilter !== "all" ||
-                          searchQuery) && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setStatusFilter("all");
-                              setCategoryFilter("all");
-                              setSearchQuery("");
-                              setCurrentPage(1);
-                            }}
-                            className="mt-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                          >
-                            Reset Filter
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
+                  isLoadingPage ? (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="px-6 py-12 text-center text-xs text-slate-500"
+                      >
+                        <div className="flex flex-col items-center justify-center gap-2">
+                          <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+                          <span>Memuat data produk...</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="px-6 py-10 text-center text-xs text-slate-500"
+                      >
+                        <div className="flex flex-col items-center gap-2">
+                          <span>
+                            Tidak ada produk{" "}
+                            {statusFilter !== "all"
+                              ? `berstatus "${
+                                  statusFilter === "published"
+                                    ? "Published"
+                                    : "Draft"
+                                }" `
+                              : ""}
+                            {selectedCategoryLabel
+                              ? `dalam kategori "${selectedCategoryLabel}" `
+                              : ""}
+                            {searchQuery
+                              ? `yang cocok dengan pencarian "${searchQuery}".`
+                              : "yang sesuai filter saat ini."}
+                          </span>
+                          {(statusFilter !== "all" ||
+                            categoryFilter !== "all" ||
+                            searchQuery) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setStatusFilter("all");
+                                setCategoryFilter("all");
+                                setSearchQuery("");
+                                setCurrentPage(1);
+                              }}
+                              className="mt-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            >
+                              Reset Filter
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
                 ) : (
                   paginatedProducts.map((product, idx) => {
                     const rowNumber = startIndex + idx + 1;
