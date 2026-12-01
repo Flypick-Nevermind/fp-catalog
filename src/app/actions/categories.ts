@@ -17,6 +17,7 @@ interface BackendCategoryOut {
   slug: string;
   parent_id?: string | null;
   parent_name?: string | null;
+  product_count?: number;
   created_at?: string;
 }
 
@@ -26,6 +27,8 @@ function mapCategoryOut(item: BackendCategoryOut): Category {
     name: item.name,
     slug: item.slug,
     parent_id: item.parent_id ?? null,
+    product_count:
+      typeof item.product_count === "number" ? item.product_count : undefined,
     created_at: item.created_at || new Date().toISOString(),
   };
 }
