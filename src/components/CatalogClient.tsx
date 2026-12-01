@@ -1725,7 +1725,7 @@ export default function CatalogClient({
                   onClick={() => setIsMobileFilterOpen(false)}
                   className="flex-[1.5] rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white shadow-2xs hover:bg-slate-800"
                 >
-                  Lihat {totalFiltered} Produk
+                  Lihat {isFiltering ? "..." : displayTotal} Produk
                 </button>
               </div>
             </div>
