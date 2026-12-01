@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   const q = searchParams.get("q");
   const categoryId = searchParams.get("category_id");
   const page = searchParams.get("page") || "1";
-  const perPage = searchParams.get("per_page") || "12";
+  const perPage = searchParams.get("per_page") || "20";
 
   if (q) upstreamParams.set("q", q);
   if (categoryId) upstreamParams.set("category_id", categoryId);

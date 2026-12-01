@@ -11,7 +11,7 @@ export const revalidate = 0;
 export default async function CatalogPage() {
   const [categories, firstPage] = await Promise.all([
     fetchPublicCategories(),
-    fetchPublicProductsPaged({ page: 1, perPage: 12 }),
+    fetchPublicProductsPaged({ page: 1, perPage: 20 }),
   ]);
 
   const categoriesMap = new Map(categories.map((c) => [c.id, c]));

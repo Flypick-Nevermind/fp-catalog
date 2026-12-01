@@ -21,6 +21,10 @@ import {
   Layers,
   Camera,
   Heart,
+  ChevronRight,
+  Tag,
+  Banknote,
+  LayoutGrid,
 } from "lucide-react";
 import { Category, Product } from "@/types/database";
 import { formatIDR, cn } from "@/lib/utils";
@@ -53,15 +57,19 @@ type PriceRangeOption =
   | "250k-500k"
   | "above-500k";
 
-const PRICE_RANGE_OPTIONS: { value: PriceRangeOption; label: string }[] = [
-  { value: "all", label: "Semua Harga" },
-  { value: "under-100k", label: "Di bawah Rp 100 rb" },
-  { value: "100k-250k", label: "Rp 100 rb – 250 rb" },
-  { value: "250k-500k", label: "Rp 250 rb – 500 rb" },
-  { value: "above-500k", label: "Di atas Rp 500 rb" },
+const PRICE_RANGE_OPTIONS: {
+  value: PriceRangeOption;
+  label: string;
+  shortLabel: string;
+}[] = [
+  { value: "all", label: "Semua Harga", shortLabel: "Semua Harga" },
+  { value: "under-100k", label: "Di bawah Rp 100 rb", shortLabel: "< Rp 100 rb" },
+  { value: "100k-250k", label: "Rp 100 rb – 250 rb", shortLabel: "100 – 250 rb" },
+  { value: "250k-500k", label: "Rp 250 rb – 500 rb", shortLabel: "250 – 500 rb" },
+  { value: "above-500k", label: "Di atas Rp 500 rb", shortLabel: "> Rp 500 rb" },
 ];
 
-const ITEMS_PER_LOAD = 12; // Kelipatan 2 dan 3 agar baris grid 2-kolom & 3-kolom selalu rata
+const ITEMS_PER_LOAD = 20; // Kelipatan 2 dan 4 agar baris grid 2-kolom & 4-kolom selalu rata
 
 /**
  * Menghasilkan hash skor deterministik untuk produk berdasarkan seed acak.
@@ -113,6 +121,7 @@ export default function CatalogClient({
   const [highlightedSlug, setHighlightedSlug] = useState<string | null>(null);
   const [randomSeed, setRandomSeed] = useState<number | null>(null);
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+  const [showStickyFilterBtn, setShowStickyFilterBtn] = useState(false);
   const [isVisualSearchOpen, setIsVisualSearchOpen] = useState(false);
   const [visualSearchResult, setVisualSearchResult] = useState<{
     previewUrl: string;
@@ -124,6 +133,7 @@ export default function CatalogClient({
 
   const prevFilterRef = useRef({ searchQuery: "", selectedCategory: "all" });
   const catalogContentRef = useRef<HTMLDivElement>(null);
+  const filterTriggerAreaRef = useRef<HTMLDivElement>(null);
   const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
   const productBatchMapRef = useRef<Map<string, number>>(new Map());
 
@@ -641,6 +651,24 @@ export default function CatalogClient({
     return () => observer.disconnect();
   }, [shouldObserveSentinel]);
 
+  // Tampilkan tombol filter cepat saat user sudah scroll melewati area filter utama
+  useEffect(() => {
+    const target = filterTriggerAreaRef.current;
+    if (!target) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setShowStickyFilterBtn(
+          !entry.isIntersecting && entry.boundingClientRect.top < 80
+        );
+      },
+      { threshold: 0 }
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
+
   // Struktur pohon kategori 2-level dan hitungan inklusif untuk parent + sub-kategori
   const categoryTree = useMemo(
     () => buildCategoryTree(categories),
@@ -747,16 +775,23 @@ export default function CatalogClient({
 
   // Komponen Isi Filter Sidebar (dipakai baik di Desktop Sidebar maupun Mobile Drawer)
   const renderFilterSections = (isMobile = false) => (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Bagian Kategori */}
       <div>
-        <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-          Kategori Produk
-        </h3>
+        <div className="mb-2.5 flex items-center justify-between">
+          <h3 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <Tag className="h-3.5 w-3.5" />
+            <span>Kategori Produk</span>
+          </h3>
+          <span className="text-[11px] font-medium tabular-nums text-slate-400 dark:text-slate-500">
+            {categoryTree.length} kategori
+          </span>
+        </div>
+
         <div
           className={cn(
             "space-y-1",
-            !isMobile && "max-h-[340px] overflow-y-auto pr-1"
+            !isMobile && "max-h-[min(360px,45vh)] overflow-y-auto pr-1"
           )}
         >
           <button
@@ -766,16 +801,26 @@ export default function CatalogClient({
               if (isMobile) setIsMobileFilterOpen(false);
             }}
             className={cn(
-              "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-medium transition-all",
+              "group flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-medium transition-all",
               selectedCategory === "all"
-                ? "bg-slate-900 text-white shadow-2xs"
-                : "text-slate-700 hover:bg-slate-100"
+                ? "bg-slate-900 text-white shadow-xs"
+                : "text-slate-700 hover:bg-slate-100/80 dark:text-slate-300"
             )}
           >
-            <span className="truncate">Semua Produk</span>
+            <span className="flex items-center gap-2 truncate">
+              <LayoutGrid
+                className={cn(
+                  "h-3.5 w-3.5 shrink-0",
+                  selectedCategory === "all"
+                    ? "text-white/80"
+                    : "text-slate-400 group-hover:text-slate-600"
+                )}
+              />
+              <span className="truncate">Semua Produk</span>
+            </span>
             <span
               className={cn(
-                "ml-2 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold",
+                "ml-2 shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold tabular-nums",
                 selectedCategory === "all"
                   ? "bg-white/20 text-white"
                   : "bg-slate-100 text-slate-600"
@@ -795,7 +840,7 @@ export default function CatalogClient({
               className={cn(
                 "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-semibold transition-all",
                 selectedCategory === "inquiry_cart"
-                  ? "bg-emerald-600 text-white shadow-2xs"
+                  ? "bg-emerald-600 text-white shadow-xs"
                   : "bg-emerald-50/80 text-emerald-800 hover:bg-emerald-100"
               )}
             >
@@ -805,7 +850,7 @@ export default function CatalogClient({
               </span>
               <span
                 className={cn(
-                  "ml-2 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold",
+                  "ml-2 shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold tabular-nums",
                   selectedCategory === "inquiry_cart"
                     ? "bg-white/25 text-white"
                     : "bg-emerald-200/80 text-emerald-900"
@@ -823,9 +868,9 @@ export default function CatalogClient({
             const isChildSelected = children.some(
               (c) => c.id === selectedCategory || c.slug === selectedCategory
             );
+            const hasChildren = children.length > 0;
             const isExpanded =
-              children.length > 0 &&
-              (isParentDirectlySelected || isChildSelected);
+              hasChildren && (isParentDirectlySelected || isChildSelected);
             const catProductCount =
               categoryCounts[parent.id] ||
               (parent.slug ? categoryCounts[parent.slug] : 0) ||
@@ -837,23 +882,36 @@ export default function CatalogClient({
                   type="button"
                   onClick={() => {
                     handleSelectCategory(parent.id);
-                    if (isMobile && children.length === 0) {
+                    if (isMobile && !hasChildren) {
                       setIsMobileFilterOpen(false);
                     }
                   }}
                   className={cn(
-                    "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-medium transition-all",
+                    "group flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-medium transition-all",
                     isParentDirectlySelected
-                      ? "bg-slate-900 text-white shadow-2xs"
+                      ? "bg-slate-900 text-white shadow-xs"
                       : isChildSelected
                       ? "bg-slate-100 text-slate-900 font-semibold"
-                      : "text-slate-700 hover:bg-slate-100"
+                      : "text-slate-700 hover:bg-slate-100/80 dark:text-slate-300"
                   )}
                 >
-                  <span className="truncate">{parent.name}</span>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    {hasChildren && (
+                      <ChevronRight
+                        className={cn(
+                          "h-3.5 w-3.5 shrink-0 transition-transform duration-200",
+                          isExpanded && "rotate-90",
+                          isParentDirectlySelected
+                            ? "text-white/80"
+                            : "text-slate-400"
+                        )}
+                      />
+                    )}
+                    <span className="truncate">{parent.name}</span>
+                  </span>
                   <span
                     className={cn(
-                      "ml-2 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold",
+                      "ml-2 shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold tabular-nums",
                       isParentDirectlySelected
                         ? "bg-white/20 text-white"
                         : "bg-slate-100 text-slate-500"
@@ -864,7 +922,7 @@ export default function CatalogClient({
                 </button>
 
                 {isExpanded && (
-                  <div className="ml-3 space-y-1 border-l-2 border-slate-200 pl-2.5">
+                  <div className="ml-3.5 space-y-0.5 border-l border-slate-200 pl-2.5 dark:border-slate-700">
                     {children.map((child) => {
                       const isSubSelected =
                         selectedCategory === child.id ||
@@ -889,10 +947,18 @@ export default function CatalogClient({
                               : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                           )}
                         >
-                          <span className="truncate">{child.name}</span>
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span
+                              className={cn(
+                                "h-1.5 w-1.5 shrink-0 rounded-full",
+                                isSubSelected ? "bg-white" : "bg-slate-300"
+                              )}
+                            />
+                            <span className="truncate">{child.name}</span>
+                          </span>
                           <span
                             className={cn(
-                              "ml-2 shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold",
+                              "ml-2 shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
                               isSubSelected
                                 ? "bg-white/20 text-white"
                                 : "bg-slate-100 text-slate-500"
@@ -912,12 +978,25 @@ export default function CatalogClient({
       </div>
 
       {/* Bagian Rentang Harga */}
-      <div className="border-t border-slate-100 pt-5">
-        <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-          Rentang Harga
-        </h3>
-        <div className="space-y-1">
+      <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
+        <div className="mb-2.5 flex items-center justify-between">
+          <h3 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <Banknote className="h-3.5 w-3.5" />
+            <span>Rentang Harga</span>
+          </h3>
+          {priceRange !== "all" && (
+            <button
+              type="button"
+              onClick={() => handleSelectPriceRange("all")}
+              className="text-[11px] font-semibold text-rose-600 transition hover:text-rose-700"
+            >
+              Hapus
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-1.5">
           {PRICE_RANGE_OPTIONS.map((option) => {
+            const isAll = option.value === "all";
             const isSelected = priceRange === option.value;
             return (
               <button
@@ -927,26 +1006,18 @@ export default function CatalogClient({
                   handleSelectPriceRange(option.value);
                   if (isMobile) setIsMobileFilterOpen(false);
                 }}
+                aria-label={option.label}
                 className={cn(
-                  "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-all",
+                  "rounded-xl border px-2.5 py-2 text-center text-xs font-semibold transition-all",
+                  isAll && "col-span-2",
                   isSelected
-                    ? "bg-slate-900 text-white shadow-2xs"
-                    : "text-slate-700 hover:bg-slate-100"
+                    ? isAll
+                      ? "border-slate-300 bg-slate-100 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      : "border-slate-900 bg-slate-900 text-white shadow-xs"
+                    : "border-slate-200/90 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:text-slate-300"
                 )}
               >
-                <span
-                  className={cn(
-                    "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border",
-                    isSelected
-                      ? "border-white bg-white"
-                      : "border-slate-300 bg-white"
-                  )}
-                >
-                  {isSelected && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-slate-900" />
-                  )}
-                </span>
-                <span>{option.label}</span>
+                {option.shortLabel}
               </button>
             );
           })}
@@ -955,7 +1026,7 @@ export default function CatalogClient({
 
       {/* Ringkasan Keranjang Titipan di Sidebar */}
       {totalCount > 0 && (
-        <div className="border-t border-slate-100 pt-5">
+        <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-3.5">
             <div className="flex items-center gap-2 text-xs font-bold text-emerald-900">
               <ShoppingBag className="h-4 w-4 text-emerald-600" />
@@ -1053,6 +1124,23 @@ export default function CatalogClient({
                 </button>
               )}
             </div>
+
+            {showStickyFilterBtn && (
+              <button
+                type="button"
+                onClick={() => setIsMobileFilterOpen(true)}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                title="Buka Filter Katalog"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Filter</span>
+                {activeMobileFilterCount > 0 && (
+                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-slate-900 px-1 text-[10px] font-bold text-white tabular-nums">
+                    {activeMobileFilterCount}
+                  </span>
+                )}
+              </button>
+            )}
 
             <ThemeToggleButton />
 
@@ -1291,24 +1379,32 @@ export default function CatalogClient({
           )}
         </div>
 
-        {/* Layout 2 Kolom (Desktop): Filter Sidebar Kiri + Daftar Produk Kanan */}
+        {/* Layout Katalog: Filter Panel Horizontal di Atas (Desktop) + Daftar Produk */}
         <div
           ref={catalogContentRef}
-          className="flex flex-col gap-6 scroll-mt-24 lg:flex-row lg:items-start lg:gap-8"
+          className="flex flex-col gap-5 scroll-mt-24"
         >
-          {/* Sidebar Filter Kiri (Khusus Desktop lg+) */}
-          <aside className="hidden w-64 shrink-0 lg:block xl:w-72 lg:sticky lg:top-24">
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
-              <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-3.5">
-                <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                  <SlidersHorizontal className="h-4 w-4 text-slate-700" />
+          {/* Panel Filter Horizontal (Khusus Desktop lg+) */}
+          <aside className="hidden w-full lg:block">
+            <div className="rounded-2xl border border-slate-200/90 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              {/* Header Bar */}
+              <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3 dark:border-slate-800">
+                <div className="flex items-center gap-2.5 text-sm font-bold text-slate-900">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 text-white shadow-2xs">
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                  </span>
                   <span>Filter Katalog</span>
+                  {activeMobileFilterCount > 0 && (
+                    <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                      {activeMobileFilterCount} aktif
+                    </span>
+                  )}
                 </div>
                 {hasActiveFilter && (
                   <button
                     type="button"
                     onClick={handleClearFilters}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 transition hover:text-rose-700"
+                    className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-100"
                   >
                     <RotateCcw className="h-3 w-3" />
                     <span>Reset</span>
@@ -1316,9 +1412,228 @@ export default function CatalogClient({
                 )}
               </div>
 
-              {renderFilterSections(false)}
+              <div className="space-y-4 p-4">
+                {/* Baris Kategori Produk (Horizontal Wrap + Bounded Scroll) */}
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <h3 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <Tag className="h-3.5 w-3.5" />
+                      <span>Kategori Produk</span>
+                    </h3>
+                    <span className="text-[11px] font-medium tabular-nums text-slate-400 dark:text-slate-500">
+                      {categoryTree.length} kategori
+                    </span>
+                  </div>
+
+                  <div className="flex max-h-[128px] flex-wrap gap-1.5 overflow-y-auto overscroll-contain pr-1">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectCategory("all")}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all",
+                        selectedCategory === "all"
+                          ? "bg-slate-900 text-white shadow-xs"
+                          : "border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                      )}
+                    >
+                      <LayoutGrid
+                        className={cn(
+                          "h-3 w-3 shrink-0",
+                          selectedCategory === "all"
+                            ? "text-white/80"
+                            : "text-slate-400"
+                        )}
+                      />
+                      <span>Semua Produk</span>
+                      <span
+                        className={cn(
+                          "rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
+                          selectedCategory === "all"
+                            ? "bg-white/20 text-white"
+                            : "bg-slate-100 text-slate-600"
+                        )}
+                      >
+                        {totalProducts ?? products.length}
+                      </span>
+                    </button>
+
+                    {totalCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectCategory("inquiry_cart")}
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all",
+                          selectedCategory === "inquiry_cart"
+                            ? "bg-emerald-600 text-white shadow-xs"
+                            : "border border-emerald-200 bg-emerald-50/80 text-emerald-800 hover:bg-emerald-100"
+                        )}
+                      >
+                        <ShoppingBag className="h-3 w-3 shrink-0" />
+                        <span>Titipan Saya</span>
+                        <span
+                          className={cn(
+                            "rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
+                            selectedCategory === "inquiry_cart"
+                              ? "bg-white/25 text-white"
+                              : "bg-emerald-200/80 text-emerald-900"
+                          )}
+                        >
+                          {totalCount}
+                        </span>
+                      </button>
+                    )}
+
+                    {categoryTree.map(({ parent, children }) => {
+                      const isParentDirectlySelected =
+                        selectedCategory === parent.id ||
+                        selectedCategory === parent.slug;
+                      const isChildSelected = children.some(
+                        (c) =>
+                          c.id === selectedCategory || c.slug === selectedCategory
+                      );
+                      const isActive =
+                        isParentDirectlySelected || isChildSelected;
+                      const catProductCount =
+                        categoryCounts[parent.id] ||
+                        (parent.slug ? categoryCounts[parent.slug] : 0) ||
+                        0;
+
+                      return (
+                        <button
+                          key={parent.id}
+                          type="button"
+                          onClick={() => handleSelectCategory(parent.id)}
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all",
+                            isActive
+                              ? "bg-slate-900 text-white shadow-xs"
+                              : "border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                          )}
+                        >
+                          <span>{parent.name}</span>
+                          <span
+                            className={cn(
+                              "rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
+                              isActive
+                                ? "bg-white/20 text-white"
+                                : "bg-slate-100 text-slate-500"
+                            )}
+                          >
+                            {catProductCount}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Sub-kategori aktif (hanya muncul jika kategori induk punya anak) */}
+                  {activeParentNode && activeParentNode.children.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+                      <span className="mr-1 text-[11px] font-semibold text-slate-400">
+                        {activeParentNode.parent.name}:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleSelectCategory(activeParentNode.parent.id)
+                        }
+                        className={cn(
+                          "rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all",
+                          selectedCategory === activeParentNode.parent.id ||
+                            selectedCategory === activeParentNode.parent.slug
+                            ? "bg-slate-800 text-white shadow-2xs"
+                            : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                        )}
+                      >
+                        Semua
+                      </button>
+                      {activeParentNode.children.map((child) => {
+                        const isSubActive =
+                          selectedCategory === child.id ||
+                          selectedCategory === child.slug;
+                        const subCount =
+                          categoryCounts[child.id] ||
+                          (child.slug ? categoryCounts[child.slug] : 0) ||
+                          0;
+
+                        return (
+                          <button
+                            key={child.id}
+                            type="button"
+                            onClick={() => handleSelectCategory(child.id)}
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all",
+                              isSubActive
+                                ? "bg-slate-800 text-white shadow-2xs"
+                                : "border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                            )}
+                          >
+                            <span>{child.name}</span>
+                            <span
+                              className={cn(
+                                "text-[10px] font-bold tabular-nums",
+                                isSubActive ? "text-white/80" : "text-slate-400"
+                              )}
+                            >
+                              {subCount}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Baris Rentang Harga (Horizontal Inline) */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3.5 dark:border-slate-800">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <Banknote className="h-3.5 w-3.5" />
+                      <span>Rentang Harga</span>
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {PRICE_RANGE_OPTIONS.map((option) => {
+                        const isAll = option.value === "all";
+                        const isSelected = priceRange === option.value;
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            onClick={() => handleSelectPriceRange(option.value)}
+                            aria-label={option.label}
+                            className={cn(
+                              "rounded-full border px-3 py-1 text-xs font-semibold transition-all",
+                              isSelected
+                                ? isAll
+                                  ? "border-slate-300 bg-slate-100 text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                                  : "border-slate-900 bg-slate-900 text-white shadow-xs"
+                                : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300"
+                            )}
+                          >
+                            {option.shortLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {totalCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setIsDrawerOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/90 px-3 py-1 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100"
+                    >
+                      <ShoppingBag className="h-3.5 w-3.5 text-emerald-600" />
+                      <span>{totalCount} di Daftar Titipan</span>
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           </aside>
+
+          {/* Sentinel untuk mendeteksi saat user sudah scroll melewati area filter */}
+          <div ref={filterTriggerAreaRef} aria-hidden="true" className="h-px w-full" />
 
           {/* Area Kanan: Toolbar Info + Sorting + Grid Produk */}
           <div className="min-w-0 flex-1">
@@ -1432,10 +1747,10 @@ export default function CatalogClient({
               </div>
             </div>
 
-            {/* Grid Katalog Produk Responsif (1 kolom mobile, 2 kolom tablet, 3 kolom desktop) */}
+            {/* Grid Katalog Produk Responsif (1 kolom mobile, 2 kolom tablet, 3-4 kolom desktop) */}
             {isFiltering ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {Array.from({ length: 6 }).map((_, idx) => (
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {Array.from({ length: 8 }).map((_, idx) => (
                   <div
                     key={idx}
                     className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3 animate-pulse"
@@ -1471,7 +1786,7 @@ export default function CatalogClient({
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {visibleProducts.map((product) => {
                     const coverUrl = getCoverImage(product);
                     const categoryName =
@@ -1679,20 +1994,57 @@ export default function CatalogClient({
         <RecentlyViewedSection />
       </main>
 
-      {/* Drawer Modal Filter untuk Mobile & Tablet (< lg) */}
+      {/* Tombol Filter Cepat Mengambang saat sudah scroll ke bawah */}
+      {showStickyFilterBtn && !isMobileFilterOpen && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-5 z-30 flex justify-center px-4">
+          <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/95 p-1.5 shadow-lg shadow-slate-900/10 backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95">
+            <button
+              type="button"
+              onClick={() => setIsMobileFilterOpen(true)}
+              className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-xs font-bold text-white transition hover:bg-slate-800 active:scale-95"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Filter</span>
+              {activeMobileFilterCount > 0 && (
+                <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-white/20 px-1 text-[10px] font-bold text-white tabular-nums">
+                  {activeMobileFilterCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              aria-label="Kembali ke atas"
+              className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300"
+            >
+              <ChevronUp className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Atas</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Drawer Modal Filter untuk Mobile & Desktop (saat dibuka dari tombol sticky/floating) */}
       {isMobileFilterOpen && (
-        <div className="fixed inset-0 z-50 overflow-hidden lg:hidden">
+        <div className="fixed inset-0 z-50 overflow-hidden">
           <div
             onClick={() => setIsMobileFilterOpen(false)}
             className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity animate-in fade-in"
           />
           <div className="fixed inset-y-0 left-0 flex max-w-full pr-10">
-            <div className="flex w-screen max-w-xs flex-col justify-between bg-white shadow-2xl animate-in slide-in-from-left duration-300">
+            <div className="flex h-full w-screen max-w-xs flex-col justify-between bg-white shadow-2xl animate-in slide-in-from-left duration-300">
               {/* Header Drawer */}
-              <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-5 py-4">
-                <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                  <SlidersHorizontal className="h-4 w-4 text-slate-700" />
+              <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-slate-50/70 px-5 py-4 dark:border-slate-800">
+                <div className="flex items-center gap-2.5 text-sm font-bold text-slate-900">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 text-white shadow-2xs">
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                  </span>
                   <span>Filter Katalog</span>
+                  {activeMobileFilterCount > 0 && (
+                    <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                      {activeMobileFilterCount}
+                    </span>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -1704,7 +2056,7 @@ export default function CatalogClient({
               </div>
 
               {/* Konten Filter */}
-              <div className="flex-1 overflow-y-auto p-5">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
                 {renderFilterSections(true)}
               </div>
 
