@@ -407,6 +407,47 @@ export default function AdminProductTable({
     setCurrentPage(1);
   };
 
+  const handlePageChange = (nextPage: number) => {
+    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    if (clamped === currentPage) return;
+    setPageProducts([]);
+    setIsLoadingPage(true);
+    setCurrentPage(clamped);
+  };
+
+  const handleSearchChange = (nextQuery: string) => {
+    if (nextQuery === searchQuery) return;
+    setPageProducts([]);
+    setIsLoadingPage(true);
+    setSearchQuery(nextQuery);
+    setCurrentPage(1);
+  };
+
+  const handleCategoryChange = (nextCategory: string) => {
+    if (nextCategory === categoryFilter) return;
+    setPageProducts([]);
+    setIsLoadingPage(true);
+    setCategoryFilter(nextCategory);
+    setCurrentPage(1);
+  };
+
+  const handlePageSizeChange = (nextSize: number) => {
+    if (nextSize === pageSize) return;
+    setPageProducts([]);
+    setIsLoadingPage(true);
+    setPageSize(nextSize);
+    setCurrentPage(1);
+  };
+
+  const handleResetFilters = () => {
+    setPageProducts([]);
+    setIsLoadingPage(true);
+    setStatusFilter("all");
+    setCategoryFilter("all");
+    setSearchQuery("");
+    setCurrentPage(1);
+  };
+
   const getCoverImage = (product: Product): string | null => {
     const imgs = product.product_images;
     if (!imgs || imgs.length === 0) return null;
@@ -798,10 +839,7 @@ export default function AdminProductTable({
                 Kategori: {selectedCategoryLabel}
                 <button
                   type="button"
-                  onClick={() => {
-                    setCategoryFilter("all");
-                    setCurrentPage(1);
-                  }}
+                  onClick={() => handleCategoryChange("all")}
                   className="ml-0.5 rounded-full p-0.5 hover:bg-black/10"
                   title="Hapus filter kategori"
                 >
@@ -1007,20 +1045,14 @@ export default function AdminProductTable({
                 <input
                   type="text"
                   value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setCurrentPage(1);
-                  }}
+                  onChange={(e) => handleSearchChange(e.target.value)}
                   placeholder="Cari nama produk atau kategori..."
                   className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
                 />
                 {searchQuery && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setSearchQuery("");
-                      setCurrentPage(1);
-                    }}
+                    onClick={() => handleSearchChange("")}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -1033,10 +1065,7 @@ export default function AdminProductTable({
                 <Filter className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
                 <select
                   value={categoryFilter}
-                  onChange={(e) => {
-                    setCategoryFilter(e.target.value);
-                    setCurrentPage(1);
-                  }}
+                  onChange={(e) => handleCategoryChange(e.target.value)}
                   aria-label="Filter berdasarkan kategori"
                   className="w-full cursor-pointer rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-8 text-xs font-semibold text-slate-800 transition hover:border-slate-300 focus:border-slate-900 focus:outline-none"
                 >
@@ -1075,10 +1104,7 @@ export default function AdminProductTable({
                 <span>Tampilkan:</span>
                 <select
                   value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value));
-                    setCurrentPage(1);
-                  }}
+                  onChange={(e) => handlePageSizeChange(Number(e.target.value))}
                   className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-slate-900 focus:outline-none"
                 >
                   <option value={10}>10 baris</option>
@@ -1156,12 +1182,7 @@ export default function AdminProductTable({
                             searchQuery) && (
                             <button
                               type="button"
-                              onClick={() => {
-                                setStatusFilter("all");
-                                setCategoryFilter("all");
-                                setSearchQuery("");
-                                setCurrentPage(1);
-                              }}
+                              onClick={handleResetFilters}
                               className="mt-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                             >
                               Reset Filter
@@ -1369,7 +1390,7 @@ export default function AdminProductTable({
               <button
                 type="button"
                 disabled={currentPage <= 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                onClick={() => handlePageChange(currentPage - 1)}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
@@ -1403,7 +1424,7 @@ export default function AdminProductTable({
                       <button
                         key={item}
                         type="button"
-                        onClick={() => setCurrentPage(item)}
+                        onClick={() => handlePageChange(item)}
                         className={cn(
                           "h-8 min-w-[32px] rounded-lg px-2 text-xs font-semibold transition",
                           currentPage === item
@@ -1420,9 +1441,7 @@ export default function AdminProductTable({
               <button
                 type="button"
                 disabled={currentPage >= totalPages}
-                onClick={() =>
-                  setCurrentPage((p) => Math.min(totalPages, p + 1))
-                }
+                onClick={() => handlePageChange(currentPage + 1)}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Berikutnya
