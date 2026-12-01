@@ -220,13 +220,14 @@ export async function fetchPublicProductsPaged(options: {
   params.set("per_page", String(options.perPage ?? 12));
 
   try {
-    const res = await fetch(
-      `${getApiBaseUrl()}/public/products?${params.toString()}`,
-      {
-        method: "GET",
-        cache: "no-store",
-      }
-    );
+    const endpoint =
+      typeof window !== "undefined"
+        ? `/api/public/products?${params.toString()}`
+        : `${getApiBaseUrl()}/public/products?${params.toString()}`;
+    const res = await fetch(endpoint, {
+      method: "GET",
+      cache: "no-store",
+    });
     const parsed = await parseApiResponse<PublicProductListResponse>(res);
     if (!parsed.ok || !parsed.data) {
       return {
