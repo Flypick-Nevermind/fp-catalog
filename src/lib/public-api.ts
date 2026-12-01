@@ -293,3 +293,28 @@ export async function fetchPublicProductBySlug(
     return null;
   }
 }
+
+export interface PublicYuanRateOut {
+  id: string;
+  rate: number;
+  note?: string | null;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export async function fetchPublicActiveYuanRate(): Promise<number | null> {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/public/yuan-rates/active`, {
+      method: "GET",
+      cache: "no-store",
+    });
+    const parsed = await parseApiResponse<PublicYuanRateOut>(res);
+    if (!parsed.ok || !parsed.data || typeof parsed.data.rate !== "number") {
+      return null;
+    }
+    return parsed.data.rate;
+  } catch {
+    return null;
+  }
+}

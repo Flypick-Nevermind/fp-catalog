@@ -77,6 +77,7 @@ interface BackendProductOut {
   description?: string;
   source_url?: string;
   price: number;
+  yuan_price?: number | null;
   category_id?: string | null;
   category_name?: string | null;
   attributes?: BackendAttrItem[];
@@ -150,6 +151,7 @@ function mapBackendProduct(
     description: item.description || "",
     source_url: item.source_url || "",
     price: Number(item.price) || 0,
+    yuan_price: item.yuan_price != null ? Number(item.yuan_price) : null,
     category_id: item.category_id ?? null,
     attributes,
     status: item.status === "published" ? "published" : "draft",
@@ -462,6 +464,7 @@ export async function saveProductAction(
     name: data.name,
     description: data.description || "",
     price: data.price,
+    yuan_price: Number(data.yuan_price) || 0,
     status: data.status,
     images,
     attributes: cleanAttributes,
