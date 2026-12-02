@@ -10,6 +10,7 @@ import {
 } from "@/app/actions/categories";
 import { Category, Product, ProductAttribute, ProductStatus } from "@/types/database";
 import { getPublicAttributes } from "@/lib/jastip-calc";
+import { slugify } from "@/lib/utils";
 
 const productAttributeSchema = z.object({
   key: z.string().trim().min(1, "Nama spesifikasi tidak boleh kosong"),
@@ -469,6 +470,11 @@ export async function saveProductAction(
     images,
     attributes: cleanAttributes,
   };
+
+  const normalizedSlug = data.slug ? slugify(data.slug) : "";
+  if (normalizedSlug) {
+    body.slug = normalizedSlug;
+  }
 
   if (data.source_url) {
     body.source_url = data.source_url;
