@@ -40,7 +40,7 @@ import { fetchPublicProductsPaged } from "@/lib/public-api";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
 import WishlistButton from "@/components/WishlistButton";
 import RecentlyViewedSection from "@/components/RecentlyViewedSection";
-import AdBannerSlot from "@/components/AdBannerSlot";
+import AdBannerSlider from "@/components/AdBannerSlider";
 import { fetchPublicAdSlots } from "@/lib/public-ads";
 
 type SortOption =
@@ -1160,8 +1160,8 @@ export default function CatalogClient({
 
       {/* Main Content */}
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-        {/* Slot Iklan 1 (Hero / Premium) */}
-        <AdBannerSlot slot={adSlots[0]} variant="hero" className="mb-6" />
+        {/* Hero Slider Iklan (3 Slot Berbobot) */}
+        <AdBannerSlider slots={adSlots} className="mb-6" />
 
         {/* Hero Banner Editorial Modern */}
         <div className="relative mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 p-6 text-white shadow-lg shadow-slate-900/10 sm:mb-8 sm:p-9">
@@ -1724,9 +1724,6 @@ export default function CatalogClient({
               </div>
             </div>
 
-            {/* Slot Iklan 3 (Sidebar / Atas Katalog) */}
-            <AdBannerSlot slot={adSlots[2]} variant="sidebar" className="mb-6" />
-
             {/* Grid Katalog Produk Responsif (1 kolom mobile, 2 kolom tablet, 3-4 kolom desktop) */}
             {isFiltering ? (
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -1972,9 +1969,6 @@ export default function CatalogClient({
             )}
           </div>
         </div>
-
-        {/* Slot Iklan 2 (Tengah / Bawah Grid Produk) */}
-        <AdBannerSlot slot={adSlots[1]} variant="middle" className="mt-8" />
 
         <RecentlyViewedSection />
       </main>

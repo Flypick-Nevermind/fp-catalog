@@ -27,6 +27,7 @@ import ThemeToggleButton from "@/components/ThemeToggleButton";
 import WishlistButton from "@/components/WishlistButton";
 import RecentlyViewedTracker from "@/components/RecentlyViewedTracker";
 import RecentlyViewedSection from "@/components/RecentlyViewedSection";
+import ProductAdBannerSlider from "@/components/ProductAdBannerSlider";
 import { Category, Product, ProductAttribute } from "@/types/database";
 import { getPublicAttributes } from "@/lib/jastip-calc";
 import { formatIDR } from "@/lib/utils";
@@ -427,6 +428,9 @@ export default async function ProductDetailPage({
             </div>
           </div>
         </div>
+
+        {/* Banner Iklan Slider */}
+        <ProductAdBannerSlider />
 
         {/* Bagian #5: Produk Serupa / Koleksi Lainnya */}
         {relatedProducts.length > 0 && (
