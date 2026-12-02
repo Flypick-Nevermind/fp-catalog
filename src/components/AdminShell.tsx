@@ -7,6 +7,7 @@ import {
   Coins,
   ExternalLink,
   FolderKanban,
+  Megaphone,
   Menu,
   Package,
   PanelLeftClose,
@@ -26,6 +27,9 @@ interface AdminShellProps {
 const SIDEBAR_STORAGE_KEY = "fp_admin_sidebar_collapsed";
 
 function getPageTitle(pathname: string): string {
+  if (pathname === "/admin/ads/new") return "Buat Iklan Baru";
+  if (pathname.startsWith("/admin/ads/")) return "Edit Iklan";
+  if (pathname.startsWith("/admin/ads")) return "Kelola Iklan";
   if (pathname.startsWith("/admin/categories")) return "Kelola Kategori";
   if (pathname.startsWith("/admin/yuan-rates")) return "Kurs Yuan";
   if (pathname.startsWith("/admin/users")) return "Kelola Admin";
@@ -90,6 +94,13 @@ export default function AdminShell({ user, children }: AdminShellProps) {
       href: "/admin/yuan-rates",
       icon: Coins,
       active: pathname.startsWith("/admin/yuan-rates"),
+      visible: true,
+    },
+    {
+      label: "Kelola Iklan",
+      href: "/admin/ads",
+      icon: Megaphone,
+      active: pathname.startsWith("/admin/ads"),
       visible: true,
     },
     {

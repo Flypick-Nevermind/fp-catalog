@@ -256,3 +256,187 @@ html.dark .border-\[\#0E0F12\]\/10 {
     filter: none !important;
   }
 }
+
+/* react-draft-wysiwyg Dark Mode fixes */
+html.dark .rdw-editor-toolbar {
+  background-color: rgb(30 41 59) !important;
+  border-color: rgb(51 65 85) !important;
+}
+html.dark .rdw-option-wrapper {
+  background-color: rgb(241 245 249);
+  border-color: rgb(71 85 105);
+}
+html.dark .rdw-option-wrapper:hover,
+html.dark .rdw-option-active {
+  background-color: rgb(255 255 255);
+  box-shadow: 0 0 0 1px rgb(148 163 184);
+}
+html.dark .rdw-dropdown-wrapper {
+  background-color: rgb(15 23 42);
+  border-color: rgb(71 85 105);
+  color: rgb(241 245 249);
+}
+html.dark .rdw-dropdown-wrapper:hover {
+  background-color: rgb(30 41 59);
+  box-shadow: none;
+}
+html.dark .rdw-dropdown-carettoopen {
+  border-top-color: rgb(241 245 249);
+}
+html.dark .rdw-dropdown-carettoclose {
+  border-bottom-color: rgb(241 245 249);
+}
+html.dark .rdw-dropdown-optionwrapper {
+  background-color: rgb(15 23 42);
+  border-color: rgb(71 85 105);
+  color: rgb(241 245 249);
+  box-shadow: 0 10px 25px rgb(0 0 0 / 0.45);
+}
+html.dark .rdw-dropdownoption-highlighted,
+html.dark .rdw-dropdownoption-active {
+  background-color: rgb(30 41 59);
+}
+html.dark .rdw-link-modal,
+html.dark .rdw-image-modal,
+html.dark .rdw-embedded-modal,
+html.dark .rdw-emoji-modal,
+html.dark .rdw-colorpicker-modal {
+  background-color: rgb(15 23 42);
+  border-color: rgb(71 85 105);
+  color: rgb(241 245 249);
+  box-shadow: 0 10px 25px rgb(0 0 0 / 0.5);
+}
+html.dark .rdw-link-modal-input,
+html.dark .rdw-image-modal-url-input,
+html.dark .rdw-image-modal-size-input,
+html.dark .rdw-image-modal-alt-input {
+  background-color: rgb(30 41 59);
+  border-color: rgb(71 85 105);
+  color: rgb(241 245 249);
+}
+html.dark .rdw-link-modal-btn,
+html.dark .rdw-image-modal-btn {
+  background-color: rgb(30 41 59);
+  border-color: rgb(71 85 105);
+  color: rgb(241 245 249);
+}
+html.dark .rdw-image-modal-upload-option {
+  background-color: rgb(30 41 59);
+  border-color: rgb(71 85 105);
+  color: rgb(241 245 249);
+}
+html.dark .rdw-editor-main {
+  background-color: rgb(15 23 42);
+  color: rgb(241 245 249);
+}
+html.dark .public-DraftEditorPlaceholder-root {
+  color: rgb(148 163 184);
+}
+html.dark .public-DraftStyleDefault-pre,
+html.dark .rdw-editor-main pre,
+html.dark .rdw-editor-main code {
+  background-color: rgb(30 41 59) !important;
+  color: rgb(226 232 240) !important;
+  border: 1px solid rgb(51 65 85);
+  border-radius: 0.5rem;
+}
+html.dark .rdw-editor-main blockquote {
+  border-left-color: rgb(100 116 139);
+  color: rgb(203 213 225);
+}
+html.dark .rdw-editor-main a {
+  color: rgb(52 211 153);
+}
+html.dark .rdw-link-modal-label,
+html.dark .rdw-link-modal-target-option,
+html.dark .rdw-image-modal-header-label,
+html.dark .rdw-image-modal-header-option,
+html.dark .rdw-image-modal-upload-option-label {
+  color: rgb(226 232 240);
+}
+html.dark .rdw-link-modal-btn:disabled,
+html.dark .rdw-image-modal-btn:disabled {
+  background-color: rgb(15 23 42);
+  border-color: rgb(51 65 85);
+  color: rgb(100 116 139);
+}
+
+/* WYSIWYG editor & rendered HTML typography (Light & Dark Mode) */
+.rdw-editor-main h1,
+.ad-html-content h1 {
+  font-size: 1.875rem;
+  font-weight: 800;
+  line-height: 1.25;
+  margin: 0.75rem 0 0.5rem;
+}
+.rdw-editor-main h2,
+.ad-html-content h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0.75rem 0 0.5rem;
+}
+.rdw-editor-main h3,
+.ad-html-content h3 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 0.5rem 0 0.375rem;
+}
+.ad-html-content p {
+  margin: 0.5rem 0;
+  line-height: 1.65;
+}
+.rdw-editor-main ul,
+.ad-html-content ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin: 0.5rem 0;
+}
+.rdw-editor-main ol,
+.ad-html-content ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin: 0.5rem 0;
+}
+.rdw-editor-main blockquote,
+.ad-html-content blockquote {
+  border-left: 3px solid rgb(148 163 184);
+  padding-left: 0.75rem;
+  font-style: italic;
+  margin: 0.5rem 0;
+}
+.ad-html-content pre,
+.ad-html-content code {
+  background-color: rgb(241 245 249);
+  color: rgb(15 23 42);
+  border-radius: 0.5rem;
+  padding: 0.2rem 0.45rem;
+  font-size: 0.85em;
+}
+.ad-html-content pre {
+  padding: 0.75rem 1rem;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+}
+html.dark .ad-html-content pre,
+html.dark .ad-html-content code {
+  background-color: rgb(30 41 59);
+  color: rgb(226 232 240);
+  border: 1px solid rgb(51 65 85);
+}
+.rdw-editor-main a,
+.ad-html-content a {
+  color: rgb(5 150 105);
+  text-decoration: underline;
+}
+html.dark .ad-html-content a {
+  color: rgb(52 211 153);
+}
+.ad-html-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  margin: 0.75rem 0;
+}
+
