@@ -136,6 +136,7 @@ export default function ProductForm({
   );
   const [activeYuanRate, setActiveYuanRate] = useState<number | null>(null);
   const didFetchYuanRateRef = useRef(false);
+  const isSlugManuallyEditedRef = useRef(false);
   const cnyInputRef = useRef(cnyInput);
   cnyInputRef.current = cnyInput;
   const [yuanMultiplier, setYuanMultiplier] = useState<number>(
@@ -275,6 +276,7 @@ export default function ProductForm({
 
   const handleAutoSlug = () => {
     if (watchedName) {
+      isSlugManuallyEditedRef.current = false;
       setValue("slug", slugify(watchedName), { shouldValidate: true });
     }
   };
@@ -396,7 +398,7 @@ export default function ProductForm({
                 placeholder="Contoh: Sepatu Sneakers Limited Edition"
                 {...register("name", {
                   onChange: (e) => {
-                    if (!initialData) {
+                    if (!initialData && !isSlugManuallyEditedRef.current) {
                       setValue("slug", slugify(e.target.value), {
                         shouldValidate: true,
                       });
@@ -418,23 +420,33 @@ export default function ProductForm({
                 <label className="block text-sm font-medium text-slate-700">
                   Slug URL
                 </label>
+                <button
+                  type="button"
+                  onClick={handleAutoSlug}
+                  className="text-xs font-medium text-slate-600 hover:text-slate-900"
+                >
+                  Auto-generate
+                </button>
               </div>
-              <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3.5">
+              <div className="flex items-center rounded-xl border border-slate-300 bg-white px-3.5 focus-within:border-slate-900 focus-within:ring-2 focus-within:ring-slate-900/10">
                 <span className="text-xs text-slate-400 select-none">
                   /product/
                 </span>
                 <input
                   type="text"
-                  readOnly
                   placeholder="otomatis-dari-nama-produk"
-                  {...register("slug")}
-                  className="w-full cursor-not-allowed bg-transparent px-2 py-2.5 text-sm text-slate-500 focus:outline-none"
+                  {...register("slug", {
+                    onChange: (e) => {
+                      isSlugManuallyEditedRef.current =
+                        e.target.value.trim().length > 0;
+                    },
+                  })}
+                  className="w-full bg-transparent px-2 py-2.5 text-sm text-slate-900 focus:outline-none"
                 />
               </div>
               <p className="mt-1 text-[11px] text-slate-400">
-                {initialData
-                  ? "Slug bersifat permanen agar URL katalog tidak berubah."
-                  : "Slug dibuat otomatis oleh server dari nama produk."}
+                Opsional. Kosongkan untuk generate otomatis dari nama produk
+                (jika bentrok akan otomatis menyesuaikan).
               </p>
             </div>
 
