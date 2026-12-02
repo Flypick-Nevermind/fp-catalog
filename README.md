@@ -19,7 +19,11 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
   - Galeri multi-foto interaktif (`ProductGallery.tsx`).
   - Informasi harga (IDR), estimasi berat, status, dan tabel spesifikasi dinamis.
   - Tombol **Simpan Favorit**, **Tambah ke Keranjang Titipan**, **Bagikan**, dan **Pesan via WhatsApp**.
-  - Riwayat produk yang baru dilihat (*Recently Viewed*).
+  - Banner iklan slider (`ProductAdBannerSlider.tsx`) dan riwayat produk yang baru dilihat (*Recently Viewed*).
+- **Sistem Iklan Banner & Detail Iklan (`/ads/[id]`):**
+  - Hero banner slider otomatis di `/catalog` dan `/product/[slug]` (`AdBannerSlider.tsx`) menampilkan hingga 3 slot iklan aktif dengan rotasi berbobot berdasarkan `daily_budget`.
+  - Tracking event otomatis: `impression` via `IntersectionObserver` (1× saat terlihat), `click` sebelum navigasi ke detail, dan `share` pada halaman detail `/ads/[id]` (`AdDetailShareButton.tsx`) menggunakan first-party cookie `fp_visitor`.
+  - Halaman detail iklan (`/ads/[id]`) merender konten HTML WYSIWYG yang telah disanitasi (`SanitizedHtml.tsx` + `DOMPurify`), dan otomatis mengembalikan `404` jika iklan berstatus `draft` atau di luar periode tayang.
 
 ### 2. Admin Panel (`/admin`)
 - **Autentikasi Multi-Role (`/admin/login`):** Login menggunakan email & password via backend `/admin/auth/login` dengan access token, refresh token cookie, dan ganti password (`AdminChangePasswordModal.tsx`). Proteksi rute melalui `src/middleware.ts`.
@@ -33,6 +37,9 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
   - Multi-upload foto dengan kompresi WebP di sisi client (`browser-image-compression`) dan pengaturan foto utama (`is_primary`).
 - **Kelola Kategori (`/admin/categories`):** Tambah, rename, dan hapus kategori maupun subkategori 2-level.
 - **Kelola Kurs Yuan (`/admin/yuan-rates`):** Atur kurs aktif `1 CNY → IDR` beserta riwayat perubahan kurs.
+- **Kelola Iklan (`/admin/ads`):**
+  - Daftar iklan banner dengan filter status (`Semua`, `Published`, `Draft`), informasi periode tayang, estimasi total billing, porsi rotasi harian, dan modal statistik 31 hari (`Impressions`, `Clicks`, `Shares`, `CTR`, serta breakdown harian).
+  - Form **Buat Iklan** (`/admin/ads/new`) dan **Edit Iklan** (`/admin/ads/[id]`) terbuka di tab baru, lengkap dengan upload gambar banner (kompresi WebP), pengaturan jadwal tayang, `daily_budget`, editor WYSIWYG (`react-draft-wysiwyg`) dengan upload gambar inline, serta toggle **Preview HTML**.
 - **Kelola Akun Admin (`/admin/users`):** Tambah, edit profil/role/status, dan hapus akun admin.
 
 ---
@@ -43,6 +50,7 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
 - **Styling & Icons:** Tailwind CSS, Lucide React
 - **Backend API:** FP AIO Service API (`NEXT_PUBLIC_API_BASE_URL`)
 - **Form, Validation & UI:** React Hook Form, Zod, `react-toastify`
+- **WYSIWYG & HTML Sanitizer:** `react-draft-wysiwyg`, `draft-js`, `draftjs-to-html`, `html-to-draftjs`, `dompurify`
 - **Image Optimization:** `browser-image-compression`
 - **Testing:** Playwright (`npm run test:e2e`)
 
@@ -63,17 +71,26 @@ fp-catalog/
     │   ├── api-client.ts                   # Helper base URL & parser response FP AIO Service API
     │   ├── auth-token.ts                   # Verifikasi & refresh token admin
     │   ├── public-api.ts                   # Fetch data publik (produk, kategori, kurs yuan aktif)
+    │   ├── public-ads.ts                   # Fetch slot/detail iklan & tracking event publik
+    │   ├── visitor-id.ts                   # Pengelola first-party cookie `fp_visitor` (UUID v4)
     │   ├── category-utils.ts               # Utilitas tree kategori 2-level
     │   ├── excel.ts                        # Utilitas ekspor/impor Excel
     │   └── utils.ts                        # formatIDR, slugify, cn
     ├── components/
     │   ├── CatalogClient.tsx               # Halaman katalog publik interaktif
+    │   ├── AdBannerSlider.tsx              # Hero slider banner iklan (3 slot, auto-slide & tracking)
+    │   ├── ProductAdBannerSlider.tsx       # Wrapper ad slider untuk halaman detail produk
+    │   ├── AdDetailShareButton.tsx         # Tombol share + tracking share di `/ads/[id]`
     │   ├── ProductGallery.tsx              # Galeri multi-foto detail produk
     │   ├── ProductDetailActions.tsx        # Aksi keranjang, wishlist, dan WhatsApp di detail produk
     │   ├── AdminShell.tsx                  # Layout & navigasi sidebar admin
     │   ├── AdminProductTable.tsx           # Tabel manajemen produk admin
     │   ├── ProductForm.tsx                 # Form tambah/edit produk + kalkulasi kurs CNY/IDR
     │   ├── MultiImageUploader.tsx          # Upload & kompresi gambar produk
+    │   ├── AdminAdsManager.tsx             # Daftar iklan & modal statistik admin
+    │   ├── AdminAdForm.tsx                 # Form buat/edit iklan (tab baru)
+    │   ├── WysiwygEditor.tsx               # Editor WYSIWYG (react-draft-wysiwyg + upload gambar)
+    │   ├── SanitizedHtml.tsx               # Renderer HTML aman dengan DOMPurify
     │   ├── AdminCategoryManager.tsx        # Manajemen kategori & subkategori
     │   ├── AdminYuanRatesManager.tsx       # Manajemen kurs Yuan aktif & riwayat
     │   └── AdminUsersManager.tsx           # Manajemen akun admin
@@ -81,10 +98,16 @@ fp-catalog/
         ├── page.tsx                        # Landing page (/)
         ├── catalog/page.tsx                # Katalog publik (/catalog)
         ├── product/[slug]/page.tsx         # Detail produk (/product/[slug])
-        ├── actions/                        # Server Actions (auth, product, categories, users, yuan-rates)
+        ├── ads/[id]/page.tsx               # Halaman detail iklan publik (/ads/[id])
+        ├── api/public/ads/                 # Proxy same-origin untuk /public/ads & tracking
+        ├── actions/                        # Server Actions (auth, product, ads, categories, users, yuan-rates)
         └── admin/
             ├── page.tsx                    # Kelola Produk (/admin)
             ├── login/page.tsx              # Login Admin (/admin/login)
+            ├── ads/
+            │   ├── page.tsx                # Kelola Iklan (/admin/ads)
+            │   ├── new/page.tsx            # Buat Iklan (/admin/ads/new)
+            │   └── [id]/page.tsx           # Edit Iklan (/admin/ads/[id])
             ├── categories/page.tsx         # Kelola Kategori (/admin/categories)
             ├── yuan-rates/page.tsx         # Kelola Kurs Yuan (/admin/yuan-rates)
             ├── users/page.tsx              # Kelola Admin (/admin/users)
