@@ -190,7 +190,6 @@ export default function AdminAdsManager({ initialAds }: AdminAdsManagerProps) {
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Periode</th>
                   <th className="px-4 py-3">Budget &amp; Porsi</th>
-                  <th className="px-4 py-3">Performa</th>
                   <th className="px-4 py-3 text-right">Aksi</th>
                 </tr>
               </thead>
@@ -242,16 +241,6 @@ export default function AdminAdsManager({ initialAds }: AdminAdsManagerProps) {
                           {(ad.share_hari_ini * 100).toFixed(1)}%
                         </p>
                       )}
-                    </td>
-                    <td className="px-4 py-3.5 tabular-nums text-slate-600">
-                      <p>
-                        Imp: <strong>{ad.impressions ?? 0}</strong> · Click:{" "}
-                        <strong>{ad.clicks ?? 0}</strong>
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-slate-500">
-                        Share: {ad.shares ?? 0} · CTR:{" "}
-                        {((ad.ctr ?? 0) * 100).toFixed(2)}%
-                      </p>
                     </td>
                     <td className="px-4 py-3.5">
                       <div className="flex items-center justify-end gap-1.5">
