@@ -1,9 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { InquiryCartProvider } from "@/context/InquiryCartContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { WishlistProvider } from "@/context/WishlistContext";
 import ToastProvider from "@/components/ToastProvider";
+import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -12,16 +13,31 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   display: "swap",
 });
 
+const storeName = process.env.NEXT_PUBLIC_STORE_NAME || "FLYPICK";
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#020617" },
+  ],
+};
+
 export const metadata: Metadata = {
   title: {
-    default: `${process.env.NEXT_PUBLIC_STORE_NAME || "FLYPICK"} — WE FLY. YOU PICK.`,
-    template: `%s | ${process.env.NEXT_PUBLIC_STORE_NAME || "FLYPICK"}`,
+    default: `${storeName} — WE FLY. YOU PICK.`,
+    template: `%s | ${storeName}`,
   },
   description:
     "Katalog produk modern dan responsif. Lihat spesifikasi lengkap dan pesan langsung melalui WhatsApp.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: storeName,
+  },
   icons: {
     icon: "/assets/flypick-logo.png",
-    apple: "/assets/flypick-logo.png",
+    apple: "/icons/apple-touch-icon.png",
   },
 };
 
@@ -51,6 +67,7 @@ export default function RootLayout({
             <InquiryCartProvider>{children}</InquiryCartProvider>
           </WishlistProvider>
           <ToastProvider />
+          <ServiceWorkerRegistrar />
         </ThemeProvider>
       </body>
     </html>
