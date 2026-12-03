@@ -435,9 +435,9 @@ export default async function ProductDetailPage({
         {/* Bagian #5: Produk Serupa / Koleksi Lainnya */}
         {relatedProducts.length > 0 && (
           <section className="mt-16 border-t border-slate-200 pt-12">
-            <div className="mb-6 flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-bold tracking-tight text-slate-900">
+            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div className="min-w-0">
+                <h2 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
                   Produk Lainnya yang Mungkin Anda Suka
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
@@ -446,13 +446,14 @@ export default async function ProductDetailPage({
               </div>
               <Link
                 href="/catalog"
-                className="text-xs font-semibold text-slate-700 hover:text-slate-900 underline underline-offset-4"
+                className="inline-flex w-fit shrink-0 self-end items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 sm:self-auto sm:rounded-lg sm:border-0 sm:bg-transparent sm:px-2.5 sm:shadow-none"
               >
-                Lihat Semua
+                <span>Lihat Semua</span>
+                <ChevronRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
               {relatedProducts.map((rel) => {
                 const relCover = getPrimaryImageUrl(rel);
                 const relCategory = rel.categories?.name || "Koleksi Umum";
@@ -481,29 +482,29 @@ export default async function ProductDetailPage({
                       )}
                     </Link>
 
-                    <div className="flex flex-1 flex-col justify-between p-4">
+                    <div className="flex flex-1 flex-col justify-between p-3 sm:p-4">
                       <div>
                         {/* Tag Kategori (di bawah gambar agar tidak menutupi logo pada foto produk) */}
                         <div className="mb-1.5">
-                          <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 ring-1 ring-slate-200/80">
+                          <span className="inline-flex max-w-full truncate items-center rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 ring-1 ring-slate-200/80">
                             {relCategory}
                           </span>
                         </div>
 
                         <Link href={`/product/${rel.slug}`}>
-                          <h3 className="line-clamp-2 text-sm font-semibold text-slate-900 group-hover:text-slate-700">
+                          <h3 className="line-clamp-2 text-[13px] font-semibold text-slate-900 group-hover:text-slate-700 sm:text-sm">
                             {rel.name}
                           </h3>
                         </Link>
-                        <p className="mt-1.5 text-base font-bold text-slate-900">
+                        <p className="mt-1.5 text-sm font-bold text-slate-900 sm:text-base">
                           {formatIDR(Number(rel.price))}
                         </p>
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-slate-100">
+                      <div className="mt-3 border-t border-slate-100 pt-2.5 sm:mt-4 sm:pt-3">
                         <Link
                           href={`/product/${rel.slug}`}
-                          className="flex w-full items-center justify-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
+                          className="flex w-full items-center justify-center gap-1 rounded-xl bg-slate-900 px-2.5 py-2 text-[11px] font-semibold text-white transition hover:bg-slate-800 sm:px-3 sm:text-xs"
                         >
                           <span>Lihat Detail</span>
                           <ArrowUpRight className="h-3.5 w-3.5" />

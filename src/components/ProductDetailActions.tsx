@@ -95,17 +95,17 @@ export default function ProductDetailActions({
           {justAdded ? (
             <>
               <Check className="h-4 w-4 text-emerald-600" />
-              <span>✓ Berhasil Ditambahkan ke Titipan!</span>
+              <span>Berhasil Ditambahkan ke Titipan!</span>
             </>
           ) : inCart ? (
             <>
               <ShoppingBag className="h-4 w-4 text-emerald-600" />
-              <span>✓ Sudah di Daftar Titipan (Klik untuk Buka)</span>
+              <span>Sudah di Daftar Titipan (Klik untuk Buka)</span>
             </>
           ) : (
             <>
               <Plus className="h-4 w-4" />
-              <span>+ Tambah ke Daftar Titipan (Multi-Produk)</span>
+              <span>Tambah ke Daftar Titipan (Multi-Produk)</span>
             </>
           )}
         </button>
@@ -137,7 +137,7 @@ export default function ProductDetailActions({
             ) : (
               <>
                 <Plus className="h-4 w-4" />
-                <span>+ Titip</span>
+                <span>Titip</span>
               </>
             )}
           </button>
