@@ -24,6 +24,10 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
   - Hero banner slider otomatis di `/catalog` dan `/product/[slug]` (`AdBannerSlider.tsx`) menampilkan hingga 3 slot iklan aktif dengan rotasi berbobot berdasarkan `daily_budget`.
   - Tracking event otomatis: `impression` via `IntersectionObserver` (1× saat terlihat), `click` sebelum navigasi ke detail, dan `share` pada halaman detail `/ads/[id]` (`AdDetailShareButton.tsx`) menggunakan first-party cookie `fp_visitor`.
   - Halaman detail iklan (`/ads/[id]`) merender konten HTML WYSIWYG yang telah disanitasi (`SanitizedHtml.tsx` + `DOMPurify`), dan otomatis mengembalikan `404` jika iklan berstatus `draft` atau di luar periode tayang.
+- **PWA (Progressive Web App):**
+  - Mendukung instalasi ke Home Screen (`public/manifest.webmanifest`, ikon `192×192`, `512×512`, dan `apple-touch-icon` di `public/icons/`) dengan `start_url: /catalog` dan mode `standalone`.
+  - Service Worker ringan (`public/sw.js` + `ServiceWorkerRegistrar.tsx`) dengan strategi *network-first* untuk halaman publik, cache aset statis, dan halaman fallback `/offline` (`src/app/offline/page.tsx`).
+  - Rute `/admin/*` dan `/api/*` dikecualikan dari manifest maupun cache Service Worker.
 
 ### 2. Admin Panel (`/admin`)
 - **Autentikasi Multi-Role (`/admin/login`):** Login menggunakan email & password via backend `/admin/auth/login` dengan access token, refresh token cookie, dan ganti password (`AdminChangePasswordModal.tsx`). Proteksi rute melalui `src/middleware.ts`.
@@ -63,6 +67,10 @@ fp-catalog/
 ├── .env.example                            # Contoh konfigurasi environment variables
 ├── playwright.config.ts                    # Konfigurasi E2E test Playwright
 ├── tests/e2e/                              # Pengujian E2E (katalog, detail produk, admin)
+├── public/
+│   ├── manifest.webmanifest                # Web App Manifest PWA (katalog publik)
+│   ├── sw.js                               # Service Worker (offline fallback & asset cache)
+│   └── icons/                              # Ikon PWA (192x192, 512x512, apple-touch-icon)
 └── src/
     ├── middleware.ts                       # Proteksi rute /admin/*
     ├── types/database.ts                   # Definisi tipe data (Product, Category, dll.)
@@ -93,10 +101,12 @@ fp-catalog/
     │   ├── SanitizedHtml.tsx               # Renderer HTML aman dengan DOMPurify
     │   ├── AdminCategoryManager.tsx        # Manajemen kategori & subkategori
     │   ├── AdminYuanRatesManager.tsx       # Manajemen kurs Yuan aktif & riwayat
-    │   └── AdminUsersManager.tsx           # Manajemen akun admin
+    │   ├── AdminUsersManager.tsx           # Manajemen akun admin
+    │   └── ServiceWorkerRegistrar.tsx      # Registrasi Service Worker PWA (non-/admin)
     └── app/
         ├── page.tsx                        # Landing page (/)
         ├── catalog/page.tsx                # Katalog publik (/catalog)
+        ├── offline/page.tsx                # Halaman fallback offline PWA (/offline)
         ├── product/[slug]/page.tsx         # Detail produk (/product/[slug])
         ├── ads/[id]/page.tsx               # Halaman detail iklan publik (/ads/[id])
         ├── api/public/ads/                 # Proxy same-origin untuk /public/ads & tracking

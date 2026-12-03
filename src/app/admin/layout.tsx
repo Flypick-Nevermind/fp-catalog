@@ -1,6 +1,12 @@
 import React from "react";
+import type { Metadata } from "next";
 import { getAdminSession } from "@/app/actions/auth";
 import AdminShell from "@/components/AdminShell";
+
+export const metadata: Metadata = {
+  manifest: null,
+  appleWebApp: false,
+};
 
 export default async function AdminLayout({
   children,
