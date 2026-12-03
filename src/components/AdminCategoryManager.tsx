@@ -2,6 +2,7 @@
 
 import React, { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import {
   FolderKanban,
   Plus,
@@ -17,7 +18,7 @@ import {
   createCategoryAction,
   updateCategoryAction,
   deleteCategoryAction,
-} from "@/app/actions/product";
+} from "@/app/actions/categories";
 import {
   buildCategoryTree,
   getParentCategories,
@@ -34,22 +35,22 @@ export default function AdminCategoryManager({
 }: AdminCategoryManagerProps) {
   const router = useRouter();
   const newNameInputRef = useRef<HTMLInputElement>(null);
-  const [isOpen, setIsOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newParentId, setNewParentId] = useState<string>("");
   const [isCreating, setIsCreating] = useState(false);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
-  const [editingParentId, setEditingParentId] = useState<string>("");
   const [isUpdating, setIsUpdating] = useState(false);
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const getProductCount = (categoryId: string) =>
-    products.filter((p) => p.category_id === categoryId).length;
+  const getProductCount = (cat: Category) =>
+    typeof cat.product_count === "number"
+      ? cat.product_count
+      : products.filter((p) => p.category_id === cat.id).length;
 
   const parentCategories = getParentCategories(categories);
   const categoryTree = buildCategoryTree(categories);
@@ -73,10 +74,13 @@ export default function AdminCategoryManager({
     setIsCreating(false);
 
     if (!res.success) {
-      setErrorMsg(res.error || "Gagal menambah kategori.");
+      const msg = res.error || "Gagal menambah kategori.";
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
 
+    toast.success(`Kategori "${newName.trim()}" berhasil ditambahkan.`);
     setNewName("");
     setNewParentId("");
     router.refresh();
@@ -87,7 +91,6 @@ export default function AdminCategoryManager({
     setConfirmDeleteId(null);
     setEditingId(cat.id);
     setEditingName(cat.name);
-    setEditingParentId(cat.parent_id || "");
   };
 
   const handleSaveEdit = async (categoryId: string) => {
@@ -95,21 +98,19 @@ export default function AdminCategoryManager({
 
     setErrorMsg(null);
     setIsUpdating(true);
-    const res = await updateCategoryAction(
-      categoryId,
-      editingName,
-      editingParentId || null
-    );
+    const res = await updateCategoryAction(categoryId, editingName);
     setIsUpdating(false);
 
     if (!res.success) {
-      setErrorMsg(res.error || "Gagal mengubah nama kategori.");
+      const msg = res.error || "Gagal mengubah nama kategori.";
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
 
+    toast.success(`Kategori berhasil diubah menjadi "${editingName.trim()}".`);
     setEditingId(null);
     setEditingName("");
-    setEditingParentId("");
     router.refresh();
   };
 
@@ -120,76 +121,51 @@ export default function AdminCategoryManager({
     setDeletingId(null);
 
     if (!res.success) {
-      setErrorMsg(res.error || "Gagal menghapus kategori.");
+      const msg = res.error || "Gagal menghapus kategori.";
+      setErrorMsg(msg);
+      toast.error(msg);
       return;
     }
 
+    toast.success(`Kategori "${cat.name}" berhasil dihapus.`);
     setConfirmDeleteId(null);
     router.refresh();
   };
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => {
-          setErrorMsg(null);
-          setConfirmDeleteId(null);
-          setIsOpen(true);
-        }}
-        className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
-      >
-        <FolderKanban className="h-4 w-4 text-slate-600" />
-        <span>Kelola Kategori ({categories.length})</span>
-      </button>
+    <div className="space-y-6">
+      {/* Header Section */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-lg font-bold text-slate-900">
+            Manajemen Kategori Produk
+          </h2>
+          <p className="text-xs text-slate-500">
+            Tambah, ubah nama, atau hapus kategori &amp; sub-kategori katalog
+          </p>
+        </div>
+        <span className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">
+          <FolderKanban className="h-3.5 w-3.5 text-slate-500" />
+          Total: {categories.length} Kategori
+        </span>
+      </div>
 
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-          <div className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl">
-            {/* Header Modal */}
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
-                  <FolderKanban className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">
-                    Manajemen Kategori Produk
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Tambah, ubah nama, atau hapus kategori katalog
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirmDeleteId(null);
-                  setIsOpen(false);
-                }}
-                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+        {errorMsg && (
+          <div className="mx-6 mt-5 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+            <span className="flex-1">{errorMsg}</span>
+            <button
+              type="button"
+              onClick={() => setErrorMsg(null)}
+              className="text-red-500 hover:text-red-800"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
-            {/* Banner Error Pinned di Atas Scroll Area agar selalu terlihat */}
-            {errorMsg && (
-              <div className="mx-6 mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-                <span className="flex-1">{errorMsg}</span>
-                <button
-                  type="button"
-                  onClick={() => setErrorMsg(null)}
-                  className="text-red-500 hover:text-red-800"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-
-            {/* Body Modal */}
-            <div className="flex-1 space-y-5 overflow-y-auto p-6">
+        <div className="space-y-6 p-6">
               {/* Form Tambah Kategori / Sub-Kategori Baru */}
               <form
                 onSubmit={handleCreate}
@@ -205,7 +181,7 @@ export default function AdminCategoryManager({
                       onClick={() => setNewParentId("")}
                       className={`rounded-md px-2.5 py-1 transition ${
                         !newParentId
-                          ? "bg-slate-900 text-white shadow-2xs"
+                          ? "bg-slate-900 text-white shadow-2xs dark:bg-white dark:text-slate-950"
                           : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
@@ -221,7 +197,7 @@ export default function AdminCategoryManager({
                       }}
                       className={`rounded-md px-2.5 py-1 transition disabled:cursor-not-allowed disabled:opacity-40 ${
                         newParentId
-                          ? "bg-slate-900 text-white shadow-2xs"
+                          ? "bg-slate-900 text-white shadow-2xs dark:bg-white dark:text-slate-950"
                           : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
@@ -291,7 +267,7 @@ export default function AdminCategoryManager({
                     const isEditing = editingId === cat.id;
                     const isConfirmingDelete = confirmDeleteId === cat.id;
                     const isDeleting = deletingId === cat.id;
-                    const count = getProductCount(cat.id);
+                    const count = getProductCount(cat);
 
                     return (
                       <div
@@ -318,24 +294,6 @@ export default function AdminCategoryManager({
                                 }}
                                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
                               />
-                              {!hasChildren && (
-                                <select
-                                  value={editingParentId}
-                                  onChange={(e) =>
-                                    setEditingParentId(e.target.value)
-                                  }
-                                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-slate-900 focus:outline-none sm:w-44"
-                                >
-                                  <option value="">Kategori Utama</option>
-                                  {parentCategories
-                                    .filter((p) => p.id !== cat.id)
-                                    .map((p) => (
-                                      <option key={p.id} value={p.id}>
-                                        Sub dari: {p.name}
-                                      </option>
-                                    ))}
-                                </select>
-                              )}
                               <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
@@ -483,21 +441,8 @@ export default function AdminCategoryManager({
                 </div>
               )}
             </div>
-
-            {/* Footer Modal */}
-            <div className="flex items-center justify-end border-t border-slate-200 bg-slate-50 px-6 py-3.5">
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
-              >
-                Selesai
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
+      </div>
+    </div>
   );
 }
 

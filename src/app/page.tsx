@@ -3,11 +3,11 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import {
   ArrowRight,
-  Camera,
+  Search,
+  Heart,
   PackageCheck,
   MessageCircle,
   Globe2,
-  Layers,
   ShoppingBag,
   Send,
   MapPin,
@@ -15,14 +15,16 @@ import {
   Box,
   Plane,
   Truck,
-  Repeat,
   CheckCircle2,
   XCircle,
   Zap,
 } from "lucide-react";
-import { supabasePublic } from "@/lib/supabase";
-import { Category } from "@/types/database";
+import {
+  fetchPublicCategories,
+  fetchPublicProductsTotal,
+} from "@/lib/public-api";
 import { buildCategoryTree } from "@/lib/category-utils";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 import {
   Reveal,
   CountUp,
@@ -30,8 +32,7 @@ import {
   SpotlightCard,
 } from "@/components/MotionPrimitives";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const revalidate = 60;
 
 const storeName = process.env.NEXT_PUBLIC_STORE_NAME || "FLYPICK";
 const whatsappNumber = (
@@ -41,54 +42,32 @@ const whatsappNumber = (
 export const metadata: Metadata = {
   title: `${storeName} — WE FLY. YOU PICK.`,
   description:
-    "Platform cross-border shopping yang menghubungkan konsumen Indonesia dengan ekosistem produk China. Checkout Taobao/1688/Pinduoduo, handcarry, consolidation & dropship.",
+    "Platform katalog produk China terkurasi dengan estimasi harga & berat transparan, keranjang titipan, favorit, dan pemesanan langsung via WhatsApp.",
 };
 
 export default async function HomePage() {
-  const isSupabaseConfigured =
-    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
-    Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+  const [categories, totalProducts] = await Promise.all([
+    fetchPublicCategories(),
+    fetchPublicProductsTotal(),
+  ]);
 
-  let totalProducts = 0;
-  let parentCategories: { id: string; name: string; count: number }[] = [];
+  const directCounts: Record<string, number> = {};
+  categories.forEach((c) => {
+    directCounts[c.id] = c.product_count ?? 0;
+  });
 
-  if (isSupabaseConfigured) {
-    const [{ data: categoriesData }, { data: productsData }] =
-      await Promise.all([
-        supabasePublic
-          .from("categories")
-          .select("id, name, slug, parent_id, created_at")
-          .order("name", { ascending: true }),
-        supabasePublic
-          .from("products")
-          .select("id, category_id")
-          .eq("status", "published"),
-      ]);
-
-    const categories = (categoriesData as Category[]) || [];
-    const products = productsData || [];
-    totalProducts = products.length;
-
-    const directCounts: Record<string, number> = {};
-    products.forEach((p) => {
-      if (p.category_id) {
-        directCounts[p.category_id] = (directCounts[p.category_id] || 0) + 1;
-      }
-    });
-
-    const tree = buildCategoryTree(categories);
-    parentCategories = tree.map(({ parent, children }) => {
-      const childSum = children.reduce(
-        (sum, c) => sum + (directCounts[c.id] || 0),
-        0
-      );
-      return {
-        id: parent.id,
-        name: parent.name,
-        count: (directCounts[parent.id] || 0) + childSum,
-      };
-    });
-  }
+  const tree = buildCategoryTree(categories);
+  const parentCategories = tree.map(({ parent, children }) => {
+    const childSum = children.reduce(
+      (sum, c) => sum + (directCounts[c.id] || 0),
+      0
+    );
+    return {
+      id: parent.id,
+      name: parent.name,
+      count: (directCounts[parent.id] || 0) + childSum,
+    };
+  });
 
   const waConsultUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
     `Halo ${storeName}, saya ingin konsultasi / titip produk dari China.`
@@ -96,37 +75,37 @@ export default async function HomePage() {
 
   const coreServices = [
     {
-      title: "Checkout Service",
-      desc: "Checkout langsung dari Taobao, 1688 & Pinduoduo — tanpa perlu rekening bank, aplikasi, atau alamat China.",
-      badges: ["Taobao", "1688", "Pinduoduo"],
+      title: "Katalog Terkurasi",
+      desc: "Jelajahi produk pilihan dari berbagai kategori & subkategori dengan pencarian cepat, filter harga, dan info ketersediaan.",
+      badges: ["Multi Kategori", "Filter & Sort"],
+      icon: ShoppingBag,
+    },
+    {
+      title: "Keranjang & Favorit",
+      desc: "Simpan produk incaran ke daftar Favorit atau kumpulkan beberapa item ke Keranjang Titipan sebelum order.",
+      badges: ["Wishlist", "Inquiry Cart"],
+      icon: Heart,
+    },
+    {
+      title: "Estimasi Kurs & Berat",
+      desc: "Harga produk mengikuti kurs Yuan terbaru dengan informasi estimasi berat (kg) yang jelas di setiap item.",
+      badges: ["Kurs Yuan Live", "Transparan"],
       icon: CreditCard,
     },
     {
-      title: "Handcarry",
-      desc: "Pengiriman handcarry prioritas untuk produk bernilai tinggi atau butuh cepat di luar siklus kargo reguler.",
-      badges: ["Priority", "Fast Arrival"],
-      icon: Send,
-    },
-    {
-      title: "Dropship",
-      desc: "Reseller dapat berjualan produk China dengan brand sendiri — tanpa stok, tanpa modal inventory di awal.",
-      badges: ["Zero Stock", "Reseller Ready"],
-      icon: Repeat,
-    },
-    {
-      title: "Consolidation & Cargo",
-      desc: "Gabungkan beberapa pesanan menjadi satu pengiriman untuk memangkas biaya ongkos kirim per item.",
-      badges: ["Cost Efficient", "Sea & Air"],
-      icon: Layers,
+      title: "Order via WhatsApp",
+      desc: "Kirim daftar titipan dari keranjang atau tanyakan detail produk langsung ke WhatsApp admin dalam satu klik.",
+      badges: ["1-Click Order", "Fast Response"],
+      icon: MessageCircle,
     },
   ];
 
   const operationalFlow = [
-    { num: "01", label: "Discover", icon: Camera },
+    { num: "01", label: "Browse", icon: Search },
     { num: "02", label: "Pick", icon: ShoppingBag },
-    { num: "03", label: "Order", icon: MessageCircle },
-    { num: "04", label: "Purchase", icon: CreditCard },
-    { num: "05", label: "Warehouse", icon: Box },
+    { num: "03", label: "Cart", icon: PackageCheck },
+    { num: "04", label: "Order WA", icon: MessageCircle },
+    { num: "05", label: "Process", icon: Box },
     { num: "06", label: "Ship", icon: Plane },
     { num: "07", label: "Deliver", icon: Truck },
   ];
@@ -139,18 +118,17 @@ export default async function HomePage() {
   ];
 
   const flypickAdvantages = [
-    "Akses langsung ke ekosistem produk China (Taobao, 1688, Pinduoduo)",
-    "Katalog terkurasi + Visual Search AI berbasis foto",
-    "Order Tracker real-time dari pembelian di China hingga tiba di alamat",
-    "Proses terstruktur dengan estimasi kurs & berat transparan",
-    "Quality check & pengemasan aman di setiap pesanan",
+    "Katalog produk terkurasi lengkap dengan kategori & subkategori",
+    "Pencarian cepat, filter harga, serta simpan ke Favorit & Keranjang",
+    "Estimasi harga berbasis kurs Yuan terbaru & berat transparan",
+    "Order langsung satu klik ke WhatsApp admin tanpa proses rumit",
   ];
 
   return (
-    <div className="min-h-screen bg-[#FFF8E1] text-[#0E0F12]">
+    <div className="min-h-screen bg-[#FFF8E1] text-[#0E0F12] transition-colors dark:bg-slate-950 dark:text-slate-100">
       <ScrollProgressBar />
       {/* Sticky Navbar */}
-      <header className="sticky top-0 z-40 border-b border-[#2323FF]/10 bg-[#FFF8E1]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-[#2323FF]/10 bg-[#FFF8E1]/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/90">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
           <Link href="/" className="flex items-center gap-2.5">
             <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xl ring-1 ring-[#2323FF]/20 shadow-2xs">
@@ -162,36 +140,37 @@ export default async function HomePage() {
               />
             </div>
             <div>
-              <span className="block text-sm font-black italic tracking-tight text-[#2323FF]">
+              <span className="block text-sm font-black italic tracking-tight text-[#2323FF] dark:text-[#00F0FF]">
                 {storeName}
               </span>
-              <span className="block text-[10px] font-bold tracking-[0.18em] text-[#0E0F12]/60 uppercase">
+              <span className="block text-[10px] font-bold tracking-[0.18em] text-[#0E0F12]/60 uppercase dark:text-slate-400">
                 WE FLY. YOU PICK.
               </span>
             </div>
           </Link>
 
-          <nav className="hidden items-center gap-6 text-xs font-bold text-[#0E0F12]/70 md:flex">
-            <a href="#solusi" className="transition hover:text-[#2323FF]">
+          <nav className="hidden items-center gap-6 text-xs font-bold text-[#0E0F12]/70 dark:text-slate-300 md:flex">
+            <a href="#solusi" className="transition hover:text-[#2323FF] dark:hover:text-[#00F0FF]">
               Solusi
             </a>
-            <a href="#layanan" className="transition hover:text-[#2323FF]">
+            <a href="#layanan" className="transition hover:text-[#2323FF] dark:hover:text-[#00F0FF]">
               Layanan
             </a>
-            <a href="#alur" className="transition hover:text-[#2323FF]">
+            <a href="#alur" className="transition hover:text-[#2323FF] dark:hover:text-[#00F0FF]">
               Cara Kerja
             </a>
-            <a href="#keunggulan" className="transition hover:text-[#2323FF]">
+            <a href="#keunggulan" className="transition hover:text-[#2323FF] dark:hover:text-[#00F0FF]">
               Kenapa Kami
             </a>
           </nav>
 
           <div className="flex items-center gap-2.5">
+            <ThemeToggleButton />
             <a
               href={waConsultUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden items-center gap-1.5 rounded-xl border border-[#2323FF]/25 bg-white px-3.5 py-2 text-xs font-bold text-[#2323FF] transition hover:border-[#2323FF] hover:bg-[#2323FF]/5 sm:inline-flex"
+              className="hidden items-center gap-1.5 rounded-xl border border-[#2323FF]/25 bg-white px-3.5 py-2 text-xs font-bold text-[#2323FF] transition hover:border-[#2323FF] hover:bg-[#2323FF]/5 dark:border-[#00F0FF]/30 dark:bg-slate-900 dark:text-[#00F0FF] dark:hover:border-[#00F0FF] sm:inline-flex"
             >
               <MessageCircle className="h-3.5 w-3.5" />
               <span>WhatsApp</span>
@@ -294,7 +273,7 @@ export default async function HomePage() {
           {/* Live Metrics Strip */}
           <div
             style={{ animationDelay: "360ms" }}
-            className="animate-hero-in mx-auto mt-14 grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4"
+            className="animate-hero-in mx-auto mt-14 grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4"
           >
             <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-center backdrop-blur-sm transition duration-300 hover:border-[#00F0FF]/40 hover:bg-white/[0.08]">
               <div className="text-2xl font-black text-[#00F0FF] sm:text-3xl">
@@ -328,14 +307,6 @@ export default async function HomePage() {
                 Estimasi Transparan
               </div>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-center backdrop-blur-sm transition duration-300 hover:border-[#00F0FF]/40 hover:bg-white/[0.08]">
-              <div className="text-2xl font-black text-[#00F0FF] sm:text-3xl">
-                AI Scan
-              </div>
-              <div className="mt-1 text-xs font-medium text-slate-400">
-                Cari Lewat Foto
-              </div>
-            </div>
           </div>
         </div>
       </section>
@@ -347,19 +318,13 @@ export default async function HomePage() {
             <div key={dup} className="flex shrink-0 items-center gap-8 pr-8">
               <span className="text-[#00F0FF]">WE FLY. YOU PICK.</span>
               <span>&bull;</span>
-              <span>TAOBAO &amp; 1688 CHECKOUT</span>
+              <span>KATALOG TERKURASI</span>
               <span>&bull;</span>
-              <span>PINDUODUO DIRECT</span>
+              <span>ESTIMASI KURS TRANSPARAN</span>
               <span>&bull;</span>
-              <span>PRIORITY HANDCARRY</span>
+              <span>KERANJANG TITIPAN</span>
               <span>&bull;</span>
-              <span>CARGO CONSOLIDATION</span>
-              <span>&bull;</span>
-              <span>AI VISUAL SEARCH</span>
-              <span>&bull;</span>
-              <span>ORDER TRACKER (SOON)</span>
-              <span>&bull;</span>
-              <span>QUALITY CHECK GUARANTEED</span>
+              <span>ORDER VIA WHATSAPP</span>
               <span>&bull;</span>
             </div>
           ))}
@@ -395,8 +360,8 @@ export default async function HomePage() {
                 1. YOU PICK
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#0E0F12]/70">
-                Pilih produk yang Anda inginkan dari katalog terkurasi kami,
-                temuan TikTok/Instagram, atau gunakan fitur Scan Gambar AI.
+                Jelajahi katalog terkurasi kami, filter berdasarkan kategori
+                atau harga, lalu simpan ke Favorit atau Keranjang Titipan.
               </p>
             </div>
           </Reveal>
@@ -407,12 +372,11 @@ export default async function HomePage() {
                 <Send className="h-5 w-5" />
               </div>
               <h3 className="mt-5 text-lg font-extrabold text-[#0E0F12]">
-                2. WE HANDLE THE JOURNEY
+                2. WE HANDLE THE ORDER
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#0E0F12]/70">
-                Kami urus pembelian di marketplace China, penerimaan di gudang
-                China, quality check, konsolidasi paket, hingga pengiriman
-                internasional.
+                Kirim daftar titipan Anda via WhatsApp. Tim kami mengonfirmasi
+                ketersediaan, kurs Yuan terbaru, berat, hingga pengiriman.
               </p>
             </div>
           </Reveal>
@@ -443,14 +407,14 @@ export default async function HomePage() {
           <Reveal className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#00F0FF]">
-                Core Services
+                Fitur Katalog
               </span>
               <h2 className="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">
-                Lebih Banyak Cara Belanja dari China
+                Belanja Lebih Praktis di Katalog {storeName}
               </h2>
               <p className="mt-2 max-w-2xl text-sm text-slate-400">
-                Selain katalog PO kurasi, {storeName} menyediakan layanan akses
-                langsung untuk pembeli personal maupun reseller.
+                Semua fitur yang Anda butuhkan untuk memilih produk, mengecek
+                estimasi harga, hingga memesan langsung via WhatsApp.
               </p>
             </div>
             <a
@@ -553,72 +517,6 @@ export default async function HomePage() {
             <ArrowRight className="h-4 w-4 text-slate-500" />
             <span className="text-[#FFF8E1]">RECEIVE</span>
           </div>
-        </Reveal>
-
-        {/* Order Tracker Highlight (Coming Soon) */}
-        <Reveal delayMs={260} className="mt-8">
-          <SpotlightCard className="rounded-3xl border border-[#2323FF]/25 bg-[#0E0F12] p-6 text-white shadow-xl sm:p-8">
-            <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-              <div className="max-w-xl">
-                <div className="inline-flex items-center gap-2 rounded-full border border-[#00F0FF]/35 bg-[#00F0FF]/10 px-3 py-1 text-[11px] font-extrabold uppercase tracking-widest text-[#00F0FF]">
-                  <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#00F0FF] opacity-75" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-[#00F0FF]" />
-                  </span>
-                  <span>Coming Soon &bull; Order Tracker</span>
-                </div>
-                <h3 className="mt-3 text-xl font-black tracking-tight text-white sm:text-2xl">
-                  Pantau Status Pesanan Anda Secara Real-Time
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-slate-300 sm:text-sm">
-                  Segera hadir: lacak perjalanan titipan Anda langsung dari
-                  pembelian di China, masuk gudang &amp; QC, penerbangan lintas
-                  negara, hingga kurir lokal tiba di depan pintu.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:w-[480px] lg:shrink-0">
-                {[
-                  { label: "Purchased", sub: "Taobao / 1688", done: true },
-                  { label: "Warehouse QC", sub: "China Hub", done: true },
-                  { label: "In Flight", sub: "CN → ID", active: true },
-                  { label: "Delivered", sub: "Your Door", done: false },
-                ].map((stage) => (
-                  <div
-                    key={stage.label}
-                    className={`rounded-2xl border p-3 transition ${
-                      stage.active
-                        ? "border-[#00F0FF]/60 bg-[#00F0FF]/10"
-                        : stage.done
-                        ? "border-[#2323FF]/40 bg-[#2323FF]/15"
-                        : "border-white/10 bg-white/[0.03]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span
-                        className={`h-2 w-2 rounded-full ${
-                          stage.active
-                            ? "animate-pulse bg-[#00F0FF]"
-                            : stage.done
-                            ? "bg-[#7B8CFF]"
-                            : "bg-white/25"
-                        }`}
-                      />
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        {stage.active ? "Live" : stage.done ? "Done" : "Next"}
-                      </span>
-                    </div>
-                    <div className="mt-2.5 text-xs font-extrabold text-white">
-                      {stage.label}
-                    </div>
-                    <div className="text-[10px] text-slate-400">
-                      {stage.sub}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </SpotlightCard>
         </Reveal>
       </section>
 
@@ -738,9 +636,8 @@ export default async function HomePage() {
                 Siap Temukan Produk Pilihan Anda?
               </h2>
               <p className="mt-3 text-sm text-white/80">
-                Buka katalog lengkap {storeName} sekarang atau konsultasikan
-                kebutuhan checkout Taobao/1688/Pinduoduo langsung dengan tim
-                kami.
+                Buka katalog lengkap {storeName} sekarang, simpan produk favorit
+                Anda, dan kirim daftar titipan langsung ke WhatsApp tim kami.
               </p>
               <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
                 <Link

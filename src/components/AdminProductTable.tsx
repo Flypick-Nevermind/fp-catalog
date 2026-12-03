@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import {
   Edit3,
   Trash2,
@@ -26,6 +27,7 @@ import {
 } from "lucide-react";
 import { Category, Product } from "@/types/database";
 import {
+  listAdminProductsPagedAction,
   deleteProductAction,
   toggleProductStatusAction,
   duplicateProductAction,
@@ -34,8 +36,6 @@ import {
   bulkDeleteProductsAction,
   bulkSetProductWeightAction,
 } from "@/app/actions/product";
-import AdminCategoryManager from "@/components/AdminCategoryManager";
-import AdminBulkKursModal from "@/components/AdminBulkKursModal";
 import AdminExcelMenu from "@/components/AdminExcelMenu";
 import CategorySelectOptions from "@/components/CategorySelectOptions";
 import {
@@ -62,13 +62,25 @@ interface SavedTableState {
 interface AdminProductTableProps {
   products: Product[];
   categories?: Category[];
+  totalProductsCount?: number;
+  publishedProductsCount?: number;
+  draftProductsCount?: number;
 }
 
 export default function AdminProductTable({
   products,
   categories = [],
+  totalProductsCount,
+  publishedProductsCount,
+  draftProductsCount,
 }: AdminProductTableProps) {
   const router = useRouter();
+  const [pageProducts, setPageProducts] = useState<Product[]>(products);
+  const [serverTotalItems, setServerTotalItems] = useState<number>(
+    totalProductsCount ?? products.length
+  );
+  const [isLoadingPage, setIsLoadingPage] = useState(false);
+  const isFirstPageFetchRef = useRef(true);
   const [confirmDeleteProduct, setConfirmDeleteProduct] =
     useState<Product | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -168,41 +180,97 @@ export default function AdminProductTable({
     }
   }, [categoryFilter, categories]);
 
-  // Sinkronisasi daftar produk otomatis untuk multi-user (saat tab fokus atau setiap 5 detik)
+  const totalProducts = totalProductsCount ?? serverTotalItems;
+  const publishedCount =
+    publishedProductsCount ??
+    pageProducts.filter((p) => p.status === "published").length;
+  const draftCount =
+    draftProductsCount ??
+    pageProducts.filter((p) => p.status === "draft").length;
+
+  const fetchCurrentPage = useCallback(async () => {
+    setIsLoadingPage(true);
+    try {
+      const res = await listAdminProductsPagedAction({
+        page: currentPage,
+        perPage: pageSize,
+        status: statusFilter === "all" ? undefined : statusFilter,
+        categoryId:
+          categoryFilter !== "all" && categoryFilter !== "uncategorized"
+            ? categoryFilter
+            : undefined,
+        q: searchQuery.trim() || undefined,
+        categories,
+      });
+      if (res.success && res.data) {
+        setPageProducts(res.data.items);
+        setServerTotalItems(res.data.total);
+      }
+    } finally {
+      setIsLoadingPage(false);
+    }
+  }, [
+    currentPage,
+    pageSize,
+    statusFilter,
+    categoryFilter,
+    searchQuery,
+    categories,
+  ]);
+
   useEffect(() => {
-    router.refresh();
-
-    const handleFocus = () => {
-      if (document.visibilityState === "visible") {
-        router.refresh();
+    if (!isStateRestored) return;
+    if (isFirstPageFetchRef.current) {
+      isFirstPageFetchRef.current = false;
+      if (
+        currentPage === 1 &&
+        pageSize === 10 &&
+        statusFilter === "all" &&
+        categoryFilter === "all" &&
+        !searchQuery.trim()
+      ) {
+        return;
       }
-    };
+    }
 
-    window.addEventListener("focus", handleFocus);
-    document.addEventListener("visibilitychange", handleFocus);
+    const delay = searchQuery.trim() ? 250 : 0;
+    const timer = setTimeout(() => {
+      fetchCurrentPage();
+    }, delay);
 
-    const interval = setInterval(() => {
-      if (document.visibilityState === "visible") {
-        router.refresh();
+    return () => clearTimeout(timer);
+  }, [
+    isStateRestored,
+    currentPage,
+    pageSize,
+    statusFilter,
+    categoryFilter,
+    searchQuery,
+    fetchCurrentPage,
+  ]);
+
+  useEffect(() => {
+    if (
+      currentPage === 1 &&
+      pageSize === 10 &&
+      statusFilter === "all" &&
+      categoryFilter === "all" &&
+      !searchQuery.trim()
+    ) {
+      setPageProducts(products);
+      if (typeof totalProductsCount === "number") {
+        setServerTotalItems(totalProductsCount);
       }
-    }, 5000);
-
-    return () => {
-      window.removeEventListener("focus", handleFocus);
-      document.removeEventListener("visibilitychange", handleFocus);
-      clearInterval(interval);
-    };
-  }, [router]);
-
-  const totalProducts = products.length;
-  const publishedCount = useMemo(
-    () => products.filter((p) => p.status === "published").length,
-    [products]
-  );
-  const draftCount = useMemo(
-    () => products.filter((p) => p.status === "draft").length,
-    [products]
-  );
+    }
+  }, [
+    products,
+    totalProductsCount,
+    currentPage,
+    pageSize,
+    statusFilter,
+    categoryFilter,
+    searchQuery,
+  ]);
 
   // Hitung jumlah produk per kategori (langsung & akumulasi) serta tanpa kategori
   const { categoryCounts, directCategoryCounts, uncategorizedCount } =
@@ -272,8 +340,8 @@ export default function AdminProductTable({
     });
   }, [products, categories, statusFilter, categoryFilter, searchQuery]);
 
-  // Hitung total halaman & potong data sesuai halaman aktif
-  const totalItems = filteredProducts.length;
+  // Hitung total halaman berdasarkan total dari backend (per-page)
+  const totalItems = serverTotalItems;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
 
   // Jika baru selesai Edit Produk tertentu, pastikan otomatis membuka halaman tempat produk tersebut berada
@@ -307,15 +375,59 @@ export default function AdminProductTable({
   }, [isStateRestored, currentPage, totalPages, totalItems]);
 
   const startIndex = (currentPage - 1) * pageSize;
-  const paginatedProducts = filteredProducts.slice(
-    startIndex,
-    startIndex + pageSize
-  );
+  const paginatedProducts = pageProducts;
 
   const handleSelectStatusCard = (target: StatusFilter) => {
-    setStatusFilter((prev) =>
-      target !== "all" && prev === target ? "all" : target
-    );
+    const nextStatus: StatusFilter =
+      target !== "all" && statusFilter === target ? "all" : target;
+    if (nextStatus === statusFilter) {
+      setCurrentPage(1);
+      return;
+    }
+    setPageProducts([]);
+    setIsLoadingPage(true);
+    setStatusFilter(nextStatus);
+    setCurrentPage(1);
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    if (clamped === currentPage) return;
+    setPageProducts([]);
+    setIsLoadingPage(true);
+    setCurrentPage(clamped);
+  };
+
+  const handleSearchChange = (nextQuery: string) => {
+    if (nextQuery === searchQuery) return;
+    setPageProducts([]);
+    setIsLoadingPage(true);
+    setSearchQuery(nextQuery);
+    setCurrentPage(1);
+  };
+
+  const handleCategoryChange = (nextCategory: string) => {
+    if (nextCategory === categoryFilter) return;
+    setPageProducts([]);
+    setIsLoadingPage(true);
+    setCategoryFilter(nextCategory);
+    setCurrentPage(1);
+  };
+
+  const handlePageSizeChange = (nextSize: number) => {
+    if (nextSize === pageSize) return;
+    setPageProducts([]);
+    setIsLoadingPage(true);
+    setPageSize(nextSize);
+    setCurrentPage(1);
+  };
+
+  const handleResetFilters = () => {
+    setPageProducts([]);
+    setIsLoadingPage(true);
+    setStatusFilter("all");
+    setCategoryFilter("all");
+    setSearchQuery("");
     setCurrentPage(1);
   };
 
@@ -327,18 +439,65 @@ export default function AdminProductTable({
     return imgs[0]?.image_url || null;
   };
 
+  const applyOptimisticStatus = (
+    targetIds: Set<string>,
+    nextStatus: "published" | "draft"
+  ) => {
+    const prevProducts = pageProducts;
+    const prevTotal = serverTotalItems;
+    const shouldFilterOut =
+      statusFilter !== "all" && nextStatus !== statusFilter;
+
+    setPageProducts((curr) =>
+      shouldFilterOut
+        ? curr.filter((p) => !targetIds.has(p.id))
+        : curr.map((p) =>
+            targetIds.has(p.id) ? { ...p, status: nextStatus } : p
+          )
+    );
+    if (shouldFilterOut) {
+      setServerTotalItems((curr) => Math.max(0, curr - targetIds.size));
+    }
+
+    return () => {
+      setPageProducts(prevProducts);
+      setServerTotalItems(prevTotal);
+    };
+  };
+
+  const refreshAfterMutation = () => {
+    const isDefaultPageOne =
+      currentPage === 1 &&
+      pageSize === 10 &&
+      statusFilter === "all" &&
+      categoryFilter === "all" &&
+      !searchQuery.trim();
+    if (!isDefaultPageOne) {
+      void fetchCurrentPage();
+    }
+    router.refresh();
+  };
+
   const handleQuickToggleStatus = async (product: Product) => {
     const nextStatus =
       product.status === "published" ? "draft" : "published";
+    const rollback = applyOptimisticStatus(new Set([product.id]), nextStatus);
+
     setTogglingId(product.id);
     const res = await toggleProductStatusAction(product.id, nextStatus);
     setTogglingId(null);
 
     if (!res.success) {
-      alert(res.error || "Gagal mengubah status produk.");
+      rollback();
+      toast.error(res.error || "Gagal mengubah status produk.");
       return;
     }
-    router.refresh();
+    toast.success(
+      `Status "${product.name}" diubah menjadi ${
+        nextStatus === "published" ? "Published" : "Draft"
+      }.`
+    );
+    refreshAfterMutation();
   };
 
   const handleDuplicateProduct = async (product: Product) => {
@@ -347,26 +506,29 @@ export default function AdminProductTable({
     setDuplicatingId(null);
 
     if (!res.success) {
-      alert(res.error || "Gagal menduplikasi produk.");
+      toast.error(res.error || "Gagal menduplikasi produk.");
       return;
     }
-    router.refresh();
+    toast.success(`Produk "${product.name}" berhasil diduplikasi.`);
+    refreshAfterMutation();
   };
 
   const handleConfirmDelete = async () => {
     if (!confirmDeleteProduct) return;
+    const targetName = confirmDeleteProduct.name;
     setIsDeleting(true);
     const res = await deleteProductAction(confirmDeleteProduct.id);
     setIsDeleting(false);
 
     if (!res.success) {
-      alert(res.error || "Gagal menghapus produk.");
+      toast.error(res.error || "Gagal menghapus produk.");
       return;
     }
 
     setSelectedIds((prev) => prev.filter((id) => id !== confirmDeleteProduct.id));
     setConfirmDeleteProduct(null);
-    router.refresh();
+    toast.success(`Produk "${targetName}" berhasil dihapus.`);
+    refreshAfterMutation();
   };
 
   // Bersihkan ID yang sudah tidak ada di daftar produk terbaru
@@ -426,22 +588,27 @@ export default function AdminProductTable({
 
   const handleBulkStatusChange = async (newStatus: "published" | "draft") => {
     if (selectedIds.length === 0 || isBulkProcessing) return;
+    const targetIds = [...selectedIds];
+    const rollback = applyOptimisticStatus(new Set(targetIds), newStatus);
+    setSelectedIds([]);
     setIsBulkProcessing(true);
-    const res = await bulkUpdateProductStatusAction(selectedIds, newStatus);
+
+    const res = await bulkUpdateProductStatusAction(targetIds, newStatus);
     setIsBulkProcessing(false);
 
     if (!res.success) {
-      alert(res.error || "Gagal mengubah status produk secara massal.");
+      rollback();
+      setSelectedIds(targetIds);
+      toast.error(res.error || "Gagal mengubah status produk secara massal.");
       return;
     }
 
-    showNotice(
-      `Berhasil mengubah ${res.data?.updatedCount || selectedIds.length} produk menjadi ${
-        newStatus === "published" ? "Published" : "Draft"
-      }.`
-    );
-    setSelectedIds([]);
-    router.refresh();
+    const msg = `Berhasil mengubah ${
+      res.data?.updatedCount || targetIds.length
+    } produk menjadi ${newStatus === "published" ? "Published" : "Draft"}.`;
+    toast.success(msg);
+    showNotice(msg);
+    refreshAfterMutation();
   };
 
   const handleBulkMoveCategory = async () => {
@@ -461,13 +628,15 @@ export default function AdminProductTable({
     setIsBulkProcessing(false);
 
     if (!res.success) {
-      alert(res.error || "Gagal memindahkan kategori produk secara massal.");
+      toast.error(res.error || "Gagal memindahkan kategori produk secara massal.");
       return;
     }
 
-    showNotice(
-      `Berhasil memindahkan ${res.data?.updatedCount || selectedIds.length} produk ke "${categoryName}".`
-    );
+    const msg = `Berhasil memindahkan ${
+      res.data?.updatedCount || selectedIds.length
+    } produk ke "${categoryName}".`;
+    toast.success(msg);
+    showNotice(msg);
     setBulkCategoryId("");
     setSelectedIds([]);
     router.refresh();
@@ -480,13 +649,15 @@ export default function AdminProductTable({
     setIsBulkProcessing(false);
 
     if (!res.success) {
-      alert(res.error || "Gagal menghapus produk secara massal.");
+      toast.error(res.error || "Gagal menghapus produk secara massal.");
       return;
     }
 
-    showNotice(
-      `Berhasil menghapus ${res.data?.deletedCount || selectedIds.length} produk secara permanen.`
-    );
+    const msg = `Berhasil menghapus ${
+      res.data?.deletedCount || selectedIds.length
+    } produk secara permanen.`;
+    toast.success(msg);
+    showNotice(msg);
     setShowBulkDeleteConfirm(false);
     setSelectedIds([]);
     router.refresh();
@@ -647,7 +818,7 @@ export default function AdminProductTable({
                 Status: {statusFilter === "published" ? "Published" : "Draft"}
                 <button
                   type="button"
-                  onClick={() => setStatusFilter("all")}
+                  onClick={() => handleSelectStatusCard("all")}
                   className="ml-0.5 rounded-full p-0.5 hover:bg-black/10"
                   title="Hapus filter status"
                 >
@@ -660,10 +831,7 @@ export default function AdminProductTable({
                 Kategori: {selectedCategoryLabel}
                 <button
                   type="button"
-                  onClick={() => {
-                    setCategoryFilter("all");
-                    setCurrentPage(1);
-                  }}
+                  onClick={() => handleCategoryChange("all")}
                   className="ml-0.5 rounded-full p-0.5 hover:bg-black/10"
                   title="Hapus filter kategori"
                 >
@@ -690,8 +858,6 @@ export default function AdminProductTable({
               Boolean(searchQuery.trim())
             }
           />
-          <AdminBulkKursModal products={products} categories={categories} />
-          <AdminCategoryManager categories={categories} products={products} />
           <Link
             href="/admin/products/new"
             prefetch={false}
@@ -831,22 +997,6 @@ export default function AdminProductTable({
                   </button>
                 </div>
 
-                {/* Bulk Set Berat 0 gr (Harga Riil Yuan) */}
-                <button
-                  type="button"
-                  disabled={isBulkProcessing}
-                  onClick={handleBulkSetZeroWeight}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-amber-600 disabled:opacity-50"
-                  title="Ubah berat menjadi 0 gr agar harga jual murni harga riil Yuan dikali kurs tanpa ongkir"
-                >
-                  {isBulkProcessing ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Scale className="h-3.5 w-3.5" />
-                  )}
-                  Set Berat 0 gr ({selectedIds.length})
-                </button>
-
                 {/* Bulk Export Excel */}
                 <button
                   type="button"
@@ -887,20 +1037,14 @@ export default function AdminProductTable({
                 <input
                   type="text"
                   value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setCurrentPage(1);
-                  }}
+                  onChange={(e) => handleSearchChange(e.target.value)}
                   placeholder="Cari nama produk atau kategori..."
                   className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
                 />
                 {searchQuery && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setSearchQuery("");
-                      setCurrentPage(1);
-                    }}
+                    onClick={() => handleSearchChange("")}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -913,25 +1057,25 @@ export default function AdminProductTable({
                 <Filter className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
                 <select
                   value={categoryFilter}
-                  onChange={(e) => {
-                    setCategoryFilter(e.target.value);
-                    setCurrentPage(1);
-                  }}
+                  onChange={(e) => handleCategoryChange(e.target.value)}
                   aria-label="Filter berdasarkan kategori"
                   className="w-full cursor-pointer rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-8 text-xs font-semibold text-slate-800 transition hover:border-slate-300 focus:border-slate-900 focus:outline-none"
                 >
                   <option value="all">
-                    Semua Kategori ({totalProducts})
+                    Semua Kategori (
+                    {statusFilter === "published"
+                      ? publishedCount
+                      : statusFilter === "draft"
+                      ? draftCount
+                      : totalProducts}
+                    )
                   </option>
                   {uncategorizedCount > 0 && (
-                    <option value="uncategorized">
-                      Tanpa Kategori ({uncategorizedCount})
-                    </option>
+                    <option value="uncategorized">Tanpa Kategori</option>
                   )}
                   <CategorySelectOptions
                     categories={categories}
                     directCounts={directCategoryCounts}
-                    counts={categoryCounts}
                     selectedCategoryId={categoryFilter}
                   />
                 </select>
@@ -952,10 +1096,7 @@ export default function AdminProductTable({
                 <span>Tampilkan:</span>
                 <select
                   value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value));
-                    setCurrentPage(1);
-                  }}
+                  onChange={(e) => handlePageSizeChange(Number(e.target.value))}
                   className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-slate-900 focus:outline-none"
                 >
                   <option value={10}>10 baris</option>
@@ -993,47 +1134,56 @@ export default function AdminProductTable({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {paginatedProducts.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={7}
-                      className="px-6 py-10 text-center text-xs text-slate-500"
-                    >
-                      <div className="flex flex-col items-center gap-2">
-                        <span>
-                          Tidak ada produk{" "}
-                          {statusFilter !== "all"
-                            ? `berstatus "${
-                                statusFilter === "published"
-                                  ? "Published"
-                                  : "Draft"
-                              }" `
-                            : ""}
-                          {selectedCategoryLabel
-                            ? `dalam kategori "${selectedCategoryLabel}" `
-                            : ""}
-                          {searchQuery
-                            ? `yang cocok dengan pencarian "${searchQuery}".`
-                            : "yang sesuai filter saat ini."}
-                        </span>
-                        {(statusFilter !== "all" ||
-                          categoryFilter !== "all" ||
-                          searchQuery) && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setStatusFilter("all");
-                              setCategoryFilter("all");
-                              setSearchQuery("");
-                              setCurrentPage(1);
-                            }}
-                            className="mt-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                          >
-                            Reset Filter
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
+                  isLoadingPage ? (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="px-6 py-12 text-center text-xs text-slate-500"
+                      >
+                        <div className="flex flex-col items-center justify-center gap-2">
+                          <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+                          <span>Memuat data produk...</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    <tr>
+                      <td
+                        colSpan={7}
+                        className="px-6 py-10 text-center text-xs text-slate-500"
+                      >
+                        <div className="flex flex-col items-center gap-2">
+                          <span>
+                            Tidak ada produk{" "}
+                            {statusFilter !== "all"
+                              ? `berstatus "${
+                                  statusFilter === "published"
+                                    ? "Published"
+                                    : "Draft"
+                                }" `
+                              : ""}
+                            {selectedCategoryLabel
+                              ? `dalam kategori "${selectedCategoryLabel}" `
+                              : ""}
+                            {searchQuery
+                              ? `yang cocok dengan pencarian "${searchQuery}".`
+                              : "yang sesuai filter saat ini."}
+                          </span>
+                          {(statusFilter !== "all" ||
+                            categoryFilter !== "all" ||
+                            searchQuery) && (
+                            <button
+                              type="button"
+                              onClick={handleResetFilters}
+                              className="mt-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            >
+                              Reset Filter
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
                 ) : (
                   paginatedProducts.map((product, idx) => {
                     const rowNumber = startIndex + idx + 1;
@@ -1112,29 +1262,6 @@ export default function AdminProductTable({
                           <div className="font-semibold text-slate-900">
                             {formatIDR(Number(product.price))}
                           </div>
-                          {calcMeta.yuanPrice > 0 && (
-                            <div className="mt-0.5 text-[11px] font-medium text-sky-700">
-                              &yen;{calcMeta.yuanPrice.toLocaleString("id-ID")}{" "}
-                              &bull;{" "}
-                              {calcMeta.weightGrams === 0 ? (
-                                <span className="rounded bg-amber-50 px-1 py-0.5 font-bold text-amber-700 ring-1 ring-amber-600/20">
-                                  0gr (Riil)
-                                </span>
-                              ) : (
-                                `${calcMeta.weightGrams}gr`
-                              )}{" "}
-                              <span className="text-slate-400">
-                                (&times;
-                                {calcMeta.yuanMultiplier.toLocaleString("id-ID")}
-                                )
-                              </span>
-                            </div>
-                          )}
-                          {calcMeta.actualWeightGrams > 0 && (
-                            <div className="text-[10px] text-slate-400">
-                              Berat Riil: {calcMeta.actualWeightGrams}gr
-                            </div>
-                          )}
                         </td>
 
                         <td className="px-6 py-4">
@@ -1243,13 +1370,19 @@ export default function AdminProductTable({
               dari{" "}
               <span className="font-semibold text-slate-900">{totalItems}</span>{" "}
               produk
+              {isLoadingPage && (
+                <span className="ml-2 inline-flex items-center gap-1 text-slate-400">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  Memuat...
+                </span>
+              )}
             </p>
 
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 disabled={currentPage <= 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                onClick={() => handlePageChange(currentPage - 1)}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
@@ -1283,7 +1416,7 @@ export default function AdminProductTable({
                       <button
                         key={item}
                         type="button"
-                        onClick={() => setCurrentPage(item)}
+                        onClick={() => handlePageChange(item)}
                         className={cn(
                           "h-8 min-w-[32px] rounded-lg px-2 text-xs font-semibold transition",
                           currentPage === item
@@ -1300,9 +1433,7 @@ export default function AdminProductTable({
               <button
                 type="button"
                 disabled={currentPage >= totalPages}
-                onClick={() =>
-                  setCurrentPage((p) => Math.min(totalPages, p + 1))
-                }
+                onClick={() => handlePageChange(currentPage + 1)}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Berikutnya

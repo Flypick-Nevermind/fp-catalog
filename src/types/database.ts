@@ -3,6 +3,7 @@ export interface Category {
   name: string;
   slug: string;
   parent_id?: string | null;
+  product_count?: number;
   created_at: string;
 }
 
@@ -41,4 +42,59 @@ export interface Product {
   categories?: Category | null;
   product_images?: ProductImage[];
 }
+
+export type AdStatus = "draft" | "published";
+export type AdState = "live" | "scheduled" | "expired" | "draft";
+export type AdEventType = "impression" | "click" | "share";
+
+export interface Ad {
+  id: string;
+  name: string;
+  image_url: string;
+  content?: string;
+  status: AdStatus;
+  active_from: string;
+  active_until: string;
+  daily_budget: number;
+  total_billing?: number;
+  state?: AdState;
+  share_hari_ini?: number;
+  impressions?: number;
+  clicks?: number;
+  shares?: number;
+  ctr?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AdDailyStat {
+  date: string;
+  impressions: number;
+  clicks: number;
+  shares: number;
+}
+
+export interface AdStatsDetail {
+  impressions: number;
+  clicks: number;
+  shares: number;
+  ctr: number;
+  daily: AdDailyStat[];
+}
+
+export interface PublicAdSlotItem {
+  id: string;
+  image_url: string;
+}
+
+export type PublicAdSlot = PublicAdSlotItem | null;
+
+export interface PublicAdDetail {
+  id: string;
+  name: string;
+  image_url: string;
+  content: string;
+  active_until: string;
+}
+
 

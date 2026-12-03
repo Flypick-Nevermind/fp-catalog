@@ -5,11 +5,13 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Loader2, ArrowLeft, ShieldAlert } from "lucide-react";
 import { loginAdminAction } from "@/app/actions/auth";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
 
 function AdminLoginForm() {
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get("from") || "/admin";
 
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -20,9 +22,9 @@ function AdminLoginForm() {
     setIsLoading(true);
 
     try {
-      const res = await loginAdminAction(password);
+      const res = await loginAdminAction(email, password);
       if (!res.success) {
-        setError(res.error || "Password salah.");
+        setError(res.error || "Email atau password salah.");
         setIsLoading(false);
         return;
       }
@@ -51,7 +53,7 @@ function AdminLoginForm() {
           Admin Panel Katalog
         </h1>
         <p className="mt-1 text-xs text-slate-500">
-          Masukkan Single Secret Password untuk mengelola katalog produk
+          Masuk dengan akun admin Anda untuk mengelola katalog produk
         </p>
       </div>
 
@@ -65,16 +67,36 @@ function AdminLoginForm() {
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label
+            htmlFor="admin-email"
+            className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600"
+          >
+            Email
+          </label>
+          <input
+            id="admin-email"
+            type="email"
+            required
+            autoFocus
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="admin@flypick.id"
+            className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+          />
+        </div>
+
+        <div>
+          <label
             htmlFor="admin-password"
             className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600"
           >
-            Secret Password
+            Password
           </label>
           <input
             id="admin-password"
             type="password"
             required
-            autoFocus
+            autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••••••••••"
@@ -113,7 +135,10 @@ function AdminLoginForm() {
 
 export default function AdminLoginPage() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4">
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4">
+      <div className="absolute right-4 top-4 sm:right-6 sm:top-6">
+        <ThemeToggleButton />
+      </div>
       <Suspense
         fallback={
           <div className="flex items-center gap-2 text-sm text-slate-500">

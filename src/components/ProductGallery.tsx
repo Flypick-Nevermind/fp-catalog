@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, useCallback } from "react";
+import Image from "next/image";
 import {
   ChevronLeft,
   ChevronRight,
@@ -85,15 +86,17 @@ export default function ProductGallery({
       <div className="space-y-4">
         {/* Gambar Utama Besar (Klik untuk Buka Fullscreen Lightbox) */}
         <div className="group relative aspect-square w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-sm">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <Image
             src={activeImage.image_url}
             alt={`${productName} - Foto ${activeIndex + 1}`}
+            fill
+            priority
+            sizes="(max-width: 1024px) 100vw, 50vw"
             onClick={() => {
               setIsZoomed(false);
               setIsLightboxOpen(true);
             }}
-            className="h-full w-full cursor-zoom-in object-cover transition-all duration-300 group-hover:scale-[1.01]"
+            className="cursor-zoom-in object-cover transition-all duration-300 group-hover:scale-[1.01]"
           />
 
           {/* Tombol Perbesar / Fullscreen di Pojok Kanan Atas */}
@@ -155,11 +158,12 @@ export default function ProductGallery({
                       : "border-slate-200 opacity-70 hover:opacity-100"
                   )}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <Image
                     src={img.image_url}
                     alt={`Thumbnail ${idx + 1}`}
-                    className="h-full w-full object-cover"
+                    fill
+                    sizes="80px"
+                    className="object-cover"
                   />
                 </button>
               );

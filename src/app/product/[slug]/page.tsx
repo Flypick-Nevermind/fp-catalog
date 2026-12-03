@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
-import { unstable_noStore as noStore } from "next/cache";
 import type { Metadata } from "next";
 import {
   ArrowLeft,
@@ -14,17 +14,25 @@ import {
   PackageCheck,
   ChevronRight,
 } from "lucide-react";
-import { supabasePublic } from "@/lib/supabase";
+import {
+  fetchPublicCategories,
+  fetchPublicProductBySlug,
+  fetchPublicProductsPage,
+} from "@/lib/public-api";
 import ProductGallery from "@/components/ProductGallery";
 import ProductDetailActions from "@/components/ProductDetailActions";
 import ShareProductButton from "@/components/ShareProductButton";
 import BackToCatalogButton from "@/components/BackToCatalogButton";
-import { Product, ProductAttribute } from "@/types/database";
+import ThemeToggleButton from "@/components/ThemeToggleButton";
+import WishlistButton from "@/components/WishlistButton";
+import RecentlyViewedTracker from "@/components/RecentlyViewedTracker";
+import RecentlyViewedSection from "@/components/RecentlyViewedSection";
+import ProductAdBannerSlider from "@/components/ProductAdBannerSlider";
+import { Category, Product, ProductAttribute } from "@/types/database";
 import { getPublicAttributes } from "@/lib/jastip-calc";
 import { formatIDR } from "@/lib/utils";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const revalidate = 60;
 
 interface ProductDetailPageProps {
   params: {
@@ -42,33 +50,10 @@ function getPrimaryImageUrl(product: Product): string | null {
 }
 
 async function getPublishedProductBySlug(
-  slug: string
+  slug: string,
+  categories?: Category[]
 ): Promise<Product | null> {
-  if (
-    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  ) {
-    return null;
-  }
-
-  const { data, error } = await supabasePublic
-    .from("products")
-    .select(
-      `
-      *,
-      categories (id, name, slug, parent_id),
-      product_images (id, product_id, image_url, is_primary, order_index)
-    `
-    )
-    .eq("slug", slug)
-    .eq("status", "published")
-    .single();
-
-  if (error || !data) {
-    return null;
-  }
-
-  return data as Product;
+  return fetchPublicProductBySlug(slug, categories);
 }
 
 const STOP_WORDS = new Set([
@@ -103,64 +88,40 @@ function extractProductKeywords(text: string): string[] {
  * - Ditambah variasi acak di antara kandidat relevan agar tidak selalu menampilkan 4 produk yang sama
  * - Jika kurang dari 4, dilengkapi secara acak dari produk terpublikasi lainnya
  */
-async function getRelatedProducts(currentProduct: Product): Promise<Product[]> {
-  if (
-    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  ) {
-    return [];
-  }
-
+async function getRelatedProducts(
+  currentProduct: Product,
+  categories: Category[]
+): Promise<Product[]> {
   const candidates: Product[] = [];
   const seenIds = new Set<string>([currentProduct.id]);
 
   // 1. Ambil kandidat lebih banyak dari kategori yang sama (hingga 40 produk)
   if (currentProduct.category_id) {
-    const { data: sameCategoryData } = await supabasePublic
-      .from("products")
-      .select(
-        `
-        *,
-        categories (id, name, slug, parent_id),
-        product_images (id, product_id, image_url, is_primary, order_index)
-      `
-      )
-      .eq("status", "published")
-      .eq("category_id", currentProduct.category_id)
-      .neq("id", currentProduct.id)
-      .limit(40);
+    const sameCategoryData = await fetchPublicProductsPage({
+      categoryId: currentProduct.category_id,
+      perPage: 40,
+      categories,
+    });
 
-    if (sameCategoryData) {
-      for (const item of sameCategoryData as Product[]) {
-        if (!seenIds.has(item.id)) {
-          seenIds.add(item.id);
-          candidates.push(item);
-        }
+    for (const item of sameCategoryData) {
+      if (!seenIds.has(item.id)) {
+        seenIds.add(item.id);
+        candidates.push(item);
       }
     }
   }
 
   // 2. Jika kandidat dari kategori sama masih kurang dari 8, ambil tambahan produk lain untuk diacak
   if (candidates.length < 8) {
-    const { data: otherProducts } = await supabasePublic
-      .from("products")
-      .select(
-        `
-        *,
-        categories (id, name, slug, parent_id),
-        product_images (id, product_id, image_url, is_primary, order_index)
-      `
-      )
-      .eq("status", "published")
-      .neq("id", currentProduct.id)
-      .limit(30);
+    const otherProducts = await fetchPublicProductsPage({
+      perPage: 30,
+      categories,
+    });
 
-    if (otherProducts) {
-      for (const item of otherProducts as Product[]) {
-        if (!seenIds.has(item.id)) {
-          seenIds.add(item.id);
-          candidates.push(item);
-        }
+    for (const item of otherProducts) {
+      if (!seenIds.has(item.id)) {
+        seenIds.add(item.id);
+        candidates.push(item);
       }
     }
   }
@@ -259,24 +220,17 @@ export async function generateMetadata({
 export default async function ProductDetailPage({
   params,
 }: ProductDetailPageProps) {
-  noStore();
-  const product = await getPublishedProductBySlug(params.slug);
+  const categories = await fetchPublicCategories();
+  const product = await getPublishedProductBySlug(params.slug, categories);
 
   if (!product) {
     notFound();
   }
 
-  const [relatedProducts, parentCategory] = await Promise.all([
-    getRelatedProducts(product),
-    product.categories?.parent_id
-      ? supabasePublic
-          .from("categories")
-          .select("id, name, slug")
-          .eq("id", product.categories.parent_id)
-          .single()
-          .then(({ data }) => data)
-      : Promise.resolve(null),
-  ]);
+  const relatedProducts = await getRelatedProducts(product, categories);
+  const parentCategory = product.categories?.parent_id
+    ? categories.find((c) => c.id === product.categories?.parent_id) ?? null
+    : null;
 
   const storeName = process.env.NEXT_PUBLIC_STORE_NAME || "FLYPICK";
   const attributes: ProductAttribute[] = getPublicAttributes(
@@ -290,25 +244,28 @@ export default async function ProductDetailPage({
     .filter(Boolean);
 
   return (
-    <div className="min-h-screen bg-slate-50/60 pb-24">
+    <div className="min-h-screen bg-slate-50/60 pb-24 dark:bg-slate-950">
       {/* Header Navigasi */}
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <BackToCatalogButton />
 
-          <Link href="/catalog" className="flex items-center gap-2.5">
-            <div className="h-8 w-8 shrink-0 overflow-hidden rounded-lg shadow-2xs ring-1 ring-slate-200/80">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/assets/flypick-logo.png"
-                alt={storeName}
-                className="h-full w-full object-cover"
-              />
-            </div>
-            <span className="text-sm font-bold tracking-tight text-slate-900">
-              {storeName}
-            </span>
-          </Link>
+          <div className="flex items-center gap-3">
+            <ThemeToggleButton />
+            <Link href="/catalog" className="flex items-center gap-2.5">
+              <div className="h-8 w-8 shrink-0 overflow-hidden rounded-lg shadow-2xs ring-1 ring-slate-200/80">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/assets/flypick-logo.png"
+                  alt={storeName}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <span className="text-sm font-bold tracking-tight text-slate-900">
+                {storeName}
+              </span>
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -360,17 +317,16 @@ export default async function ProductDetailPage({
                     {product.categories.name}
                   </span>
                 )}
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-600/20">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                  Tersedia
-                </span>
               </div>
 
-              <ShareProductButton
-                productName={product.name}
-                productSlug={product.slug}
-                productPrice={Number(product.price)}
-              />
+              <div className="flex items-center gap-2">
+                <WishlistButton productId={product.id} showLabel />
+                <ShareProductButton
+                  productName={product.name}
+                  productSlug={product.slug}
+                  productPrice={Number(product.price)}
+                />
+              </div>
             </div>
 
             {/* Nama & Kartu Harga */}
@@ -379,7 +335,7 @@ export default async function ProductDetailPage({
                 {product.name}
               </h1>
 
-              <div className="rounded-2xl border border-slate-200/90 bg-gradient-to-br from-slate-50 to-slate-100/70 p-4 sm:p-5">
+              <div className="rounded-2xl border border-slate-200/90 bg-gradient-to-br from-slate-50 to-slate-100/70 p-4 sm:p-5 dark:border-slate-800 dark:from-slate-900 dark:to-slate-800/80">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   Harga Katalog
                 </p>
@@ -473,6 +429,9 @@ export default async function ProductDetailPage({
           </div>
         </div>
 
+        {/* Banner Iklan Slider */}
+        <ProductAdBannerSlider />
+
         {/* Bagian #5: Produk Serupa / Koleksi Lainnya */}
         {relatedProducts.length > 0 && (
           <section className="mt-16 border-t border-slate-200 pt-12">
@@ -508,11 +467,12 @@ export default async function ProductDetailPage({
                       className="relative aspect-square w-full overflow-hidden bg-slate-100"
                     >
                       {relCover ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
+                        <Image
                           src={relCover}
                           alt={rel.name}
-                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          fill
+                          sizes="(max-width: 640px) 50vw, 25vw"
+                          className="object-cover transition-transform duration-500 group-hover:scale-105"
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center text-xs text-slate-400">
@@ -556,6 +516,16 @@ export default async function ProductDetailPage({
             </div>
           </section>
         )}
+
+        <RecentlyViewedTracker
+          id={product.id}
+          slug={product.slug}
+          name={product.name}
+          price={Number(product.price)}
+          imageUrl={getPrimaryImageUrl(product)}
+          categoryName={product.categories?.name ?? null}
+        />
+        <RecentlyViewedSection excludeProductId={product.id} />
       </main>
     </div>
   );
