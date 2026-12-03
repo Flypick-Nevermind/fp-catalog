@@ -10,6 +10,7 @@ import {
   PackageOpen,
   Sparkles,
   ArrowUpDown,
+  ChevronDown,
   ChevronUp,
   Loader2,
   ShoppingBag,
@@ -1234,7 +1235,7 @@ export default function CatalogClient({
             <button
               type="button"
               onClick={() => setIsMobileFilterOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 shadow-2xs transition hover:border-slate-300"
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 shadow-2xs transition hover:border-slate-300"
             >
               <SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" />
               <span>Filter</span>
@@ -1246,7 +1247,7 @@ export default function CatalogClient({
             </button>
 
             {/* Dropdown Sorting Mobile */}
-            <div className="relative flex items-center">
+            <div className="relative flex min-w-0 items-center">
               <ArrowUpDown className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-slate-500" />
               <select
                 value={sortBy}
@@ -1258,7 +1259,7 @@ export default function CatalogClient({
                   setSortBy(val);
                 }}
                 aria-label="Urutkan produk"
-                className="cursor-pointer rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-7 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-slate-300 focus:border-slate-900 focus:outline-none"
+                className="max-w-full cursor-pointer appearance-none truncate rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-8 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-slate-300 focus:border-slate-900 focus:outline-none"
               >
                 <option value="random">Rekomendasi Untuk Kamu</option>
                 <option value="newest">Terbaru – Terlama</option>
@@ -1268,6 +1269,7 @@ export default function CatalogClient({
                 <option value="name-asc">Nama: A – Z</option>
                 <option value="name-desc">Nama: Z – A</option>
               </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-slate-500" />
             </div>
           </div>
 
@@ -1285,7 +1287,6 @@ export default function CatalogClient({
             >
               Semua ({totalProducts ?? products.length})
             </button>
-            <ThemeToggleButton />
 
             {totalCount > 0 && (
               <button
@@ -1710,7 +1711,7 @@ export default function CatalogClient({
                       setSortBy(val);
                     }}
                     aria-label="Urutkan produk"
-                    className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50/70 py-2 pl-8 pr-8 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-white focus:border-slate-900 focus:bg-white focus:outline-none"
+                    className="cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50/70 py-2 pl-8 pr-8 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-white focus:border-slate-900 focus:bg-white focus:outline-none"
                   >
                     <option value="random">Rekomendasi Untuk Kamu</option>
                     <option value="newest">Terbaru – Terlama</option>
@@ -1720,13 +1721,14 @@ export default function CatalogClient({
                     <option value="name-asc">Nama: A – Z</option>
                     <option value="name-desc">Nama: Z – A</option>
                   </select>
+                  <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-slate-500" />
                 </div>
               </div>
             </div>
 
             {/* Grid Katalog Produk Responsif (1 kolom mobile, 2 kolom tablet, 3-4 kolom desktop) */}
             {isFiltering ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
                 {Array.from({ length: 8 }).map((_, idx) => (
                   <div
                     key={idx}
@@ -1763,7 +1765,7 @@ export default function CatalogClient({
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
                   {visibleProducts.map((product, idx) => {
                     const coverUrl = getCoverImage(product);
                     const categoryName =
@@ -1799,7 +1801,7 @@ export default function CatalogClient({
                               alt={product.name}
                               fill
                               priority={idx < 4}
-                              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
+                              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
                               className="object-cover transition-transform duration-500 group-hover:scale-105"
                             />
                           ) : (
@@ -1810,31 +1812,33 @@ export default function CatalogClient({
                         </Link>
 
                         {/* Body Card */}
-                        <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
+                        <div className="flex flex-1 flex-col justify-between p-3 sm:p-5">
                           <div>
                             {/* Tag Kategori & Wishlist */}
-                            <div className="mb-2 flex items-center justify-between gap-2">
-                              <span className="inline-flex items-center rounded-md bg-slate-100/90 px-2.5 py-1 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200/70">
+                            <div className="mb-1.5 flex items-center justify-between gap-1.5 sm:mb-2 sm:gap-2">
+                              <span className="inline-flex min-w-0 truncate items-center rounded-md bg-slate-100/90 px-2 py-0.5 text-[10px] font-semibold text-slate-700 ring-1 ring-slate-200/70 sm:px-2.5 sm:py-1 sm:text-[11px]">
                                 {categoryName}
                               </span>
-                              <WishlistButton productId={product.id} />
+                              <div className="shrink-0">
+                                <WishlistButton productId={product.id} />
+                              </div>
                             </div>
 
                             <Link
                               href={`/product/${product.slug}`}
                               onClick={() => handleProductClick(product.slug)}
                             >
-                              <h3 className="line-clamp-2 text-[15px] font-semibold leading-snug text-slate-900 transition-colors group-hover:text-slate-700">
+                              <h3 className="line-clamp-2 text-[13px] font-semibold leading-snug text-slate-900 transition-colors group-hover:text-slate-700 sm:text-[15px]">
                                 {product.name}
                               </h3>
                             </Link>
-                            <p className="mt-2 text-lg font-extrabold tracking-tight text-slate-900">
+                            <p className="mt-1.5 text-sm font-extrabold tracking-tight text-slate-900 sm:mt-2 sm:text-lg">
                               {formatIDR(Number(product.price))}
                             </p>
                           </div>
 
                           {/* Tombol Aksi: + Titip & Detail */}
-                          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-2">
+                          <div className="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-2.5 sm:mt-4 sm:gap-2 sm:pt-3">
                             <button
                               type="button"
                               onClick={(e) => {
@@ -1854,7 +1858,7 @@ export default function CatalogClient({
                                 }
                               }}
                               className={cn(
-                                "flex-1 flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all active:scale-95",
+                                "flex flex-1 items-center justify-center gap-1 rounded-xl px-2 py-2 text-[11px] font-semibold transition-all active:scale-95 sm:gap-1.5 sm:px-3 sm:py-2.5 sm:text-xs",
                                 inCart
                                   ? "bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100"
                                   : "bg-slate-100 text-slate-800 hover:bg-slate-200"
@@ -1881,7 +1885,7 @@ export default function CatalogClient({
                             <Link
                               href={`/product/${product.slug}`}
                               onClick={() => handleProductClick(product.slug)}
-                              className="flex-1 flex items-center justify-center gap-1 rounded-xl bg-slate-900 px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+                              className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-slate-900 px-2 py-2 text-[11px] font-semibold text-white transition hover:bg-slate-800 sm:px-3 sm:py-2.5 sm:text-xs"
                             >
                               <span>Detail</span>
                               <ArrowUpRight className="h-3.5 w-3.5" />
