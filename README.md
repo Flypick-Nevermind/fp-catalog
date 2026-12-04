@@ -65,7 +65,6 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
 ```text
 fp-catalog/
 ├── .github/workflows/ci.yml                # GitHub Actions CI (Typecheck, Build & Playwright E2E)
-├── .env.example                            # Contoh konfigurasi environment variables
 ├── next.config.mjs                         # Konfigurasi Next.js (remotePatterns *.supabase.co & security headers)
 ├── playwright.config.ts                    # Konfigurasi E2E test Playwright
 ├── tests/e2e/                              # Pengujian E2E (katalog, detail produk, ads, security & admin auth)
@@ -152,13 +151,7 @@ npm install
 
 ### 2. Konfigurasi Environment Variables
 
-Salin `.env.example` menjadi `.env`:
-
-```bash
-cp .env.example .env
-```
-
-Sesuaikan nilai variabel di dalam `.env`:
+Buat file `.env` di root proyek dan sesuaikan nilai variabel berikut:
 
 ```env
 # BACKEND API CONFIGURATION
