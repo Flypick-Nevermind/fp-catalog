@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useState } from "react";
 import DOMPurify from "dompurify";
 
 interface SanitizedHtmlProps {
@@ -9,12 +9,19 @@ interface SanitizedHtmlProps {
 }
 
 export default function SanitizedHtml({ html, className }: SanitizedHtmlProps) {
-  const cleanHtml = useMemo(() => {
-    if (!html) return "";
-    return DOMPurify.sanitize(html, {
-      USE_PROFILES: { html: true },
-      ADD_ATTR: ["target", "rel"],
-    });
+  const [cleanHtml, setCleanHtml] = useState("");
+
+  useEffect(() => {
+    if (!html) {
+      setCleanHtml("");
+      return;
+    }
+    setCleanHtml(
+      DOMPurify.sanitize(html, {
+        USE_PROFILES: { html: true },
+        ADD_ATTR: ["target", "rel"],
+      })
+    );
   }, [html]);
 
   return (

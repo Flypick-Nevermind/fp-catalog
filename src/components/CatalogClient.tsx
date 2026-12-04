@@ -144,7 +144,9 @@ export default function CatalogClient({
   const catalogContentRef = useRef<HTMLDivElement>(null);
   const filterTriggerAreaRef = useRef<HTMLDivElement>(null);
   const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
-  const productBatchMapRef = useRef<Map<string, number>>(new Map());
+  const productBatchMapRef = useRef<Map<string, number>>(
+    new Map(products.map((p) => [p.id, 1]))
+  );
 
   const resolveCategoryIdForApi = useCallback(
     (catVal: string): string | undefined => {
