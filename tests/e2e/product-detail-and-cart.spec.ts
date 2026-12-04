@@ -37,7 +37,7 @@ test.describe("Detail Produk & Keranjang Titipan", () => {
   test("simpan produk ke wishlist, filter favorit, lalu hapus dari favorit", async ({
     page,
   }) => {
-    await page.goto("/catalog");
+    await page.goto("/catalog", { waitUntil: "networkidle" });
 
     const cards = page.locator('article[id^="product-"]');
     await expect(cards).toHaveCount(20);
