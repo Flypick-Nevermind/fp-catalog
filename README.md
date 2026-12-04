@@ -50,13 +50,13 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
 
 ## Tech Stack
 
-- **Framework:** Next.js 14 (App Router), React 18, TypeScript
-- **Styling & Icons:** Tailwind CSS, Lucide React
+- **Framework:** Next.js 14 (`14.2.35`, App Router), React 18, TypeScript
+- **Styling, Font & Icons:** Tailwind CSS, `@fontsource/plus-jakarta-sans` (self-hosted), Lucide React
 - **Backend API:** FP AIO Service API (`NEXT_PUBLIC_API_BASE_URL`)
 - **Form, Validation & UI:** React Hook Form, Zod, `react-toastify`
 - **WYSIWYG & HTML Sanitizer:** `react-draft-wysiwyg`, `draft-js`, `draftjs-to-html`, `html-to-draftjs`, `dompurify`
 - **Image Optimization:** `browser-image-compression`
-- **Testing:** Playwright (`npm run test:e2e`)
+- **Testing & CI:** Playwright (`npm run test:e2e`), GitHub Actions (`.github/workflows/ci.yml`)
 
 ---
 
@@ -64,9 +64,11 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
 
 ```text
 fp-catalog/
+├── .github/workflows/ci.yml                # GitHub Actions CI (Typecheck, Build & Playwright E2E)
 ├── .env.example                            # Contoh konfigurasi environment variables
+├── next.config.mjs                         # Konfigurasi Next.js (remotePatterns *.supabase.co & security headers)
 ├── playwright.config.ts                    # Konfigurasi E2E test Playwright
-├── tests/e2e/                              # Pengujian E2E (katalog, detail produk, admin)
+├── tests/e2e/                              # Pengujian E2E (katalog, detail produk, ads, security & admin auth)
 ├── public/
 │   ├── manifest.webmanifest                # Web App Manifest PWA (katalog publik)
 │   ├── sw.js                               # Service Worker (offline fallback & asset cache)
@@ -109,7 +111,9 @@ fp-catalog/
         ├── offline/page.tsx                # Halaman fallback offline PWA (/offline)
         ├── product/[slug]/page.tsx         # Detail produk (/product/[slug])
         ├── ads/[id]/page.tsx               # Halaman detail iklan publik (/ads/[id])
-        ├── api/public/ads/                 # Proxy same-origin untuk /public/ads & tracking
+        ├── api/public/
+        │   ├── ads/                        # Proxy same-origin untuk /public/ads & tracking
+        │   └── products/                   # Proxy same-origin untuk /public/products
         ├── actions/                        # Server Actions (auth, product, ads, categories, users, yuan-rates)
         └── admin/
             ├── page.tsx                    # Kelola Produk (/admin)
@@ -125,6 +129,14 @@ fp-catalog/
                 ├── new/page.tsx            # Tambah Produk (/admin/products/new)
                 └── [id]/page.tsx           # Edit Produk (/admin/products/[id])
 ```
+
+---
+
+## Keamanan & CI/CD
+
+- **Autentikasi Admin:** Cookie `httpOnly` (`sameSite: lax`, `secure` di production) dengan verifikasi JWT ke backend (`/admin/auth/verify`) baik pada `middleware.ts` (termasuk Server Actions) maupun `resolveAdminSession()`, serta validasi path internal untuk parameter `from` di `/admin/login`.
+- **HTTP Security Headers & Image Proxy:** `next.config.mjs` membatasi `images.remotePatterns` hanya ke `*.supabase.co` (dan `localhost` saat dev) serta menambahkan header `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, dan `Permissions-Policy`.
+- **CI (GitHub Actions):** Setiap Pull Request ke `develop` dan `production` otomatis menjalankan `Typecheck & Build` serta `Playwright E2E` (`.github/workflows/ci.yml`).
 
 ---
 

@@ -23,7 +23,7 @@ test.describe("Katalog Publik", () => {
   test("infinite scroll memuat batch baru tanpa mengacak ulang produk lama", async ({
     page,
   }) => {
-    await page.goto("/catalog");
+    await page.goto("/catalog", { waitUntil: "networkidle" });
 
     const cards = page.locator('article[id^="product-"]');
     await expect(cards).toHaveCount(20);
@@ -80,6 +80,91 @@ test.describe("Katalog Publik", () => {
     // Reset semua filter
     await page.getByRole("button", { name: "Reset Semua Filter" }).click();
     await expect(cards).toHaveCount(20, { timeout: 15000 });
+  });
+
+  test("sorting harga dan filter rentang harga bekerja tanpa error", async ({
+    page,
+  }) => {
+    await page.goto("/catalog", { waitUntil: "networkidle" });
+
+    const cards = page.locator('article[id^="product-"]');
+    await expect(cards).toHaveCount(20);
+
+    // Pilih sorting desktop "Harga: Termurah – Termahal"
+    const desktopSort = page
+      .locator('select[aria-label="Urutkan produk"]')
+      .last();
+    await expect(desktopSort).toBeVisible();
+    await desktopSort.selectOption("price-asc");
+
+    // Pastikan harga produk pertama <= harga produk kedua
+    const prices = await cards.evaluateAll((els) =>
+      els.slice(0, 5).map((el) => {
+        const match = (el.textContent || "").match(/Rp\s*([\d.]+)/);
+        return match ? Number(match[1].replace(/\./g, "")) : 0;
+      })
+    );
+    expect(prices.length).toBeGreaterThanOrEqual(2);
+    expect(prices[0]).toBeLessThanOrEqual(prices[1]);
+
+    // Klik salah satu filter rentang harga di desktop (bukan "Semua Harga")
+    const priceBtn = page
+      .getByRole("button", { name: /< Rp|Rp \d|>\s*Rp/i })
+      .first();
+    await expect(priceBtn).toBeVisible();
+    await priceBtn.click();
+
+    // Halaman tetap stabil (menampilkan produk atau state kosong yang valid)
+    await expect(
+      cards.first().or(page.getByText("Produk Tidak Ditemukan"))
+    ).toBeVisible({ timeout: 10000 });
+  });
+
+  test("halaman /offline dan endpoint /api/public/ads merespons dengan benar", async ({
+    page,
+    request,
+  }) => {
+    await page.goto("/offline");
+    await expect(
+      page.getByRole("heading", { name: "Koneksi Internet Terputus" })
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Coba Lagi" })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Buka Katalog" })
+    ).toBeVisible();
+
+    const adsRes = await request.get("/api/public/ads");
+    expect(adsRes.status()).toBe(200);
+    const adsBody = await adsRes.json();
+    expect(Array.isArray(adsBody.slots)).toBe(true);
+    expect(adsBody.slots).toHaveLength(3);
+  });
+
+  test("halaman detail iklan /ads/[id] dan endpoint tracking bekerja saat ada iklan aktif", async ({
+    page,
+    request,
+  }) => {
+    const adsRes = await request.get("/api/public/ads");
+    expect(adsRes.status()).toBe(200);
+    const adsBody = await adsRes.json();
+    const activeAd = (adsBody.slots as Array<{ id: string; name?: string } | null>).find(
+      Boolean
+    );
+
+    test.skip(!activeAd, "Tidak ada iklan aktif saat ini di environment test");
+
+    await page.goto(`/ads/${activeAd!.id}`);
+    await expect(
+      page.getByRole("link", { name: "Kembali ke Katalog" })
+    ).toBeVisible();
+    if (activeAd!.name) {
+      await expect(page.getByText(activeAd!.name).first()).toBeVisible();
+    }
+
+    const trackRes = await request.post(`/api/public/ads/${activeAd!.id}/track`, {
+      data: { event: "impression" },
+    });
+    expect([200, 204]).toContain(trackRes.status());
   });
 });
 
