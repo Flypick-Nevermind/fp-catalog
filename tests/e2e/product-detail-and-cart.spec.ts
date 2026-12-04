@@ -40,7 +40,7 @@ test.describe("Detail Produk & Keranjang Titipan", () => {
     await page.goto("/catalog");
 
     const cards = page.locator('article[id^="product-"]');
-    await expect(cards).toHaveCount(12);
+    await expect(cards).toHaveCount(20);
 
     const firstCard = cards.first();
     const firstCardId = await firstCard.getAttribute("id");
@@ -69,5 +69,36 @@ test.describe("Detail Produk & Keranjang Titipan", () => {
     await expect(
       page.getByRole("button", { name: /^Favorit \(0\)$/ })
     ).toBeVisible();
+  });
+
+  test("riwayat terakhir dilihat (Recently Viewed) tampil dan bisa dihapus", async ({
+    page,
+  }) => {
+    await page.goto("/catalog", { waitUntil: "networkidle" });
+
+    const cards = page.locator('article[id^="product-"]');
+    await expect(cards).toHaveCount(20);
+
+    // Kunjungi produk pertama
+    await cards.nth(0).locator("a").first().click();
+    await expect(page).toHaveURL(/\/product\/.+/);
+    await expect(
+      page.getByRole("button", { name: /Tambah ke Daftar Titipan/i })
+    ).toBeVisible();
+
+    // Kembali ke katalog dan kunjungi produk kedua
+    await page.goto("/catalog", { waitUntil: "networkidle" });
+    await cards.nth(1).locator("a").first().click();
+    await expect(page).toHaveURL(/\/product\/.+/);
+
+    // Section "Terakhir Dilihat" harus muncul dan menampilkan produk pertama
+    const recentlyHeading = page.getByRole("heading", {
+      name: "Terakhir Dilihat",
+    });
+    await expect(recentlyHeading).toBeVisible({ timeout: 10000 });
+
+    // Hapus riwayat dan pastikan section hilang
+    await page.getByRole("button", { name: "Hapus Riwayat" }).click();
+    await expect(recentlyHeading).toHaveCount(0);
   });
 });

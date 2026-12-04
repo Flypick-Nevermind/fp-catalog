@@ -26,4 +26,41 @@ test.describe("Admin Panel - Autentikasi & Proteksi Rute", () => {
       page.locator("form").locator("..").locator(".bg-red-50")
     ).toBeVisible({ timeout: 15000 });
   });
+
+  test("cookie JWT palsu tanpa signature valid ditolak dan diarahkan ke /admin/login", async ({
+    context,
+    page,
+  }) => {
+    const header = Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })).toString("base64url");
+    const payload = Buffer.from(
+      JSON.stringify({
+        email: "attacker@evil.com",
+        role: "superadmin",
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      })
+    ).toString("base64url");
+    const forgedJwt = `${header}.${payload}.forgedsignature`;
+
+    await context.addCookies([
+      {
+        name: "fp_admin_session",
+        value: forgedJwt,
+        domain: "127.0.0.1",
+        path: "/",
+      },
+    ]);
+
+    await page.goto("/admin/users");
+    await expect(page).toHaveURL(/\/admin\/login/);
+  });
+
+  test("security headers aktif pada response halaman", async ({ request }) => {
+    const res = await request.get("/admin/login");
+    expect(res.status()).toBe(200);
+    expect(res.headers()["x-frame-options"]).toBe("DENY");
+    expect(res.headers()["x-content-type-options"]).toBe("nosniff");
+    expect(res.headers()["referrer-policy"]).toBe(
+      "strict-origin-when-cross-origin"
+    );
+  });
 });

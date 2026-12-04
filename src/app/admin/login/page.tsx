@@ -9,7 +9,9 @@ import ThemeToggleButton from "@/components/ThemeToggleButton";
 
 function AdminLoginForm() {
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get("from") || "/admin";
+  const rawFrom = searchParams.get("from") || "/admin";
+  const redirectTo =
+    rawFrom.startsWith("/") && !rawFrom.startsWith("//") ? rawFrom : "/admin";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

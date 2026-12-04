@@ -12,9 +12,9 @@ export async function GET(request: NextRequest) {
     headers["Cookie"] = `fp_visitor=${encodeURIComponent(visitorId)}`;
   }
 
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    headers["X-Forwarded-For"] = forwardedFor;
+  const clientIp = request.headers.get("x-real-ip") || request.ip;
+  if (clientIp) {
+    headers["X-Forwarded-For"] = clientIp;
   }
 
   try {

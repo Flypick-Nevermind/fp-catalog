@@ -10,7 +10,6 @@ import {
   AdminUser,
   LoginResponseData,
   computeMaxAgeFromIso,
-  decodeJwtUser,
   extractCookieValue,
   isJwtNotExpired,
   refreshAccessTokenWithBackend,
@@ -125,9 +124,16 @@ const resolveAdminSession = cache(async (): Promise<AdminSession | null> => {
   const accessToken = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
 
   if (accessToken && isJwtNotExpired(accessToken)) {
-    const user = decodeJwtUser(accessToken);
-    if (user) {
-      return { accessToken, user };
+    const verified = await verifyAccessTokenWithBackend(accessToken);
+    if (verified) {
+      return {
+        accessToken,
+        user: {
+          email: verified.email,
+          role: verified.role,
+          display_name: verified.display_name,
+        },
+      };
     }
   }
 
@@ -141,9 +147,7 @@ const resolveAdminSession = cache(async (): Promise<AdminSession | null> => {
     return null;
   }
 
-  const user =
-    decodeJwtUser(refreshed.accessToken) ||
-    (await verifyAccessTokenWithBackend(refreshed.accessToken));
+  const user = await verifyAccessTokenWithBackend(refreshed.accessToken);
   if (!user) {
     return null;
   }

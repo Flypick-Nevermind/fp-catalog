@@ -18,7 +18,6 @@ export async function middleware(request: NextRequest) {
     const isPrefetch =
       request.headers.get("next-router-prefetch") === "1" ||
       request.headers.get("purpose") === "prefetch";
-    const isServerAction = Boolean(request.headers.get("next-action"));
 
     let isAuthenticated = false;
     let refreshedAccessToken: string | null = null;
@@ -26,10 +25,10 @@ export async function middleware(request: NextRequest) {
     let rotatedRefreshToken: string | null = null;
 
     if (accessToken && isJwtNotExpired(accessToken)) {
-      if (isPrefetch || isServerAction || pathname === "/admin/login") {
+      if (isPrefetch || pathname === "/admin/login") {
         isAuthenticated = true;
       } else {
-        // Verifikasi 1x ke backend saat navigasi halaman menu admin
+        // Verifikasi 1x ke backend saat navigasi halaman menu admin / server action
         const verified = await verifyAccessTokenWithBackend(accessToken);
         isAuthenticated = Boolean(verified);
       }
