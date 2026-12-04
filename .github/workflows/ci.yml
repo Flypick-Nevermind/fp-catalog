@@ -54,6 +54,12 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Build Next.js app for E2E
+        run: npm run build
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL || 'https://fp-catalog-service-production.up.railway.app' }}
+          NEXT_PUBLIC_API_BASE_URL: ${{ vars.NEXT_PUBLIC_API_BASE_URL || 'https://fp-catalog-service-production.up.railway.app' }}
+
       - name: Run E2E tests
         run: npm run test:e2e
         env:
