@@ -10,6 +10,7 @@
     color-scheme: dark;
   }
   body {
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
     @apply bg-slate-50 text-slate-900 antialiased transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100;
   }
 }
