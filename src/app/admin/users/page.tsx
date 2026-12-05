@@ -3,7 +3,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import { ShieldAlert } from "lucide-react";
 import { getAdminSession } from "@/app/actions/auth";
 import { listAdminUsersAction } from "@/app/actions/users";
-import AdminUsersManager from "@/components/AdminUsersManager";
+import AdminUsersManager from "@/components/organisms/AdminUsersManager";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

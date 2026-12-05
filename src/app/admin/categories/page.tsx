@@ -3,7 +3,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import { AlertCircle } from "lucide-react";
 import { listAdminCategoriesAction } from "@/app/actions/categories";
 import { listAdminProductsAction } from "@/app/actions/product";
-import AdminCategoryManager from "@/components/AdminCategoryManager";
+import AdminCategoryManager from "@/components/organisms/AdminCategoryManager";
 import { Category, Product } from "@/types/database";
 
 export const dynamic = "force-dynamic";

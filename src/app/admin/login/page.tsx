@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Loader2, ArrowLeft, ShieldAlert } from "lucide-react";
 import { loginAdminAction } from "@/app/actions/auth";
-import ThemeToggleButton from "@/components/ThemeToggleButton";
+import ThemeToggleButton from "@/components/atoms/ThemeToggleButton";
 
 function AdminLoginForm() {
   const searchParams = useSearchParams();

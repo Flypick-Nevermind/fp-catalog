@@ -1,5 +1,7 @@
 "use client";
 
+import { INQUIRY_CART_STORAGE_KEY as STORAGE_KEY } from "@/constants/storage";
+
 import React, {
   createContext,
   useContext,
@@ -54,8 +56,6 @@ interface InquiryCartContextType {
 }
 
 const InquiryCartContext = createContext<InquiryCartContextType | null>(null);
-
-const STORAGE_KEY = "fp_inquiry_cart_items";
 
 export function InquiryCartProvider({
   children,

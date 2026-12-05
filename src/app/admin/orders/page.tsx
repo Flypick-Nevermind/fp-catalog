@@ -4,7 +4,7 @@ import { getAdminSession } from "@/app/actions/auth";
 import { listOrdersAction } from "@/app/actions/orders";
 import { listOrderStatusesAction } from "@/app/actions/order-statuses";
 import { listAdminUsersAction } from "@/app/actions/users";
-import AdminOrdersManager from "@/components/AdminOrdersManager";
+import AdminOrdersManager from "@/components/organisms/AdminOrdersManager";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

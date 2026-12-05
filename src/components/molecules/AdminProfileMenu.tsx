@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ChevronDown, KeyRound, LogOut, User } from "lucide-react";
 import { logoutAdminAction } from "@/app/actions/auth";
 import type { AdminUser } from "@/lib/auth-token";
-import AdminChangePasswordModal from "@/components/AdminChangePasswordModal";
+import AdminChangePasswordModal from "@/components/molecules/AdminChangePasswordModal";
 
 interface AdminProfileMenuProps {
   user: AdminUser | null;

@@ -19,8 +19,8 @@ import {
   TrendingUp,
 } from "lucide-react";
 import Link from "next/link";
-import MultiImageUploader from "@/components/MultiImageUploader";
-import CategorySelectOptions from "@/components/CategorySelectOptions";
+import MultiImageUploader from "@/components/molecules/MultiImageUploader";
+import CategorySelectOptions from "@/components/atoms/CategorySelectOptions";
 import {
   getParentCategories,
   isCategoryOrParentSub200g,

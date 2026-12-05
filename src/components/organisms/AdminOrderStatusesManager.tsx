@@ -23,6 +23,8 @@ import {
   reorderOrderStatusesAction,
   setDefaultOrderStatusAction,
 } from "@/app/actions/order-statuses";
+import Badge from "@/components/atoms/Badge";
+import Skeleton from "@/components/atoms/Skeleton";
 
 interface AdminOrderStatusesManagerProps {
   initialStatuses: OrderStatusItem[];
@@ -336,15 +338,15 @@ export default function AdminOrderStatusesManager({
                 className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
               >
                 <div className="flex flex-1 items-center gap-3">
-                  <div className="h-4 w-4 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
-                  <div className="h-6 w-6 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
-                  <div className="h-4 w-36 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
-                  <div className="h-5 w-20 animate-pulse rounded-md bg-slate-100 dark:bg-slate-800" />
+                  <Skeleton className="h-4 w-4" />
+                  <Skeleton className="h-6 w-6 rounded-lg" />
+                  <Skeleton className="h-4 w-36" />
+                  <Skeleton className="h-5 w-20 rounded-md opacity-70" />
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <div className="h-8 w-8 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
-                  <div className="h-8 w-8 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
-                  <div className="h-8 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
+                  <Skeleton className="h-8 w-8 rounded-lg" />
+                  <Skeleton className="h-8 w-8 rounded-lg" />
+                  <Skeleton className="h-8 w-20 rounded-lg" />
                 </div>
               </li>
             ))}
@@ -440,9 +442,9 @@ export default function AdminOrderStatusesManager({
                             {item.code}
                           </span>
                           {item.is_default && (
-                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-800">
+                            <Badge variant="success" className="text-[10px]">
                               Default Awal
-                            </span>
+                            </Badge>
                           )}
                         </div>
                       )}

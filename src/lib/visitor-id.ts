@@ -1,5 +1,7 @@
-const VISITOR_COOKIE_NAME = "fp_visitor";
-const VISITOR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1 tahun
+import {
+  VISITOR_COOKIE_MAX_AGE,
+  VISITOR_COOKIE_NAME,
+} from "@/constants/cookies";
 
 function generateUuidV4(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {

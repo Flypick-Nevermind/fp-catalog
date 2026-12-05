@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  ADMIN_LAST_EDITED_ID_KEY,
+  ADMIN_TABLE_STATE_KEY,
+} from "@/constants/storage";
+
+export { ADMIN_LAST_EDITED_ID_KEY, ADMIN_TABLE_STATE_KEY };
+
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -36,8 +43,8 @@ import {
   bulkDeleteProductsAction,
   bulkSetProductWeightAction,
 } from "@/app/actions/product";
-import AdminExcelMenu from "@/components/AdminExcelMenu";
-import CategorySelectOptions from "@/components/CategorySelectOptions";
+import AdminExcelMenu from "@/components/molecules/AdminExcelMenu";
+import CategorySelectOptions from "@/components/atoms/CategorySelectOptions";
 import {
   getCategoryPathLabel,
   getInclusiveCategoryIds,
@@ -47,9 +54,6 @@ import { extractJastipCalcMeta } from "@/lib/jastip-calc";
 import { formatIDR, cn } from "@/lib/utils";
 
 type StatusFilter = "all" | "published" | "draft";
-
-export const ADMIN_TABLE_STATE_KEY = "fp_admin_table_state";
-export const ADMIN_LAST_EDITED_ID_KEY = "fp_admin_last_edited_id";
 
 interface SavedTableState {
   currentPage: number;

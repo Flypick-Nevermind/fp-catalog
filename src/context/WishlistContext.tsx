@@ -7,6 +7,7 @@ import React, {
   useEffect,
   useState,
 } from "react";
+import { WISHLIST_STORAGE_KEY } from "@/constants/storage";
 
 interface WishlistContextValue {
   favoriteIds: string[];
@@ -18,8 +19,6 @@ interface WishlistContextValue {
 const WishlistContext = createContext<WishlistContextValue | undefined>(
   undefined
 );
-
-const WISHLIST_STORAGE_KEY = "fp_wishlist_ids";
 
 export function WishlistProvider({ children }: { children: React.ReactNode }) {
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);

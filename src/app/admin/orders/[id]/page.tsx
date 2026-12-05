@@ -5,7 +5,7 @@ import { AlertCircle } from "lucide-react";
 import { getAdminSession } from "@/app/actions/auth";
 import { getOrderDetailAction } from "@/app/actions/orders";
 import { listOrderStatusesAction } from "@/app/actions/order-statuses";
-import AdminOrderDetail from "@/components/AdminOrderDetail";
+import AdminOrderDetail from "@/components/organisms/AdminOrderDetail";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

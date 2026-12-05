@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Category, Product } from "@/types/database";
 import { downloadProductsExcel } from "@/lib/excel";
-import AdminExcelImportModal from "@/components/AdminExcelImportModal";
+import AdminExcelImportModal from "@/components/molecules/AdminExcelImportModal";
 
 interface AdminExcelMenuProps {
   allProducts: Product[];

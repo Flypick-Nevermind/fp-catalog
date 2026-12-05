@@ -1,7 +1,7 @@
 import React from "react";
 import { notFound } from "next/navigation";
 import { getAdminAdDetailAction } from "@/app/actions/ads";
-import AdminAdForm from "@/components/AdminAdForm";
+import AdminAdForm from "@/components/organisms/AdminAdForm";
 
 export const dynamic = "force-dynamic";
 

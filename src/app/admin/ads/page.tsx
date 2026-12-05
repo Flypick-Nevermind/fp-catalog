@@ -1,6 +1,6 @@
 import React from "react";
 import { listAdminAdsAction } from "@/app/actions/ads";
-import AdminAdsManager from "@/components/AdminAdsManager";
+import AdminAdsManager from "@/components/organisms/AdminAdsManager";
 
 export const dynamic = "force-dynamic";
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { CATALOG_ITEMS_PER_LOAD as ITEMS_PER_LOAD } from "@/constants/api";
+
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -38,10 +40,10 @@ import {
 import { useInquiryCart } from "@/context/InquiryCartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { fetchPublicProductsPaged } from "@/lib/public-api";
-import ThemeToggleButton from "@/components/ThemeToggleButton";
-import WishlistButton from "@/components/WishlistButton";
-import RecentlyViewedSection from "@/components/RecentlyViewedSection";
-import AdBannerSlider from "@/components/AdBannerSlider";
+import ThemeToggleButton from "@/components/atoms/ThemeToggleButton";
+import WishlistButton from "@/components/atoms/WishlistButton";
+import RecentlyViewedSection from "@/components/molecules/RecentlyViewedSection";
+import AdBannerSlider from "@/components/organisms/AdBannerSlider";
 import { fetchPublicAdSlots } from "@/lib/public-ads";
 
 type SortOption =
@@ -71,8 +73,6 @@ const PRICE_RANGE_OPTIONS: {
   { value: "250k-500k", label: "Rp 250 rb – 500 rb", shortLabel: "250 – 500 rb" },
   { value: "above-500k", label: "Di atas Rp 500 rb", shortLabel: "> Rp 500 rb" },
 ];
-
-const ITEMS_PER_LOAD = 20; // Kelipatan 2 dan 4 agar baris grid 2-kolom & 4-kolom selalu rata
 
 /**
  * Menghasilkan hash skor deterministik untuk produk berdasarkan seed acak.

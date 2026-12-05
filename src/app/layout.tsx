@@ -7,8 +7,8 @@ import "@fontsource/plus-jakarta-sans/800.css";
 import { InquiryCartProvider } from "@/context/InquiryCartContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { WishlistProvider } from "@/context/WishlistContext";
-import ToastProvider from "@/components/ToastProvider";
-import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
+import ToastProvider from "@/components/atoms/ToastProvider";
+import ServiceWorkerRegistrar from "@/components/atoms/ServiceWorkerRegistrar";
 import "./globals.css";
 
 const storeName = process.env.NEXT_PUBLIC_STORE_NAME || "FLYPICK";
