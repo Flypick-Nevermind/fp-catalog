@@ -1,5 +1,4 @@
-const DEFAULT_API_BASE_URL =
-  "https://fp-catalog-service-production.up.railway.app";
+import { DEFAULT_API_BASE_URL } from "@/constants/api";
 
 export interface ApiErrorBody {
   code?: number;

@@ -1,7 +1,10 @@
 import { getApiBaseUrl, parseApiResponse } from "@/lib/api-client";
+import {
+  ADMIN_COOKIE_NAME,
+  ADMIN_REFRESH_COOKIE_NAME,
+} from "@/constants/cookies";
 
-export const ADMIN_COOKIE_NAME = "fp_admin_session";
-export const ADMIN_REFRESH_COOKIE_NAME = "fp_aio_refresh";
+export { ADMIN_COOKIE_NAME, ADMIN_REFRESH_COOKIE_NAME };
 
 export interface AdminUser {
   email: string;

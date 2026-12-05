@@ -1,3 +1,8 @@
+import {
+  RECENTLY_VIEWED_MAX_ITEMS as MAX_ITEMS,
+  RECENTLY_VIEWED_STORAGE_KEY as STORAGE_KEY,
+} from "@/constants/storage";
+
 export interface RecentlyViewedItem {
   id: string;
   slug: string;
@@ -6,9 +11,6 @@ export interface RecentlyViewedItem {
   imageUrl: string | null;
   categoryName?: string | null;
 }
-
-const STORAGE_KEY = "fp_recently_viewed";
-const MAX_ITEMS = 8;
 
 export function getRecentlyViewed(): RecentlyViewedItem[] {
   if (typeof window === "undefined") return [];

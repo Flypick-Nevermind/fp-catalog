@@ -20,13 +20,12 @@ import {
 import type { AdminUser } from "@/lib/auth-token";
 import AdminProfileMenu from "@/components/AdminProfileMenu";
 import ThemeToggleButton from "@/components/ThemeToggleButton";
+import { SIDEBAR_STORAGE_KEY } from "@/constants/storage";
 
 interface AdminShellProps {
   user: AdminUser | null;
   children: React.ReactNode;
 }
-
-const SIDEBAR_STORAGE_KEY = "fp_admin_sidebar_collapsed";
 
 function getPageTitle(pathname: string): string {
   if (pathname === "/admin/ads/new") return "Buat Iklan Baru";

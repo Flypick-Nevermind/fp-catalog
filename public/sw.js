@@ -1,4 +1,4 @@
-const CACHE_NAME = "fp-catalog-v1";
+const CACHE_NAME = "fp-catalog-v2";
 const OFFLINE_URL = "/offline";
 const PRECACHE_URLS = [
   OFFLINE_URL,

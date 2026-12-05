@@ -18,7 +18,7 @@ import {
 } from "@/app/actions/orders";
 import { OrderStatusItem } from "@/app/actions/order-statuses";
 import { AdminUserItem } from "@/app/actions/users";
-import { formatIDR } from "@/lib/utils";
+import { formatDateWIB, formatIDR } from "@/lib/utils";
 
 interface AdminOrdersManagerProps {
   initialData: OrderListResponse;
@@ -26,20 +26,6 @@ interface AdminOrdersManagerProps {
   statuses: OrderStatusItem[];
   adminUsers: AdminUserItem[];
   isSuperAdmin: boolean;
-}
-
-function formatDate(iso?: string): string {
-  if (!iso) return "-";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "-";
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Jakarta",
-  }).format(d);
 }
 
 export default function AdminOrdersManager({
@@ -335,7 +321,7 @@ export default function AdminOrdersManager({
                       {formatIDR(order.total_amount || 0)}
                     </td>
                     <td className="px-4 py-3 text-[11px] text-slate-500">
-                      {formatDate(order.created_at)}
+                      {formatDateWIB(order.created_at)}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link

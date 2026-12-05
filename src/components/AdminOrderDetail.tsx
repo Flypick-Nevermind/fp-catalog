@@ -31,26 +31,12 @@ import {
   voidOrderAction,
 } from "@/app/actions/orders";
 import { OrderStatusItem } from "@/app/actions/order-statuses";
-import { formatIDR } from "@/lib/utils";
+import { formatDateWIB, formatIDR } from "@/lib/utils";
 
 interface AdminOrderDetailProps {
   order: OrderOut;
   statuses: OrderStatusItem[];
   isSuperAdmin: boolean;
-}
-
-function formatDate(iso?: string): string {
-  if (!iso) return "-";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "-";
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Jakarta",
-  }).format(d);
 }
 
 export default function AdminOrderDetail({
@@ -456,7 +442,7 @@ export default function AdminOrderDetail({
               )}
             </div>
             <p className="text-xs text-slate-500">
-              Dibuat: {formatDate(order.created_at)} • PIC:{" "}
+              Dibuat: {formatDateWIB(order.created_at)} • PIC:{" "}
               <span className="font-semibold text-slate-700 dark:text-slate-300">
                 {order.pic_name || order.pic_email || "-"}
               </span>
@@ -1064,7 +1050,7 @@ export default function AdminOrderDetail({
                 <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
                   <span className="inline-flex items-center gap-1">
                     <Clock className="h-3 w-3" />
-                    {formatDate(ev.created_at)}
+                    {formatDateWIB(ev.created_at)}
                   </span>
                   {(ev.actor_name || ev.actor_email) && (
                     <span className="inline-flex items-center gap-1">

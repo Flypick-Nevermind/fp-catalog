@@ -7,6 +7,7 @@ import React, {
   useEffect,
   useState,
 } from "react";
+import { THEME_STORAGE_KEY } from "@/constants/storage";
 
 export type Theme = "light" | "dark";
 
@@ -17,8 +18,6 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
-
-const THEME_STORAGE_KEY = "fp_theme";
 
 function applyThemeToDom(theme: Theme) {
   if (typeof document === "undefined") return;
