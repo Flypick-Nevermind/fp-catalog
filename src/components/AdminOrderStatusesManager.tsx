@@ -11,6 +11,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Star,
   X,
 } from "lucide-react";
 import { toast } from "react-toastify";
@@ -20,6 +21,7 @@ import {
   listOrderStatusesAction,
   renameOrderStatusAction,
   reorderOrderStatusesAction,
+  setDefaultOrderStatusAction,
 } from "@/app/actions/order-statuses";
 
 interface AdminOrderStatusesManagerProps {
@@ -48,6 +50,7 @@ export default function AdminOrderStatusesManager({
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [isReordering, setIsReordering] = useState(false);
+  const [settingDefaultId, setSettingDefaultId] = useState<string | null>(null);
   const reorderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleRefresh = async () => {
@@ -186,6 +189,23 @@ export default function AdminOrderStatusesManager({
   const handleDragEnd = () => {
     setDraggedIndex(null);
     setDragOverIndex(null);
+  };
+
+  const handleSetDefault = async (item: OrderStatusItem) => {
+    if (item.is_default || settingDefaultId) return;
+    setSettingDefaultId(item.id);
+    const res = await setDefaultOrderStatusAction(item.id);
+    setSettingDefaultId(null);
+
+    if (!res.success) {
+      toast.error(res.error || "Gagal menetapkan status default.");
+      return;
+    }
+
+    setStatuses((prev) =>
+      prev.map((s) => ({ ...s, is_default: s.id === item.id }))
+    );
+    toast.success(`"${item.name}" ditetapkan sebagai status default awal.`);
   };
 
   return (
@@ -410,6 +430,22 @@ export default function AdminOrderStatusesManager({
 
                   {!isEditing && (
                     <div className="flex items-center gap-1">
+                      {!item.is_default && (
+                        <button
+                          type="button"
+                          onClick={() => handleSetDefault(item)}
+                          disabled={settingDefaultId === item.id || isReordering}
+                          title="Jadikan status default awal"
+                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300"
+                        >
+                          {settingDefaultId === item.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Star className="h-3.5 w-3.5" />
+                          )}
+                          <span>Jadikan Default</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => moveItem(idx, idx - 1)}

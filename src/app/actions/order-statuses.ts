@@ -242,3 +242,55 @@ export async function reorderOrderStatusesAction(
     };
   }
 }
+
+export async function setDefaultOrderStatusAction(
+  id: string
+): Promise<OrderStatusActionResult> {
+  const session = await getAdminSession();
+  if (!session) {
+    return {
+      success: false,
+      error: "Sesi login telah berakhir. Silakan login kembali.",
+    };
+  }
+  if (session.user.role !== "superadmin") {
+    return {
+      success: false,
+      error: "Hanya superadmin yang dapat menetapkan status default.",
+    };
+  }
+
+  if (!id) {
+    return { success: false, error: "ID status tidak valid." };
+  }
+
+  try {
+    const res = await fetch(
+      `${getApiBaseUrl()}/admin/order-statuses/${encodeURIComponent(id)}/default`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${session.accessToken}`,
+        },
+        cache: "no-store",
+      }
+    );
+
+    const parsed = await parseApiResponse<unknown>(res);
+    if (!parsed.ok) {
+      return {
+        success: false,
+        error: parsed.errorMessage || "Gagal menetapkan status default.",
+      };
+    }
+
+    revalidatePath("/admin/order-statuses");
+    revalidatePath("/admin/orders/new");
+    return { success: true };
+  } catch {
+    return {
+      success: false,
+      error: "Gagal terhubung ke server.",
+    };
+  }
+}
