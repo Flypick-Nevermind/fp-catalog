@@ -18,6 +18,8 @@ import {
 } from "@/app/actions/orders";
 import { OrderStatusItem } from "@/app/actions/order-statuses";
 import { AdminUserItem } from "@/app/actions/users";
+import Badge from "@/components/atoms/Badge";
+import Skeleton from "@/components/atoms/Skeleton";
 import { formatDateWIB, formatIDR } from "@/lib/utils";
 
 interface AdminOrdersManagerProps {
@@ -246,26 +248,26 @@ export default function AdminOrdersManager({
                 Array.from({ length: 6 }).map((_, idx) => (
                   <tr key={idx}>
                     <td className="px-4 py-3.5">
-                      <div className="h-4 w-28 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                      <Skeleton className="h-4 w-28" />
                     </td>
-                    <td className="px-4 py-3.5 space-y-1.5">
-                      <div className="h-4 w-32 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
-                      <div className="h-3 w-24 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <div className="h-4 w-24 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                    <td className="space-y-1.5 px-4 py-3.5">
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="h-3 w-24 opacity-70" />
                     </td>
                     <td className="px-4 py-3.5">
-                      <div className="h-5 w-20 animate-pulse rounded-full bg-slate-200 dark:bg-slate-700" />
+                      <Skeleton className="h-4 w-24" />
                     </td>
                     <td className="px-4 py-3.5">
-                      <div className="ml-auto h-4 w-24 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                      <Skeleton className="h-5 w-20 rounded-full" />
                     </td>
                     <td className="px-4 py-3.5">
-                      <div className="h-3.5 w-28 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+                      <Skeleton className="ml-auto h-4 w-24" />
                     </td>
                     <td className="px-4 py-3.5">
-                      <div className="ml-auto h-7 w-16 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
+                      <Skeleton className="h-3.5 w-28 opacity-70" />
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <Skeleton className="ml-auto h-7 w-16 rounded-lg" />
                     </td>
                   </tr>
                 ))
@@ -295,9 +297,9 @@ export default function AdminOrdersManager({
                           {order.code}
                         </Link>
                         {order.is_voided && (
-                          <span className="rounded-full bg-red-100 px-2 py-0.5 font-sans text-[10px] font-bold text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                          <Badge variant="danger" className="font-sans text-[10px] font-bold">
                             VOID
-                          </span>
+                          </Badge>
                         )}
                       </div>
                     </td>
@@ -313,9 +315,9 @@ export default function AdminOrdersManager({
                       {order.pic_name || order.pic_email || "-"}
                     </td>
                     <td className="px-4 py-3">
-                      <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      <Badge variant="neutral">
                         {resolveStatusLabel(order)}
-                      </span>
+                      </Badge>
                     </td>
                     <td className="px-4 py-3 text-right font-semibold text-slate-900 dark:text-slate-100">
                       {formatIDR(order.total_amount || 0)}
