@@ -2,6 +2,7 @@ import React from "react";
 import { unstable_noStore as noStore } from "next/cache";
 import Link from "next/link";
 import { AlertCircle } from "lucide-react";
+import { getAdminSession } from "@/app/actions/auth";
 import { getOrderDetailAction } from "@/app/actions/orders";
 import { listOrderStatusesAction } from "@/app/actions/order-statuses";
 import AdminOrderDetail from "@/components/AdminOrderDetail";
@@ -15,7 +16,8 @@ export default async function AdminOrderDetailPage({
   params: { id: string };
 }) {
   noStore();
-  const [orderRes, statusesRes] = await Promise.all([
+  const [session, orderRes, statusesRes] = await Promise.all([
+    getAdminSession(),
     getOrderDetailAction(params.id),
     listOrderStatusesAction(),
   ]);
@@ -46,6 +48,7 @@ export default async function AdminOrderDetailPage({
     <AdminOrderDetail
       order={orderRes.data}
       statuses={statusesRes.data || []}
+      isSuperAdmin={session?.user?.role === "superadmin"}
     />
   );
 }
