@@ -11,6 +11,7 @@ import {
   Loader2,
   Pencil,
   Plus,
+  RefreshCw,
   RotateCcw,
   User,
   X,
@@ -58,6 +59,7 @@ export default function AdminOrderDetail({
   isSuperAdmin,
 }: AdminOrderDetailProps) {
   const [order, setOrder] = useState<OrderOut>(initialOrder);
+  const [isReloading, setIsReloading] = useState(false);
 
   // Edit non-keuangan
   const [isEditingInfo, setIsEditingInfo] = useState(false);
@@ -147,15 +149,22 @@ export default function AdminOrderDetail({
   }, [externals]);
 
   const reloadDetail = async () => {
-    const fresh = await getOrderDetailAction(order.id);
-    if (fresh.success && fresh.data) {
-      setOrder(fresh.data);
-      const nextCode =
-        fresh.data.status_code ||
-        fresh.data.current_status ||
-        fresh.data.status ||
-        "";
-      if (nextCode) setSelectedStatus(nextCode);
+    setIsReloading(true);
+    try {
+      const fresh = await getOrderDetailAction(order.id);
+      if (fresh.success && fresh.data) {
+        setOrder(fresh.data);
+        const nextCode =
+          fresh.data.status_code ||
+          fresh.data.current_status ||
+          fresh.data.status ||
+          "";
+        if (nextCode) setSelectedStatus(nextCode);
+      } else {
+        toast.error(fresh.error || "Gagal memuat ulang detail order.");
+      }
+    } finally {
+      setIsReloading(false);
     }
   };
 
@@ -348,43 +357,86 @@ export default function AdminOrderDetail({
           <span>Kembali ke Daftar Order</span>
         </Link>
 
-        {isSuperAdmin && !order.is_voided && (
-          <div>
-            {confirmVoid ? (
-              <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs dark:border-red-900/50 dark:bg-red-950/30">
-                <span className="font-semibold text-red-700 dark:text-red-300">
-                  Yakin void order ini?
-                </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={reloadDetail}
+            disabled={isReloading}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${isReloading ? "animate-spin" : ""}`}
+            />
+            <span>Refresh</span>
+          </button>
+
+          {isSuperAdmin && !order.is_voided && (
+            <div>
+              {confirmVoid ? (
+                <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs dark:border-red-900/50 dark:bg-red-950/30">
+                  <span className="font-semibold text-red-700 dark:text-red-300">
+                    Yakin void order ini?
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isVoiding}
+                    onClick={handleVoid}
+                    className="rounded-lg bg-red-600 px-2.5 py-1 font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                  >
+                    {isVoiding ? "Memproses..." : "Ya, Void"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isVoiding}
+                    onClick={() => setConfirmVoid(false)}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                  >
+                    Batal
+                  </button>
+                </div>
+              ) : (
                 <button
                   type="button"
-                  disabled={isVoiding}
-                  onClick={handleVoid}
-                  className="rounded-lg bg-red-600 px-2.5 py-1 font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                  onClick={() => setConfirmVoid(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300"
                 >
-                  {isVoiding ? "Memproses..." : "Ya, Void"}
+                  <Ban className="h-3.5 w-3.5" />
+                  <span>Void Order</span>
                 </button>
-                <button
-                  type="button"
-                  disabled={isVoiding}
-                  onClick={() => setConfirmVoid(false)}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                >
-                  Batal
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmVoid(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300"
-              >
-                <Ban className="h-3.5 w-3.5" />
-                <span>Void Order</span>
-              </button>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
+        </div>
       </div>
+
+      {isReloading ? (
+        <div className="space-y-6" aria-busy="true">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-2">
+                <div className="h-6 w-48 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                <div className="h-3.5 w-64 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+              </div>
+              <div className="h-7 w-32 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+            </div>
+            <div className="mt-5 grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 sm:grid-cols-3 dark:border-slate-800">
+              <div className="h-9 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+              <div className="h-9 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+              <div className="h-9 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+            </div>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 space-y-3">
+            <div className="h-5 w-36 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+            <div className="h-10 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+            <div className="h-10 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900 space-y-3">
+            <div className="h-5 w-44 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+            <div className="h-8 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+          </div>
+        </div>
+      ) : (
+        <>
 
       {/* Header Card */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
@@ -1026,6 +1078,8 @@ export default function AdminOrderDetail({
           </ol>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }
