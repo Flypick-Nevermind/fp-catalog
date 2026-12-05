@@ -7,6 +7,7 @@ import {
   Coins,
   ExternalLink,
   FolderKanban,
+  ListOrdered,
   Megaphone,
   Menu,
   Package,
@@ -32,6 +33,7 @@ function getPageTitle(pathname: string): string {
   if (pathname.startsWith("/admin/ads")) return "Kelola Iklan";
   if (pathname.startsWith("/admin/categories")) return "Kelola Kategori";
   if (pathname.startsWith("/admin/yuan-rates")) return "Kurs Yuan";
+  if (pathname.startsWith("/admin/order-statuses")) return "Status Order";
   if (pathname.startsWith("/admin/users")) return "Kelola Admin";
   if (pathname === "/admin/products/new") return "Tambah Produk";
   if (pathname.startsWith("/admin/products/")) return "Edit Produk";
@@ -102,6 +104,13 @@ export default function AdminShell({ user, children }: AdminShellProps) {
       icon: Megaphone,
       active: pathname.startsWith("/admin/ads"),
       visible: true,
+    },
+    {
+      label: "Status Order",
+      href: "/admin/order-statuses",
+      icon: ListOrdered,
+      active: pathname.startsWith("/admin/order-statuses"),
+      visible: isSuperAdmin,
     },
     {
       label: "Kelola Admin",
