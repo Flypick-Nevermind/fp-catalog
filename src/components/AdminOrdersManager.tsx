@@ -255,8 +255,35 @@ export default function AdminOrdersManager({
                 <th className="px-4 py-3 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {data.items.length === 0 ? (
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800" aria-busy={isPending}>
+              {isPending ? (
+                Array.from({ length: 6 }).map((_, idx) => (
+                  <tr key={idx}>
+                    <td className="px-4 py-3.5">
+                      <div className="h-4 w-28 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                    </td>
+                    <td className="px-4 py-3.5 space-y-1.5">
+                      <div className="h-4 w-32 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                      <div className="h-3 w-24 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="h-4 w-24 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="h-5 w-20 animate-pulse rounded-full bg-slate-200 dark:bg-slate-700" />
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="ml-auto h-4 w-24 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="h-3.5 w-28 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="ml-auto h-7 w-16 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
+                    </td>
+                  </tr>
+                ))
+              ) : data.items.length === 0 ? (
                 <tr>
                   <td
                     colSpan={7}

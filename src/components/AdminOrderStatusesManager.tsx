@@ -328,7 +328,28 @@ export default function AdminOrderStatusesManager({
           </button>
         </div>
 
-        {statuses.length === 0 ? (
+        {isRefreshing ? (
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800" aria-busy="true">
+            {Array.from({ length: 5 }).map((_, idx) => (
+              <li
+                key={idx}
+                className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
+              >
+                <div className="flex flex-1 items-center gap-3">
+                  <div className="h-4 w-4 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                  <div className="h-6 w-6 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
+                  <div className="h-4 w-36 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                  <div className="h-5 w-20 animate-pulse rounded-md bg-slate-100 dark:bg-slate-800" />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <div className="h-8 w-8 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
+                  <div className="h-8 w-8 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
+                  <div className="h-8 w-20 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : statuses.length === 0 ? (
           <div className="p-8 text-center text-xs text-slate-500">
             Belum ada status order. Tambahkan status pertama di form atas.
           </div>
