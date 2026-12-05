@@ -15,11 +15,11 @@ import { toast } from "react-toastify";
 import imageCompression from "browser-image-compression";
 import { createAdminAdAction, updateAdminAdAction } from "@/app/actions/ads";
 import { uploadProductImageAction } from "@/app/actions/product";
-import SanitizedHtml from "@/components/SanitizedHtml";
+import SanitizedHtml from "@/components/atoms/SanitizedHtml";
 import { formatIDR } from "@/lib/utils";
 import type { Ad, AdStatus } from "@/types/database";
 
-const WysiwygEditor = dynamic(() => import("@/components/WysiwygEditor"), {
+const WysiwygEditor = dynamic(() => import("@/components/molecules/WysiwygEditor"), {
   ssr: false,
   loading: () => (
     <div className="flex h-64 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-400">

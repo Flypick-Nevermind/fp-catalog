@@ -5,7 +5,7 @@ import { unstable_noStore as noStore } from "next/cache";
 import { ArrowLeft } from "lucide-react";
 import { listAdminCategoriesAction } from "@/app/actions/categories";
 import { getAdminProductByIdAction } from "@/app/actions/product";
-import ProductForm from "@/components/ProductForm";
+import ProductForm from "@/components/organisms/ProductForm";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

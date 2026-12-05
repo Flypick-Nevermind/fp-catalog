@@ -43,8 +43,8 @@ import {
   bulkDeleteProductsAction,
   bulkSetProductWeightAction,
 } from "@/app/actions/product";
-import AdminExcelMenu from "@/components/AdminExcelMenu";
-import CategorySelectOptions from "@/components/CategorySelectOptions";
+import AdminExcelMenu from "@/components/molecules/AdminExcelMenu";
+import CategorySelectOptions from "@/components/atoms/CategorySelectOptions";
 import {
   getCategoryPathLabel,
   getInclusiveCategoryIds,

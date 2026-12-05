@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarClock } from "lucide-react";
 import { fetchPublicAdDetail } from "@/lib/public-ads";
-import SanitizedHtml from "@/components/SanitizedHtml";
-import AdDetailShareButton from "@/components/AdDetailShareButton";
+import SanitizedHtml from "@/components/atoms/SanitizedHtml";
+import AdDetailShareButton from "@/components/atoms/AdDetailShareButton";
 
 export const dynamic = "force-dynamic";
 

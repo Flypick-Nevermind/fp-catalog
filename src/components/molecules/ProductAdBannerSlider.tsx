@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import AdBannerSlider from "@/components/AdBannerSlider";
+import AdBannerSlider from "@/components/organisms/AdBannerSlider";
 import { fetchPublicAdSlots } from "@/lib/public-ads";
 import type { PublicAdSlot } from "@/types/database";
 

@@ -19,7 +19,7 @@ import {
   computeJastipFinalPrice,
 } from "@/lib/jastip-calc";
 import { bulkUpdateKursAction } from "@/app/actions/product";
-import CategorySelectOptions from "@/components/CategorySelectOptions";
+import CategorySelectOptions from "@/components/atoms/CategorySelectOptions";
 import {
   getInclusiveCategoryIds,
   isCategoryOrParentSub200g,

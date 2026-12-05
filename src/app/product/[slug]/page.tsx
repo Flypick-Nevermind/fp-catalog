@@ -19,15 +19,15 @@ import {
   fetchPublicProductBySlug,
   fetchPublicProductsPage,
 } from "@/lib/public-api";
-import ProductGallery from "@/components/ProductGallery";
-import ProductDetailActions from "@/components/ProductDetailActions";
-import ShareProductButton from "@/components/ShareProductButton";
-import BackToCatalogButton from "@/components/BackToCatalogButton";
-import ThemeToggleButton from "@/components/ThemeToggleButton";
-import WishlistButton from "@/components/WishlistButton";
-import RecentlyViewedTracker from "@/components/RecentlyViewedTracker";
-import RecentlyViewedSection from "@/components/RecentlyViewedSection";
-import ProductAdBannerSlider from "@/components/ProductAdBannerSlider";
+import ProductGallery from "@/components/molecules/ProductGallery";
+import ProductDetailActions from "@/components/molecules/ProductDetailActions";
+import ShareProductButton from "@/components/atoms/ShareProductButton";
+import BackToCatalogButton from "@/components/atoms/BackToCatalogButton";
+import ThemeToggleButton from "@/components/atoms/ThemeToggleButton";
+import WishlistButton from "@/components/atoms/WishlistButton";
+import RecentlyViewedTracker from "@/components/atoms/RecentlyViewedTracker";
+import RecentlyViewedSection from "@/components/molecules/RecentlyViewedSection";
+import ProductAdBannerSlider from "@/components/molecules/ProductAdBannerSlider";
 import { Category, Product, ProductAttribute } from "@/types/database";
 import { getPublicAttributes } from "@/lib/jastip-calc";
 import { formatIDR } from "@/lib/utils";

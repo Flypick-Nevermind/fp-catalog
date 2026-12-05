@@ -24,13 +24,13 @@ import {
   fetchPublicProductsTotal,
 } from "@/lib/public-api";
 import { buildCategoryTree } from "@/lib/category-utils";
-import ThemeToggleButton from "@/components/ThemeToggleButton";
+import ThemeToggleButton from "@/components/atoms/ThemeToggleButton";
 import {
   Reveal,
   CountUp,
   ScrollProgressBar,
   SpotlightCard,
-} from "@/components/MotionPrimitives";
+} from "@/components/atoms/MotionPrimitives";
 
 export const revalidate = 60;
 

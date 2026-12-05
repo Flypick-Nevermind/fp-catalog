@@ -18,8 +18,8 @@ import {
   X,
 } from "lucide-react";
 import type { AdminUser } from "@/lib/auth-token";
-import AdminProfileMenu from "@/components/AdminProfileMenu";
-import ThemeToggleButton from "@/components/ThemeToggleButton";
+import AdminProfileMenu from "@/components/molecules/AdminProfileMenu";
+import ThemeToggleButton from "@/components/atoms/ThemeToggleButton";
 import { SIDEBAR_STORAGE_KEY } from "@/constants/storage";
 
 interface AdminShellProps {

@@ -40,10 +40,10 @@ import {
 import { useInquiryCart } from "@/context/InquiryCartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { fetchPublicProductsPaged } from "@/lib/public-api";
-import ThemeToggleButton from "@/components/ThemeToggleButton";
-import WishlistButton from "@/components/WishlistButton";
-import RecentlyViewedSection from "@/components/RecentlyViewedSection";
-import AdBannerSlider from "@/components/AdBannerSlider";
+import ThemeToggleButton from "@/components/atoms/ThemeToggleButton";
+import WishlistButton from "@/components/atoms/WishlistButton";
+import RecentlyViewedSection from "@/components/molecules/RecentlyViewedSection";
+import AdBannerSlider from "@/components/organisms/AdBannerSlider";
 import { fetchPublicAdSlots } from "@/lib/public-ads";
 
 type SortOption =
