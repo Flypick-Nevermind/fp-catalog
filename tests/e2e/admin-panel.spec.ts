@@ -54,6 +54,45 @@ test.describe("Admin Panel - Autentikasi & Proteksi Rute", () => {
     await expect(page).toHaveURL(/\/admin\/login/);
   });
 
+  test("rute order management dan status order terproteksi saat belum login atau JWT palsu", async ({
+    context,
+    page,
+  }) => {
+    for (const route of [
+      "/admin/orders",
+      "/admin/orders/new",
+      "/admin/order-statuses",
+    ]) {
+      await page.goto(route);
+      await expect(page).toHaveURL(/\/admin\/login/);
+    }
+
+    const header = Buffer.from(
+      JSON.stringify({ alg: "none", typ: "JWT" })
+    ).toString("base64url");
+    const payload = Buffer.from(
+      JSON.stringify({
+        email: "attacker@evil.com",
+        role: "superadmin",
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      })
+    ).toString("base64url");
+
+    await context.addCookies([
+      {
+        name: "fp_admin_session",
+        value: `${header}.${payload}.forgedsignature`,
+        domain: "127.0.0.1",
+        path: "/",
+      },
+    ]);
+
+    await page.goto("/admin/orders");
+    await expect(page).toHaveURL(/\/admin\/login/);
+    await page.goto("/admin/order-statuses");
+    await expect(page).toHaveURL(/\/admin\/login/);
+  });
+
   test("security headers aktif pada response halaman", async ({ request }) => {
     const res = await request.get("/admin/login");
     expect(res.status()).toBe(200);

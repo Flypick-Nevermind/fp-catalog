@@ -4,9 +4,11 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  ClipboardList,
   Coins,
   ExternalLink,
   FolderKanban,
+  ListOrdered,
   Megaphone,
   Menu,
   Package,
@@ -32,6 +34,10 @@ function getPageTitle(pathname: string): string {
   if (pathname.startsWith("/admin/ads")) return "Kelola Iklan";
   if (pathname.startsWith("/admin/categories")) return "Kelola Kategori";
   if (pathname.startsWith("/admin/yuan-rates")) return "Kurs Yuan";
+  if (pathname === "/admin/orders/new") return "Buat Order Baru";
+  if (pathname.startsWith("/admin/orders/")) return "Detail Order";
+  if (pathname.startsWith("/admin/orders")) return "Kelola Order";
+  if (pathname.startsWith("/admin/order-statuses")) return "Status Order";
   if (pathname.startsWith("/admin/users")) return "Kelola Admin";
   if (pathname === "/admin/products/new") return "Tambah Produk";
   if (pathname.startsWith("/admin/products/")) return "Edit Produk";
@@ -102,6 +108,20 @@ export default function AdminShell({ user, children }: AdminShellProps) {
       icon: Megaphone,
       active: pathname.startsWith("/admin/ads"),
       visible: true,
+    },
+    {
+      label: "Kelola Order",
+      href: "/admin/orders",
+      icon: ClipboardList,
+      active: pathname.startsWith("/admin/orders"),
+      visible: true,
+    },
+    {
+      label: "Status Order",
+      href: "/admin/order-statuses",
+      icon: ListOrdered,
+      active: pathname.startsWith("/admin/order-statuses"),
+      visible: isSuperAdmin,
     },
     {
       label: "Kelola Admin",
