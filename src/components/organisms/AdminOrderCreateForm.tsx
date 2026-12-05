@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Loader2, Plus, Trash2 } from "lucide-react";
@@ -45,6 +45,11 @@ export default function AdminOrderCreateForm({
   const [initialStatus, setInitialStatus] = useState("");
   const [notes, setNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const rowSeqRef = useRef(2);
+  const defaultStatus = useMemo(
+    () => statuses.find((s) => s.is_default) || statuses[0] || null,
+    [statuses]
+  );
 
   const [items, setItems] = useState<DraftItemRow[]>([
     {
@@ -77,10 +82,11 @@ export default function AdminOrderCreateForm({
   const grandTotal = itemsTotal + externalTotal;
 
   const addItemRow = () => {
+    const seq = rowSeqRef.current++;
     setItems((prev) => [
       ...prev,
       {
-        key: `item-${Date.now()}-${prev.length}`,
+        key: `item-${seq}`,
         name: "",
         link: "",
         line_notes: "",
@@ -106,10 +112,11 @@ export default function AdminOrderCreateForm({
   };
 
   const addExternalRow = () => {
+    const seq = rowSeqRef.current++;
     setExternals((prev) => [
       ...prev,
       {
-        key: `ext-${Date.now()}-${prev.length}`,
+        key: `ext-${seq}`,
         deskripsi: "",
         price: "0",
       },
@@ -132,36 +139,41 @@ export default function AdminOrderCreateForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setIsSubmitting(true);
 
-    const res = await createOrderAction({
-      customer_name: customerName,
-      customer_phone: customerPhone,
-      pic_id: isSuperAdmin ? picId || undefined : undefined,
-      initial_status: initialStatus || undefined,
-      notes,
-      items: items.map((r) => ({
-        name: r.name,
-        link: r.link,
-        line_notes: r.line_notes,
-        qty: Number(r.qty),
-        unit_price: Number(r.unit_price),
-      })),
-      external_costs: externals.map((r) => ({
-        deskripsi: r.deskripsi,
-        price: Number(r.price),
-      })),
-    });
+    try {
+      const res = await createOrderAction({
+        customer_name: customerName,
+        customer_phone: customerPhone,
+        pic_id: isSuperAdmin ? picId || undefined : undefined,
+        initial_status: initialStatus || undefined,
+        notes,
+        items: items.map((r) => ({
+          name: r.name,
+          link: r.link,
+          line_notes: r.line_notes,
+          qty: Number(r.qty),
+          unit_price: Number(r.unit_price),
+        })),
+        external_costs: externals.map((r) => ({
+          deskripsi: r.deskripsi,
+          price: Number(r.price),
+        })),
+      });
 
-    setIsSubmitting(false);
+      if (!res.success || !res.data) {
+        toast.error(res.error || "Gagal membuat order.");
+        setIsSubmitting(false);
+        return;
+      }
 
-    if (!res.success || !res.data) {
-      toast.error(res.error || "Gagal membuat order.");
-      return;
+      toast.success(`Order ${res.data.code || ""} berhasil dibuat.`);
+      router.push(res.data.id ? `/admin/orders/${res.data.id}` : "/admin/orders");
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+      setIsSubmitting(false);
     }
-
-    toast.success(`Order ${res.data.code || ""} berhasil dibuat.`);
-    router.push(`/admin/orders/${res.data.id}`);
   };
 
   return (
@@ -248,10 +260,14 @@ export default function AdminOrderCreateForm({
               onChange={(e) => setInitialStatus(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
-              <option value="">Default (Urutan Pertama)</option>
+              <option value="">
+                {defaultStatus
+                  ? `Default (${defaultStatus.name})`
+                  : "Default (Urutan Pertama)"}
+              </option>
               {statuses.map((s) => (
                 <option key={s.id} value={s.code}>
-                  {s.name} ({s.code})
+                  {s.name} ({s.code}){s.is_default ? " — Default" : ""}
                 </option>
               ))}
             </select>

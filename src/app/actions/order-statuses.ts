@@ -123,6 +123,8 @@ export async function createOrderStatusAction(input: {
     }
 
     revalidatePath("/admin/order-statuses");
+    revalidatePath("/admin/orders");
+    revalidatePath("/admin/orders/new");
     return { success: true };
   } catch {
     return {
@@ -181,6 +183,8 @@ export async function renameOrderStatusAction(
     }
 
     revalidatePath("/admin/order-statuses");
+    revalidatePath("/admin/orders");
+    revalidatePath("/admin/orders/new");
     return { success: true };
   } catch {
     return {
@@ -234,6 +238,8 @@ export async function reorderOrderStatusesAction(
     }
 
     revalidatePath("/admin/order-statuses");
+    revalidatePath("/admin/orders");
+    revalidatePath("/admin/orders/new");
     return { success: true };
   } catch {
     return {
@@ -285,6 +291,7 @@ export async function setDefaultOrderStatusAction(
     }
 
     revalidatePath("/admin/order-statuses");
+    revalidatePath("/admin/orders");
     revalidatePath("/admin/orders/new");
     return { success: true };
   } catch {

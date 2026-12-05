@@ -145,13 +145,20 @@ export async function listOrdersAction(params?: {
       };
     }
 
+    const totalRaw = Number(parsed.data.total ?? 0);
+    const pageRaw = Number(parsed.data.page ?? params?.page ?? 1);
+    const perPageRaw = Number(parsed.data.per_page ?? params?.per_page ?? 20);
+
     return {
       success: true,
       data: {
         items: Array.isArray(parsed.data.items) ? parsed.data.items : [],
-        total: Number(parsed.data.total ?? 0),
-        page: Number(parsed.data.page ?? 1),
-        per_page: Number(parsed.data.per_page ?? 20),
+        total: Number.isFinite(totalRaw) && totalRaw >= 0 ? totalRaw : 0,
+        page: Number.isFinite(pageRaw) && pageRaw >= 1 ? Math.trunc(pageRaw) : 1,
+        per_page:
+          Number.isFinite(perPageRaw) && perPageRaw >= 1
+            ? Math.trunc(perPageRaw)
+            : 20,
       },
     };
   } catch {
@@ -517,7 +524,7 @@ export async function addOrderItemAction(
     );
 
     const parsed = await parseApiResponse<OrderOut>(res);
-    if (!parsed.ok || !parsed.data) {
+    if (!parsed.ok) {
       return {
         success: false,
         error: parsed.errorMessage || "Gagal menambahkan item ke order.",
@@ -526,7 +533,7 @@ export async function addOrderItemAction(
 
     revalidatePath("/admin/orders");
     revalidatePath(`/admin/orders/${id}`);
-    return { success: true, data: parsed.data };
+    return { success: true, data: parsed.data ?? undefined };
   } catch {
     return {
       success: false,
@@ -580,7 +587,7 @@ export async function reverseOrderItemAction(
     );
 
     const parsed = await parseApiResponse<OrderOut>(res);
-    if (!parsed.ok || !parsed.data) {
+    if (!parsed.ok) {
       return {
         success: false,
         error: parsed.errorMessage || "Gagal melakukan reversal item.",
@@ -589,7 +596,7 @@ export async function reverseOrderItemAction(
 
     revalidatePath("/admin/orders");
     revalidatePath(`/admin/orders/${id}`);
-    return { success: true, data: parsed.data };
+    return { success: true, data: parsed.data ?? undefined };
   } catch {
     return {
       success: false,
@@ -637,7 +644,7 @@ export async function addOrderExternalAction(
     );
 
     const parsed = await parseApiResponse<OrderOut>(res);
-    if (!parsed.ok || !parsed.data) {
+    if (!parsed.ok) {
       return {
         success: false,
         error: parsed.errorMessage || "Gagal menambahkan biaya external.",
@@ -646,7 +653,7 @@ export async function addOrderExternalAction(
 
     revalidatePath("/admin/orders");
     revalidatePath(`/admin/orders/${id}`);
-    return { success: true, data: parsed.data };
+    return { success: true, data: parsed.data ?? undefined };
   } catch {
     return {
       success: false,
@@ -700,7 +707,7 @@ export async function reverseOrderExternalAction(
     );
 
     const parsed = await parseApiResponse<OrderOut>(res);
-    if (!parsed.ok || !parsed.data) {
+    if (!parsed.ok) {
       return {
         success: false,
         error: parsed.errorMessage || "Gagal melakukan reversal biaya external.",
@@ -709,7 +716,7 @@ export async function reverseOrderExternalAction(
 
     revalidatePath("/admin/orders");
     revalidatePath(`/admin/orders/${id}`);
-    return { success: true, data: parsed.data };
+    return { success: true, data: parsed.data ?? undefined };
   } catch {
     return {
       success: false,
@@ -756,7 +763,7 @@ export async function changeOrderStatusAction(
     );
 
     const parsed = await parseApiResponse<OrderOut>(res);
-    if (!parsed.ok || !parsed.data) {
+    if (!parsed.ok) {
       return {
         success: false,
         error: parsed.errorMessage || "Gagal mengubah status order.",
@@ -765,7 +772,7 @@ export async function changeOrderStatusAction(
 
     revalidatePath("/admin/orders");
     revalidatePath(`/admin/orders/${id}`);
-    return { success: true, data: parsed.data };
+    return { success: true, data: parsed.data ?? undefined };
   } catch {
     return {
       success: false,

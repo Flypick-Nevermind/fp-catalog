@@ -9,6 +9,7 @@ import {
   reverseOrderExternalAction,
 } from "@/app/actions/orders";
 import Badge from "@/components/atoms/Badge";
+import { calculateExternalRemainingMap } from "@/lib/order-utils";
 import { formatIDR } from "@/lib/utils";
 
 interface OrderExternalSectionProps {
@@ -35,45 +36,45 @@ export default function OrderExternalSection({
   const [reverseExtPrice, setReverseExtPrice] = useState("");
   const [isReversingExt, setIsReversingExt] = useState(false);
 
-  const extRemainingMap = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const ex of externals) {
-      if (ex.line_type !== "reversal" && ex.price > 0) {
-        map.set(ex.id, (map.get(ex.id) ?? 0) + ex.price);
-      } else if (ex.reverses_line_id) {
-        map.set(
-          ex.reverses_line_id,
-          (map.get(ex.reverses_line_id) ?? 0) + ex.price
-        );
-      }
-    }
-    return map;
-  }, [externals]);
+  const extRemainingMap = useMemo(
+    () => calculateExternalRemainingMap(externals),
+    [externals]
+  );
+
+  const reversingMaxPrice = reversingExt
+    ? extRemainingMap.get(reversingExt.id) ?? 0
+    : 0;
 
   const handleAddExt = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isAddingExt) return;
     setIsAddingExt(true);
-    const res = await addOrderExternalAction(orderId, {
-      deskripsi: extDesc,
-      price: Number(extPrice),
-    });
-    setIsAddingExt(false);
+    try {
+      const res = await addOrderExternalAction(orderId, {
+        deskripsi: extDesc,
+        price: Number(extPrice),
+      });
 
-    if (!res.success) {
-      toast.error(res.error || "Gagal menambahkan biaya external.");
-      return;
+      if (!res.success) {
+        toast.error(res.error || "Gagal menambahkan biaya external.");
+        return;
+      }
+
+      toast.success("Biaya external berhasil ditambahkan.");
+      setExtDesc("");
+      setExtPrice("0");
+      setShowAddExt(false);
+      await onUpdated();
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setIsAddingExt(false);
     }
-
-    toast.success("Biaya external berhasil ditambahkan.");
-    setExtDesc("");
-    setExtPrice("0");
-    setShowAddExt(false);
-    await onUpdated();
   };
 
   const handleConfirmReverseExt = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reversingExt) return;
+    if (!reversingExt || isReversingExt) return;
 
     const maxPrice = extRemainingMap.get(reversingExt.id) ?? 0;
     const priceNum = Math.trunc(Number(reverseExtPrice));
@@ -85,23 +86,28 @@ export default function OrderExternalSection({
     }
 
     setIsReversingExt(true);
-    const res = await reverseOrderExternalAction(orderId, {
-      reverses_line_id: reversingExt.id,
-      price: priceNum,
-    });
-    setIsReversingExt(false);
+    try {
+      const res = await reverseOrderExternalAction(orderId, {
+        reverses_line_id: reversingExt.id,
+        price: priceNum,
+      });
 
-    if (!res.success) {
-      toast.error(res.error || "Gagal melakukan reversal biaya external.");
-      return;
+      if (!res.success) {
+        toast.error(res.error || "Gagal melakukan reversal biaya external.");
+        return;
+      }
+
+      toast.success(
+        `Reversal biaya "${reversingExt.deskripsi}" berhasil dicatat.`
+      );
+      setReversingExt(null);
+      setReverseExtPrice("");
+      await onUpdated();
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setIsReversingExt(false);
     }
-
-    toast.success(
-      `Reversal biaya "${reversingExt.deskripsi}" berhasil dicatat.`
-    );
-    setReversingExt(null);
-    setReverseExtPrice("");
-    await onUpdated();
   };
 
   return (
@@ -155,15 +161,16 @@ export default function OrderExternalSection({
           </button>
           <button
             type="button"
+            disabled={isAddingExt}
             onClick={() => setShowAddExt(false)}
-            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-semibold text-slate-600 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
           >
             Batal
           </button>
         </form>
       )}
 
-      {reversingExt && !isVoided && (
+      {reversingExt && !isVoided && reversingMaxPrice > 0 && (
         <form
           onSubmit={handleConfirmReverseExt}
           className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50/70 px-5 py-3 text-xs dark:border-amber-900/50 dark:bg-amber-950/30"
@@ -173,14 +180,14 @@ export default function OrderExternalSection({
               Reversal Biaya: {reversingExt.deskripsi}
             </span>
             <span className="ml-2 text-amber-700 dark:text-amber-300">
-              (Maks: {formatIDR(extRemainingMap.get(reversingExt.id) ?? 0)})
+              (Maks: {formatIDR(reversingMaxPrice)})
             </span>
           </div>
           <div className="flex items-center gap-2">
             <input
               type="number"
               min={1}
-              max={extRemainingMap.get(reversingExt.id) ?? 1}
+              max={reversingMaxPrice}
               step={1}
               required
               value={reverseExtPrice}
@@ -196,8 +203,9 @@ export default function OrderExternalSection({
             </button>
             <button
               type="button"
+              disabled={isReversingExt}
               onClick={() => setReversingExt(null)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-600 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
             >
               Batal
             </button>

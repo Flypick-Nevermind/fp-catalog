@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import {
   ChevronLeft,
@@ -20,6 +20,7 @@ import { OrderStatusItem } from "@/app/actions/order-statuses";
 import { AdminUserItem } from "@/app/actions/users";
 import Badge from "@/components/atoms/Badge";
 import Skeleton from "@/components/atoms/Skeleton";
+import { resolveOrderStatusLabel } from "@/lib/order-utils";
 import { formatDateWIB, formatIDR } from "@/lib/utils";
 
 interface AdminOrdersManagerProps {
@@ -38,13 +39,15 @@ export default function AdminOrdersManager({
   isSuperAdmin,
 }: AdminOrdersManagerProps) {
   const [data, setData] = useState<OrderListResponse>(initialData);
+  const [error, setError] = useState<string | null>(initialError);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [picFilter, setPicFilter] = useState("");
   const [voidedFilter, setVoidedFilter] = useState("false");
-  const [isPending, startTransition] = useTransition();
+  const [isLoading, setIsLoading] = useState(false);
+  const requestIdRef = useRef(0);
 
-  const fetchPage = (
+  const fetchPage = async (
     nextPage: number,
     overrides?: {
       q?: string;
@@ -61,28 +64,67 @@ export default function AdminOrdersManager({
     const voided =
       overrides?.voided !== undefined ? overrides.voided : voidedFilter;
 
-    startTransition(async () => {
-      const res = await listOrdersAction({
+    const reqId = ++requestIdRef.current;
+    setIsLoading(true);
+
+    try {
+      const targetPage = Math.max(1, Math.trunc(nextPage));
+      const perPage = data.per_page || 20;
+      let res = await listOrdersAction({
         q,
         status: status || undefined,
         pic_id: pic_id || undefined,
         voided: voided === "all" ? undefined : voided,
-        page: nextPage,
-        per_page: data.per_page || 20,
+        page: targetPage,
+        per_page: perPage,
       });
 
+      if (reqId !== requestIdRef.current) return;
+
+      // Jika halaman aktif menjadi kosong karena total berkurang (mis. order di-void),
+      // otomatis muat ulang halaman terakhir yang masih berisi data.
+      if (res.success && res.data && res.data.items.length === 0 && res.data.total > 0) {
+        const lastValidPage = Math.max(
+          1,
+          Math.ceil(res.data.total / (res.data.per_page || perPage))
+        );
+        if (targetPage > lastValidPage) {
+          res = await listOrdersAction({
+            q,
+            status: status || undefined,
+            pic_id: pic_id || undefined,
+            voided: voided === "all" ? undefined : voided,
+            page: lastValidPage,
+            per_page: perPage,
+          });
+          if (reqId !== requestIdRef.current) return;
+        }
+      }
+
       if (!res.success || !res.data) {
-        toast.error(res.error || "Gagal memuat daftar order.");
+        const msg = res.error || "Gagal memuat daftar order.";
+        setError(msg);
+        toast.error(msg);
         return;
       }
 
+      setError(null);
       setData(res.data);
-    });
+    } catch {
+      if (reqId !== requestIdRef.current) return;
+      const msg = "Gagal terhubung ke server.";
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      if (reqId === requestIdRef.current) {
+        setIsLoading(false);
+      }
+    }
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchPage(1);
+    void fetchPage(1);
   };
 
   const totalPages = Math.max(
@@ -90,12 +132,14 @@ export default function AdminOrdersManager({
     Math.ceil((data.total || 0) / (data.per_page || 20))
   );
 
-  const resolveStatusLabel = (order: OrderOut) => {
-    if (order.status_name) return order.status_name;
-    const code = order.status_code || order.current_status || order.status;
-    if (!code) return "-";
-    const found = statuses.find((s) => s.code === code || s.id === code);
-    return found ? found.name : code;
+  const resolvePicLabel = (order: OrderOut) => {
+    if (order.pic_name) return order.pic_name;
+    if (order.pic_email) return order.pic_email;
+    if (order.pic_id) {
+      const found = adminUsers.find((u) => u.id === order.pic_id);
+      if (found) return found.display_name || found.email;
+    }
+    return "-";
   };
 
   return (
@@ -114,12 +158,12 @@ export default function AdminOrdersManager({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => fetchPage(data.page)}
-            disabled={isPending}
+            onClick={() => void fetchPage(data.page)}
+            disabled={isLoading}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <RefreshCw
-              className={`h-3.5 w-3.5 ${isPending ? "animate-spin" : ""}`}
+              className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`}
             />
             <span>Refresh</span>
           </button>
@@ -134,9 +178,9 @@ export default function AdminOrdersManager({
         </div>
       </div>
 
-      {initialError && (
+      {error && (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
-          {initialError}
+          {error}
         </div>
       )}
 
@@ -219,7 +263,7 @@ export default function AdminOrdersManager({
           <div className={isSuperAdmin ? "lg:col-span-1" : "lg:col-span-2"}>
             <button
               type="submit"
-              disabled={isPending}
+              disabled={isLoading}
               className="w-full rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50 dark:bg-white dark:text-slate-900"
             >
               Cari
@@ -243,8 +287,8 @@ export default function AdminOrdersManager({
                 <th className="px-4 py-3 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800" aria-busy={isPending}>
-              {isPending ? (
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800" aria-busy={isLoading}>
+              {isLoading ? (
                 Array.from({ length: 6 }).map((_, idx) => (
                   <tr key={idx}>
                     <td className="px-4 py-3.5">
@@ -312,15 +356,15 @@ export default function AdminOrdersManager({
                       </div>
                     </td>
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                      {order.pic_name || order.pic_email || "-"}
+                      {resolvePicLabel(order)}
                     </td>
                     <td className="px-4 py-3">
                       <Badge variant="neutral">
-                        {resolveStatusLabel(order)}
+                        {resolveOrderStatusLabel(order, statuses)}
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-right font-semibold text-slate-900 dark:text-slate-100">
-                      {formatIDR(order.total_amount || 0)}
+                      {formatIDR(Number(order.total_amount) || 0)}
                     </td>
                     <td className="px-4 py-3 text-[11px] text-slate-500">
                       {formatDateWIB(order.created_at)}
@@ -342,7 +386,7 @@ export default function AdminOrdersManager({
         </div>
 
         {/* Pagination */}
-        {totalPages > 1 && (
+        {(totalPages > 1 || data.page > 1) && (
           <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
             <span>
               Halaman {data.page} dari {totalPages}
@@ -350,16 +394,18 @@ export default function AdminOrdersManager({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                disabled={data.page <= 1 || isPending}
-                onClick={() => fetchPage(data.page - 1)}
+                aria-label="Halaman sebelumnya"
+                disabled={data.page <= 1 || isLoading}
+                onClick={() => void fetchPage(data.page - 1)}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
               <button
                 type="button"
-                disabled={data.page >= totalPages || isPending}
-                onClick={() => fetchPage(data.page + 1)}
+                aria-label="Halaman berikutnya"
+                disabled={data.page >= totalPages || isLoading}
+                onClick={() => void fetchPage(data.page + 1)}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800"
               >
                 <ChevronRight className="h-4 w-4" />

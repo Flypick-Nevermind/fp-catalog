@@ -25,6 +25,10 @@ import Skeleton from "@/components/atoms/Skeleton";
 import OrderTimeline from "@/components/molecules/OrderTimeline";
 import OrderExternalSection from "@/components/organisms/OrderExternalSection";
 import OrderItemsSection from "@/components/organisms/OrderItemsSection";
+import {
+  resolveOrderStatusCode,
+  resolveOrderStatusLabel,
+} from "@/lib/order-utils";
 import { formatDateWIB, formatIDR } from "@/lib/utils";
 
 interface AdminOrderDetailProps {
@@ -49,9 +53,9 @@ export default function AdminOrderDetail({
   const [isSavingInfo, setIsSavingInfo] = useState(false);
 
   // Ubah status
-  const currentCode =
-    order.status_code || order.current_status || order.status || "";
-  const [selectedStatus, setSelectedStatus] = useState(currentCode);
+  const [selectedStatus, setSelectedStatus] = useState(() =>
+    resolveOrderStatusCode(order, statuses)
+  );
   const [statusNote, setStatusNote] = useState("");
   const [isChangingStatus, setIsChangingStatus] = useState(false);
 
@@ -75,26 +79,19 @@ export default function AdminOrderDetail({
       const fresh = await getOrderDetailAction(order.id);
       if (fresh.success && fresh.data) {
         setOrder(fresh.data);
-        const nextCode =
-          fresh.data.status_code ||
-          fresh.data.current_status ||
-          fresh.data.status ||
-          "";
-        if (nextCode) setSelectedStatus(nextCode);
+        setSelectedStatus(resolveOrderStatusCode(fresh.data, statuses));
+        if (fresh.data.is_voided) {
+          setIsEditingInfo(false);
+          setConfirmVoid(false);
+        }
       } else {
         toast.error(fresh.error || "Gagal memuat ulang detail order.");
       }
+    } catch {
+      toast.error("Gagal terhubung ke server.");
     } finally {
       setIsReloading(false);
     }
-  };
-
-  const resolveStatusLabel = () => {
-    if (order.status_name) return order.status_name;
-    const code = order.status_code || order.current_status || order.status;
-    if (!code) return "-";
-    const found = statuses.find((s) => s.code === code || s.id === code);
-    return found ? found.name : code;
   };
 
   const itemsTotal = items.reduce(
@@ -105,60 +102,79 @@ export default function AdminOrderDetail({
 
   const handleSaveInfo = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingInfo) return;
     setIsSavingInfo(true);
-    const res = await updateOrderInfoAction(order.id, {
-      customer_name: editCustomerName,
-      customer_phone: editCustomerPhone,
-      notes: editNotes,
-    });
-    setIsSavingInfo(false);
+    try {
+      const res = await updateOrderInfoAction(order.id, {
+        customer_name: editCustomerName,
+        customer_phone: editCustomerPhone,
+        notes: editNotes,
+      });
 
-    if (!res.success) {
-      toast.error(res.error || "Gagal menyimpan info order.");
-      return;
+      if (!res.success) {
+        toast.error(res.error || "Gagal menyimpan info order.");
+        return;
+      }
+
+      toast.success("Informasi customer & catatan diperbarui.");
+      setIsEditingInfo(false);
+      await reloadDetail();
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setIsSavingInfo(false);
     }
-
-    toast.success("Informasi customer & catatan diperbarui.");
-    setIsEditingInfo(false);
-    await reloadDetail();
   };
 
   const handleChangeStatus = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isChangingStatus) return;
     if (!selectedStatus) {
       toast.error("Pilih status terlebih dahulu.");
       return;
     }
     setIsChangingStatus(true);
-    const res = await changeOrderStatusAction(order.id, {
-      status: selectedStatus,
-      note: statusNote,
-    });
-    setIsChangingStatus(false);
+    try {
+      const res = await changeOrderStatusAction(order.id, {
+        status: selectedStatus,
+        note: statusNote,
+      });
 
-    if (!res.success) {
-      toast.error(res.error || "Gagal mengubah status.");
-      return;
+      if (!res.success) {
+        toast.error(res.error || "Gagal mengubah status.");
+        return;
+      }
+
+      toast.success("Status order berhasil diperbarui.");
+      setStatusNote("");
+      await reloadDetail();
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setIsChangingStatus(false);
     }
-
-    toast.success("Status order berhasil diperbarui.");
-    setStatusNote("");
-    await reloadDetail();
   };
 
   const handleVoid = async () => {
+    if (isVoiding) return;
     setIsVoiding(true);
-    const res = await voidOrderAction(order.id);
-    setIsVoiding(false);
+    try {
+      const res = await voidOrderAction(order.id);
 
-    if (!res.success) {
-      toast.error(res.error || "Gagal mem-void order.");
-      return;
+      if (!res.success) {
+        toast.error(res.error || "Gagal mem-void order.");
+        return;
+      }
+
+      toast.success(`Order ${order.code} telah di-void.`);
+      setConfirmVoid(false);
+      setIsEditingInfo(false);
+      await reloadDetail();
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setIsVoiding(false);
     }
-
-    toast.success(`Order ${order.code} telah di-void.`);
-    setConfirmVoid(false);
-    await reloadDetail();
   };
 
   return (
@@ -261,7 +277,7 @@ export default function AdminOrderDetail({
                     {order.code}
                   </h1>
                   <Badge variant="neutral" className="px-3 text-xs">
-                    {resolveStatusLabel()}
+                    {resolveOrderStatusLabel(order, statuses)}
                   </Badge>
                   {order.is_voided && (
                     <Badge variant="danger" className="px-3 text-xs font-bold">
@@ -282,12 +298,18 @@ export default function AdminOrderDetail({
                   Total Order
                 </p>
                 <p className="text-xl font-bold text-slate-900 dark:text-white">
-                  {formatIDR(order.total_amount ?? itemsTotal + externalsTotal)}
+                  {formatIDR(
+                    Number.isFinite(Number(order.total_amount)) &&
+                      order.total_amount !== null &&
+                      order.total_amount !== undefined
+                      ? Number(order.total_amount)
+                      : itemsTotal + externalsTotal
+                  )}
                 </p>
               </div>
             </div>
 
-            {isEditingInfo ? (
+            {isEditingInfo && !order.is_voided ? (
               <form
                 onSubmit={handleSaveInfo}
                 className="mt-4 space-y-3 border-t border-slate-100 pt-4 text-xs dark:border-slate-800"
