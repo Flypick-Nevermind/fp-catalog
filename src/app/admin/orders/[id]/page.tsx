@@ -1,0 +1,51 @@
+import React from "react";
+import { unstable_noStore as noStore } from "next/cache";
+import Link from "next/link";
+import { AlertCircle } from "lucide-react";
+import { getOrderDetailAction } from "@/app/actions/orders";
+import { listOrderStatusesAction } from "@/app/actions/order-statuses";
+import AdminOrderDetail from "@/components/AdminOrderDetail";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+export default async function AdminOrderDetailPage({
+  params,
+}: {
+  params: { id: string };
+}) {
+  noStore();
+  const [orderRes, statusesRes] = await Promise.all([
+    getOrderDetailAction(params.id),
+    listOrderStatusesAction(),
+  ]);
+
+  if (!orderRes.success || !orderRes.data) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+          <div>
+            <p className="font-semibold">Order Tidak Ditemukan</p>
+            <p className="mt-0.5 text-xs">
+              {orderRes.error || "Gagal memuat detail order."}
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/admin/orders"
+          className="inline-block text-xs font-semibold text-slate-700 underline"
+        >
+          Kembali ke Daftar Order
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <AdminOrderDetail
+      order={orderRes.data}
+      statuses={statusesRes.data || []}
+    />
+  );
+}
