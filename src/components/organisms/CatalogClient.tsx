@@ -491,6 +491,7 @@ export default function CatalogClient({
       if (!query) return true;
 
       const matchesName = product.name.toLowerCase().includes(query);
+      const matchesSku = product.sku?.toLowerCase().includes(query) ?? false;
       const matchesDesc = product.description?.toLowerCase().includes(query);
       const matchesCategoryName = getCategoryPathLabel(
         categories,
@@ -500,7 +501,7 @@ export default function CatalogClient({
         .toLowerCase()
         .includes(query);
 
-      return matchesName || matchesDesc || matchesCategoryName;
+      return matchesName || matchesSku || matchesDesc || matchesCategoryName;
     });
 
     return [...filtered].sort((a, b) => {
@@ -1104,7 +1105,7 @@ export default function CatalogClient({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari nama produk, kategori, atau bahan..."
+                placeholder="Cari nama produk, SKU, kategori, atau bahan..."
                 className={cn(
                   "w-full rounded-xl border border-slate-200/90 bg-slate-100/70 py-2.5 pl-10 text-sm text-slate-900 placeholder:text-slate-400 transition-all focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-4 focus:ring-slate-900/5 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-slate-500 dark:focus:bg-slate-800",
                   searchQuery ? "pr-16" : "pr-10"
@@ -1834,6 +1835,11 @@ export default function CatalogClient({
                                 {product.name}
                               </h3>
                             </Link>
+                            {product.sku && (
+                              <p className="mt-1 truncate font-mono text-[10px] font-medium text-slate-500 sm:text-[11px]">
+                                SKU: {product.sku}
+                              </p>
+                            )}
                             <p className="mt-1.5 text-sm font-extrabold tracking-tight text-slate-900 sm:mt-2 sm:text-lg">
                               {formatIDR(Number(product.price))}
                             </p>
@@ -1853,6 +1859,7 @@ export default function CatalogClient({
                                     id: product.id,
                                     slug: product.slug,
                                     name: product.name,
+                                    sku: product.sku,
                                     price: Number(product.price),
                                     coverUrl,
                                     categoryName,

@@ -8,11 +8,13 @@ export async function GET(req: NextRequest) {
   const upstreamParams = new URLSearchParams();
 
   const q = searchParams.get("q");
+  const sku = searchParams.get("sku");
   const categoryId = searchParams.get("category_id");
   const page = searchParams.get("page") || "1";
   const perPage = searchParams.get("per_page") || "20";
 
   if (q) upstreamParams.set("q", q);
+  if (sku) upstreamParams.set("sku", sku);
   if (categoryId) upstreamParams.set("category_id", categoryId);
   upstreamParams.set("page", page);
   upstreamParams.set("per_page", perPage);

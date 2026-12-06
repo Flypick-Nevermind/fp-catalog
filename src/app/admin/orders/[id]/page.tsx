@@ -25,8 +25,8 @@ export default async function AdminOrderDetailPage({
   if (!orderRes.success || !orderRes.data) {
     return (
       <div className="space-y-4">
-        <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+        <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600 dark:text-red-400" />
           <div>
             <p className="font-semibold">Order Tidak Ditemukan</p>
             <p className="mt-0.5 text-xs">
@@ -36,7 +36,7 @@ export default async function AdminOrderDetailPage({
         </div>
         <Link
           href="/admin/orders"
-          className="inline-block text-xs font-semibold text-slate-700 underline"
+          className="inline-block text-xs font-semibold text-slate-700 underline dark:text-slate-300"
         >
           Kembali ke Daftar Order
         </Link>
@@ -46,6 +46,7 @@ export default async function AdminOrderDetailPage({
 
   return (
     <AdminOrderDetail
+      key={orderRes.data.id}
       order={orderRes.data}
       statuses={statusesRes.data || []}
       isSuperAdmin={session?.user?.role === "superadmin"}

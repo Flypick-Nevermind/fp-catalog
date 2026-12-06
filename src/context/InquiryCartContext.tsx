@@ -29,6 +29,7 @@ export interface InquiryItem {
   id: string;
   slug: string;
   name: string;
+  sku?: string | null;
   price: number;
   coverUrl: string | null;
   categoryName?: string;
@@ -41,6 +42,7 @@ interface InquiryCartContextType {
     id: string;
     slug: string;
     name: string;
+    sku?: string | null;
     price: number;
     coverUrl: string | null;
     categoryName?: string;
@@ -102,6 +104,7 @@ export function InquiryCartProvider({
       id: string;
       slug: string;
       name: string;
+      sku?: string | null;
       price: number;
       coverUrl: string | null;
       categoryName?: string;
@@ -112,6 +115,7 @@ export function InquiryCartProvider({
           const next = [...prev];
           next[existingIndex] = {
             ...next[existingIndex],
+            sku: product.sku ?? next[existingIndex].sku,
             quantity: next[existingIndex].quantity + 1,
           };
           return next;
@@ -122,6 +126,7 @@ export function InquiryCartProvider({
             id: product.id,
             slug: product.slug,
             name: product.name,
+            sku: product.sku ?? null,
             price: Number(product.price) || 0,
             coverUrl: product.coverUrl,
             categoryName: product.categoryName,
@@ -190,7 +195,8 @@ export function InquiryCartProvider({
       .map((item, idx) => {
         const itemUrl = `${baseUrl}/product/${item.slug}`;
         const itemSubtotal = formatIDR(item.price * item.quantity);
-        return `${idx + 1}. *${item.name}*\n   • Jumlah: ${item.quantity} pcs\n   • Estimasi: ${itemSubtotal}\n   • Link: ${itemUrl}`;
+        const skuLine = item.sku ? `\n   • SKU: ${item.sku}` : "";
+        return `${idx + 1}. *${item.name}*${skuLine}\n   • Jumlah: ${item.quantity} pcs\n   • Estimasi: ${itemSubtotal}\n   • Link: ${itemUrl}`;
       })
       .join("\n\n");
 
@@ -375,6 +381,11 @@ export function InquiryCartProvider({
                                 >
                                   {item.name}
                                 </Link>
+                                {item.sku && (
+                                  <span className="mt-0.5 block font-mono text-[10px] font-semibold text-slate-500">
+                                    SKU: {item.sku}
+                                  </span>
+                                )}
                                 <div className="mt-1 text-xs font-semibold text-slate-900">
                                   {formatIDR(item.price)}
                                 </div>

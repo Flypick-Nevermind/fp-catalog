@@ -9,6 +9,10 @@ import {
   reverseOrderItemAction,
 } from "@/app/actions/orders";
 import Badge from "@/components/atoms/Badge";
+import {
+  calculateItemRemainingMap,
+  isSafeHttpUrl,
+} from "@/lib/order-utils";
 import { formatIDR } from "@/lib/utils";
 
 interface OrderItemsSectionProps {
@@ -36,51 +40,51 @@ export default function OrderItemsSection({
   const [reverseQty, setReverseQty] = useState("");
   const [isReversingItem, setIsReversingItem] = useState(false);
 
-  const itemRemainingMap = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const it of items) {
-      if (it.line_type !== "reversal" && it.qty > 0) {
-        map.set(it.id, (map.get(it.id) ?? 0) + it.qty);
-      } else if (it.reverses_item_id) {
-        map.set(
-          it.reverses_item_id,
-          (map.get(it.reverses_item_id) ?? 0) + it.qty
-        );
-      }
-    }
-    return map;
-  }, [items]);
+  const itemRemainingMap = useMemo(
+    () => calculateItemRemainingMap(items),
+    [items]
+  );
+
+  const reversingMaxQty = reversingItem
+    ? itemRemainingMap.get(reversingItem.id) ?? 0
+    : 0;
 
   const handleAddItem = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isAddingItem) return;
     setIsAddingItem(true);
-    const res = await addOrderItemAction(orderId, {
-      name: itemName,
-      qty: Number(itemQty),
-      unit_price: Number(itemPrice),
-      link: itemLink,
-      line_notes: itemNotes,
-    });
-    setIsAddingItem(false);
+    try {
+      const res = await addOrderItemAction(orderId, {
+        name: itemName,
+        qty: Number(itemQty),
+        unit_price: Number(itemPrice),
+        link: itemLink,
+        line_notes: itemNotes,
+      });
 
-    if (!res.success) {
-      toast.error(res.error || "Gagal menambahkan item.");
-      return;
+      if (!res.success) {
+        toast.error(res.error || "Gagal menambahkan item.");
+        return;
+      }
+
+      toast.success("Item berhasil ditambahkan.");
+      setItemName("");
+      setItemQty("1");
+      setItemPrice("0");
+      setItemLink("");
+      setItemNotes("");
+      setShowAddItem(false);
+      await onUpdated();
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setIsAddingItem(false);
     }
-
-    toast.success("Item berhasil ditambahkan.");
-    setItemName("");
-    setItemQty("1");
-    setItemPrice("0");
-    setItemLink("");
-    setItemNotes("");
-    setShowAddItem(false);
-    await onUpdated();
   };
 
   const handleConfirmReverseItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reversingItem) return;
+    if (!reversingItem || isReversingItem) return;
 
     const maxQty = itemRemainingMap.get(reversingItem.id) ?? 0;
     const qtyNum = Math.trunc(Number(reverseQty));
@@ -90,21 +94,26 @@ export default function OrderItemsSection({
     }
 
     setIsReversingItem(true);
-    const res = await reverseOrderItemAction(orderId, {
-      reverses_item_id: reversingItem.id,
-      qty: qtyNum,
-    });
-    setIsReversingItem(false);
+    try {
+      const res = await reverseOrderItemAction(orderId, {
+        reverses_item_id: reversingItem.id,
+        qty: qtyNum,
+      });
 
-    if (!res.success) {
-      toast.error(res.error || "Gagal melakukan reversal item.");
-      return;
+      if (!res.success) {
+        toast.error(res.error || "Gagal melakukan reversal item.");
+        return;
+      }
+
+      toast.success(`Reversal ${qtyNum}x "${reversingItem.name}" berhasil dicatat.`);
+      setReversingItem(null);
+      setReverseQty("");
+      await onUpdated();
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setIsReversingItem(false);
     }
-
-    toast.success(`Reversal ${qtyNum}x "${reversingItem.name}" berhasil dicatat.`);
-    setReversingItem(null);
-    setReverseQty("");
-    await onUpdated();
   };
 
   return (
@@ -195,8 +204,9 @@ export default function OrderItemsSection({
             </button>
             <button
               type="button"
+              disabled={isAddingItem}
               onClick={() => setShowAddItem(false)}
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 font-semibold text-slate-600 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
             >
               Batal
             </button>
@@ -204,7 +214,7 @@ export default function OrderItemsSection({
         </form>
       )}
 
-      {reversingItem && !isVoided && (
+      {reversingItem && !isVoided && reversingMaxQty > 0 && (
         <form
           onSubmit={handleConfirmReverseItem}
           className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50/70 px-5 py-3 text-xs dark:border-amber-900/50 dark:bg-amber-950/30"
@@ -214,14 +224,14 @@ export default function OrderItemsSection({
               Reversal Item: {reversingItem.name}
             </span>
             <span className="ml-2 text-amber-700 dark:text-amber-300">
-              (Maks: {itemRemainingMap.get(reversingItem.id) ?? 0} pcs)
+              (Maks: {reversingMaxQty} pcs)
             </span>
           </div>
           <div className="flex items-center gap-2">
             <input
               type="number"
               min={1}
-              max={itemRemainingMap.get(reversingItem.id) ?? 1}
+              max={reversingMaxQty}
               step={1}
               required
               value={reverseQty}
@@ -237,8 +247,9 @@ export default function OrderItemsSection({
             </button>
             <button
               type="button"
+              disabled={isReversingItem}
               onClick={() => setReversingItem(null)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-600 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
             >
               Batal
             </button>
@@ -298,9 +309,9 @@ export default function OrderItemsSection({
                           {item.line_notes}
                         </p>
                       )}
-                      {item.link && (
+                      {item.link && isSafeHttpUrl(item.link) && (
                         <a
-                          href={item.link}
+                          href={item.link.trim()}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="mt-1 inline-flex items-center gap-1 text-[11px] text-blue-600 hover:underline dark:text-blue-400"

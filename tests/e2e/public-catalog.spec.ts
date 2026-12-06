@@ -70,7 +70,7 @@ test.describe("Katalog Publik", () => {
 
     // Pencarian produk
     const searchInput = page.getByPlaceholder(
-      "Cari nama produk, kategori, atau bahan..."
+      "Cari nama produk, SKU, kategori, atau bahan..."
     );
     await searchInput.fill("zzznonexistentproduct99999");
     await expect(page.getByText("Produk Tidak Ditemukan")).toBeVisible({
@@ -80,6 +80,19 @@ test.describe("Katalog Publik", () => {
     // Reset semua filter
     await page.getByRole("button", { name: "Reset Semua Filter" }).click();
     await expect(cards).toHaveCount(20, { timeout: 15000 });
+  });
+
+  test("pencarian berdasarkan SKU via /api/public/products?sku= bekerja", async ({
+    request,
+  }) => {
+    const res = await request.get("/api/public/products?sku=FP001");
+    expect(res.status()).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(Array.isArray(body.data?.items)).toBe(true);
+    if (body.data.items.length > 0) {
+      expect(body.data.items[0].sku).toBe("FP001");
+    }
   });
 
   test("sorting harga dan filter rentang harga bekerja tanpa error", async ({

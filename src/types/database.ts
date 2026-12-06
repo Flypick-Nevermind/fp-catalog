@@ -26,6 +26,7 @@ export type ProductStatus = "published" | "draft";
 export interface Product {
   id: string;
   name: string;
+  sku?: string | null;
   slug: string;
   description: string;
   source_url?: string | null;
