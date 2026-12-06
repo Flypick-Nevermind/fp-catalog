@@ -172,6 +172,11 @@ export async function updateCategoryAction(
     return { success: false, error: "Akses ditolak." };
   }
 
+  const trimmedId = categoryId?.trim();
+  if (!trimmedId) {
+    return { success: false, error: "ID kategori tidak valid." };
+  }
+
   const trimmedName = newName.trim();
   if (trimmedName.length < 2) {
     return { success: false, error: "Nama kategori minimal 2 karakter." };
@@ -179,7 +184,7 @@ export async function updateCategoryAction(
 
   try {
     const res = await fetch(
-      `${getApiBaseUrl()}/admin/categories/${encodeURIComponent(categoryId)}`,
+      `${getApiBaseUrl()}/admin/categories/${encodeURIComponent(trimmedId)}`,
       {
         method: "PUT",
         headers: {
@@ -200,7 +205,9 @@ export async function updateCategoryAction(
     }
 
     revalidateTag("public-categories");
+    revalidateTag("public-products");
     revalidatePath("/", "layout");
+    revalidatePath("/catalog");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin/products/new");
 
@@ -221,9 +228,14 @@ export async function deleteCategoryAction(
     return { success: false, error: "Akses ditolak." };
   }
 
+  const trimmedId = categoryId?.trim();
+  if (!trimmedId) {
+    return { success: false, error: "ID kategori tidak valid." };
+  }
+
   try {
     const res = await fetch(
-      `${getApiBaseUrl()}/admin/categories/${encodeURIComponent(categoryId)}`,
+      `${getApiBaseUrl()}/admin/categories/${encodeURIComponent(trimmedId)}`,
       {
         method: "DELETE",
         headers: {
@@ -242,7 +254,9 @@ export async function deleteCategoryAction(
     }
 
     revalidateTag("public-categories");
+    revalidateTag("public-products");
     revalidatePath("/", "layout");
+    revalidatePath("/catalog");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin/products/new");
 

@@ -6,5 +6,10 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminAdsPage() {
   const res = await listAdminAdsAction("all");
-  return <AdminAdsManager initialAds={res.data || []} />;
+  return (
+    <AdminAdsManager
+      initialAds={res.data || []}
+      initialError={res.success ? null : res.error}
+    />
+  );
 }

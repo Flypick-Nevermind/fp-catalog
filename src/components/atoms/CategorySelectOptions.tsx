@@ -12,6 +12,8 @@ interface CategorySelectOptionsProps {
   counts?: Record<string, number>;
   /** ID kategori yang sedang terpilih (menjaga opsi induk tetap tampil bila masih dipakai). */
   selectedCategoryId?: string | null;
+  /** Jika true, selalu tampilkan opsi induk "(Semua)" meskipun directCounts tidak lengkap (mis. server-side pagination). */
+  alwaysShowParentOption?: boolean;
 }
 
 /**
@@ -25,6 +27,7 @@ export default function CategorySelectOptions({
   directCounts,
   counts,
   selectedCategoryId,
+  alwaysShowParentOption = false,
 }: CategorySelectOptionsProps) {
   const tree = buildCategoryTree(categories);
 
@@ -45,7 +48,9 @@ export default function CategorySelectOptions({
 
         const directCount = directCounts?.[parent.id] ?? 0;
         const showParentOption =
-          directCount > 0 || selectedCategoryId === parent.id;
+          alwaysShowParentOption ||
+          directCount > 0 ||
+          selectedCategoryId === parent.id;
 
         return (
           <optgroup key={parent.id} label={parent.name}>

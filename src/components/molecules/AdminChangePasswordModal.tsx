@@ -5,7 +5,6 @@ import { toast } from "react-toastify";
 import {
   Loader2,
   X,
-  CheckCircle2,
   ShieldAlert,
   Eye,
   EyeOff,
@@ -86,8 +85,17 @@ export default function AdminChangePasswordModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     setError(null);
 
+    if (newPassword.length < 8) {
+      setError("Password baru minimal 8 karakter.");
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setError("Password baru harus berbeda dari password saat ini.");
+      return;
+    }
     if (newPassword !== confirmPassword) {
       setError("Konfirmasi password baru tidak cocok.");
       return;
@@ -100,7 +108,6 @@ export default function AdminChangePasswordModal({
         const msg = res.error || "Gagal mengubah password.";
         setError(msg);
         toast.error(msg);
-        setIsLoading(false);
         return;
       }
 
@@ -132,8 +139,9 @@ export default function AdminChangePasswordModal({
               </div>
               <button
                 type="button"
+                disabled={isLoading}
                 onClick={handleClose}
-                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
                 aria-label="Tutup modal"
               >
                 <X className="h-4 w-4" />
@@ -141,8 +149,8 @@ export default function AdminChangePasswordModal({
             </div>
 
             {error && (
-              <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+              <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
                 <span>{error}</span>
               </div>
             )}

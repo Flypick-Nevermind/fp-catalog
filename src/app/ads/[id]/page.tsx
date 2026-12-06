@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarClock } from "lucide-react";
 import { fetchPublicAdDetail } from "@/lib/public-ads";
+import { isSafeHttpUrl } from "@/lib/order-utils";
 import SanitizedHtml from "@/components/atoms/SanitizedHtml";
 import AdDetailShareButton from "@/components/atoms/AdDetailShareButton";
 
@@ -16,6 +17,7 @@ function formatValidUntil(iso?: string): string {
     day: "numeric",
     month: "long",
     year: "numeric",
+    timeZone: "Asia/Jakarta",
   }).format(d);
 }
 
@@ -49,11 +51,11 @@ export default async function PublicAdDetailPage({
 
       <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
         <article className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          {ad.image_url && (
+          {ad.image_url && isSafeHttpUrl(ad.image_url) && (
             <div className="relative w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={ad.image_url}
+                src={ad.image_url.trim()}
                 alt={ad.name}
                 className="max-h-[420px] w-full object-cover"
               />

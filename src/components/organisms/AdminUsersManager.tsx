@@ -9,7 +9,6 @@ import {
   Trash2,
   Loader2,
   X,
-  CheckCircle2,
   ShieldAlert,
   Eye,
   EyeOff,
@@ -22,6 +21,7 @@ import {
   deleteAdminUserAction,
   updateAdminUserAction,
 } from "@/app/actions/users";
+import { formatDateWIB } from "@/lib/utils";
 
 interface AdminUsersManagerProps {
   initialUsers: AdminUserItem[];
@@ -30,13 +30,8 @@ interface AdminUsersManagerProps {
 }
 
 function formatLastLogin(value?: string | null): string {
-  if (!value) return "Belum pernah login";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Belum pernah login";
-  return date.toLocaleString("id-ID", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  const formatted = formatDateWIB(value ?? undefined);
+  return formatted === "-" ? "Belum pernah login" : formatted;
 }
 
 export default function AdminUsersManager({
@@ -89,75 +84,102 @@ export default function AdminUsersManager({
     setEditError(null);
   };
 
+  const isEditingSelf = Boolean(
+    editingUser &&
+      editingUser.email.toLowerCase() === currentUserEmail.toLowerCase()
+  );
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (createLoading) return;
     setCreateError(null);
     setCreateLoading(true);
 
-    const res = await createAdminUserAction({
-      display_name: createName,
-      email: createEmail,
-      password: createPassword,
-      role: createRole,
-    });
+    try {
+      const res = await createAdminUserAction({
+        display_name: createName,
+        email: createEmail,
+        password: createPassword,
+        role: createRole,
+      });
 
-    setCreateLoading(false);
-    if (!res.success) {
-      const msg = res.error || "Gagal membuat akun admin.";
+      if (!res.success) {
+        const msg = res.error || "Gagal membuat akun admin.";
+        setCreateError(msg);
+        toast.error(msg);
+        return;
+      }
+
+      setCreateOpen(false);
+      toast.success("Akun admin baru berhasil dibuat.");
+      router.refresh();
+    } catch {
+      const msg = "Gagal terhubung ke server.";
       setCreateError(msg);
       toast.error(msg);
-      return;
+    } finally {
+      setCreateLoading(false);
     }
-
-    setCreateOpen(false);
-    toast.success("Akun admin baru berhasil dibuat.");
-    router.refresh();
   };
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingUser) return;
+    if (!editingUser || editLoading) return;
     setEditError(null);
     setEditLoading(true);
 
-    const res = await updateAdminUserAction(editingUser.id, {
-      display_name: editName,
-      email: editEmail,
-      role: editRole,
-      is_active: editActive,
-    });
+    try {
+      const res = await updateAdminUserAction(editingUser.id, {
+        display_name: editName,
+        email: editEmail,
+        role: isEditingSelf ? "superadmin" : editRole,
+        is_active: isEditingSelf ? true : editActive,
+      });
 
-    setEditLoading(false);
-    if (!res.success) {
-      const msg = res.error || "Gagal memperbarui akun admin.";
+      if (!res.success) {
+        const msg = res.error || "Gagal memperbarui akun admin.";
+        setEditError(msg);
+        toast.error(msg);
+        return;
+      }
+
+      setEditingUser(null);
+      toast.success("Data akun admin berhasil diperbarui.");
+      router.refresh();
+    } catch {
+      const msg = "Gagal terhubung ke server.";
       setEditError(msg);
       toast.error(msg);
-      return;
+    } finally {
+      setEditLoading(false);
     }
-
-    setEditingUser(null);
-    toast.success("Data akun admin berhasil diperbarui.");
-    router.refresh();
   };
 
   const handleDelete = async () => {
-    if (!deletingUser) return;
+    if (!deletingUser || deleteLoading) return;
     setDeleteError(null);
     setDeleteLoading(true);
 
-    const res = await deleteAdminUserAction(deletingUser.id);
-    setDeleteLoading(false);
+    try {
+      const res = await deleteAdminUserAction(deletingUser.id);
 
-    if (!res.success) {
-      const msg = res.error || "Gagal menghapus akun admin.";
+      if (!res.success) {
+        const msg = res.error || "Gagal menghapus akun admin.";
+        setDeleteError(msg);
+        toast.error(msg);
+        return;
+      }
+
+      setDeletingUser(null);
+      toast.success("Akun admin berhasil dihapus.");
+      router.refresh();
+    } catch {
+      const msg = "Gagal terhubung ke server.";
       setDeleteError(msg);
       toast.error(msg);
-      return;
+    } finally {
+      setDeleteLoading(false);
     }
-
-    setDeletingUser(null);
-    toast.success("Akun admin berhasil dihapus.");
-    router.refresh();
   };
 
   return (
@@ -184,8 +206,8 @@ export default function AdminUsersManager({
       </div>
 
       {initialError && (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <span>{initialError}</span>
         </div>
       )}
@@ -229,7 +251,7 @@ export default function AdminUsersManager({
                             {user.display_name || "-"}
                           </span>
                           {isSelf && (
-                            <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
+                            <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
                               Anda
                             </span>
                           )}
@@ -240,7 +262,7 @@ export default function AdminUsersManager({
                         <span
                           className={`inline-flex rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
                             user.role === "superadmin"
-                              ? "bg-purple-50 text-purple-700 ring-1 ring-purple-200/70"
+                              ? "bg-purple-50 text-purple-700 ring-1 ring-purple-200/70 dark:bg-purple-950/50 dark:text-purple-300 dark:ring-purple-800/70"
                               : "bg-slate-100 text-slate-700"
                           }`}
                         >
@@ -251,8 +273,8 @@ export default function AdminUsersManager({
                         <span
                           className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                             user.is_active
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-red-50 text-red-700"
+                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                              : "bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300"
                           }`}
                         >
                           <span
@@ -288,7 +310,7 @@ export default function AdminUsersManager({
                                 ? "Tidak dapat menghapus akun sendiri"
                                 : "Hapus akun"
                             }
-                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50/60 px-2.5 py-1.5 text-[11px] font-semibold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
+                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50/60 px-2.5 py-1.5 text-[11px] font-semibold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-400 dark:hover:bg-red-950/60"
                           >
                             <Trash2 className="h-3 w-3" />
                             <span>Hapus</span>
@@ -319,16 +341,18 @@ export default function AdminUsersManager({
               </div>
               <button
                 type="button"
-                onClick={() => !createLoading && setCreateOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Tutup modal"
+                disabled={createLoading}
+                onClick={() => setCreateOpen(false)}
+                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {createError && (
-              <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+              <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
                 <span>{createError}</span>
               </div>
             )}
@@ -445,16 +469,18 @@ export default function AdminUsersManager({
               </div>
               <button
                 type="button"
-                onClick={() => !editLoading && setEditingUser(null)}
-                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Tutup modal"
+                disabled={editLoading}
+                onClick={() => setEditingUser(null)}
+                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {editError && (
-              <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+              <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
                 <span>{editError}</span>
               </div>
             )}
@@ -492,28 +518,41 @@ export default function AdminUsersManager({
                 </label>
                 <select
                   value={editRole}
+                  disabled={isEditingSelf}
                   onChange={(e) => setEditRole(e.target.value as AdminRole)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <option value="admin">admin</option>
                   <option value="superadmin">superadmin</option>
                 </select>
+                {isEditingSelf && (
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    Role akun sendiri tidak dapat diubah untuk mencegah terkunci.
+                  </p>
+                )}
               </div>
 
-              <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+              <label
+                className={`flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 ${
+                  isEditingSelf ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+                }`}
+              >
                 <div>
                   <p className="text-xs font-semibold text-slate-800">
                     Status Aktif
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    Akun nonaktif tidak dapat login ke dashboard
+                    {isEditingSelf
+                      ? "Tidak dapat menonaktifkan akun sendiri"
+                      : "Akun nonaktif tidak dapat login ke dashboard"}
                   </p>
                 </div>
                 <input
                   type="checkbox"
+                  disabled={isEditingSelf}
                   checked={editActive}
                   onChange={(e) => setEditActive(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+                  className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 disabled:cursor-not-allowed"
                 />
               </label>
 
@@ -558,8 +597,8 @@ export default function AdminUsersManager({
             </p>
 
             {deleteError && (
-              <div className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
                 <span>{deleteError}</span>
               </div>
             )}

@@ -15,5 +15,5 @@ export default async function AdminEditAdPage({
     notFound();
   }
 
-  return <AdminAdForm initialAd={res.data} />;
+  return <AdminAdForm key={res.data.id} initialAd={res.data} />;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,6 +16,7 @@ import imageCompression from "browser-image-compression";
 import { createAdminAdAction, updateAdminAdAction } from "@/app/actions/ads";
 import { uploadProductImageAction } from "@/app/actions/product";
 import SanitizedHtml from "@/components/atoms/SanitizedHtml";
+import { isSafeHttpUrl } from "@/lib/order-utils";
 import { formatIDR } from "@/lib/utils";
 import type { Ad, AdStatus } from "@/types/database";
 
@@ -76,22 +77,39 @@ export default function AdminAdForm({ initialAd }: AdminAdFormProps) {
         image_url: initialAd.image_url || "",
         content: initialAd.content || "",
         status: initialAd.status || "draft",
-        active_from: toDatetimeLocalValue(initialAd.active_from),
-        active_until: toDatetimeLocalValue(initialAd.active_until),
+        active_from: "",
+        active_until: "",
         daily_budget: String(initialAd.daily_budget ?? 100000),
       };
     }
-    const def = getDefaultPeriod();
     return {
       name: "",
       image_url: "",
       content: "",
       status: "draft",
-      active_from: def.from,
-      active_until: def.until,
+      active_from: "",
+      active_until: "",
       daily_budget: "100000",
     };
   });
+
+  // Inisialisasi nilai datetime-local di client agar tidak terjadi hydration mismatch
+  useEffect(() => {
+    if (initialAd) {
+      setForm((prev) => ({
+        ...prev,
+        active_from: toDatetimeLocalValue(initialAd.active_from),
+        active_until: toDatetimeLocalValue(initialAd.active_until),
+      }));
+    } else {
+      const def = getDefaultPeriod();
+      setForm((prev) => ({
+        ...prev,
+        active_from: prev.active_from || def.from,
+        active_until: prev.active_until || def.until,
+      }));
+    }
+  }, [initialAd]);
 
   const estimatedBilling = useMemo(() => {
     const budget = Number(form.daily_budget);
@@ -141,6 +159,7 @@ export default function AdminAdForm({ initialAd }: AdminAdFormProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving || isUploadingBanner) return;
 
     if (!form.name.trim()) {
       toast.error("Nama internal iklan wajib diisi.");
@@ -148,6 +167,10 @@ export default function AdminAdForm({ initialAd }: AdminAdFormProps) {
     }
     if (!form.image_url.trim()) {
       toast.error("Gambar banner wajib diunggah.");
+      return;
+    }
+    if (!isSafeHttpUrl(form.image_url)) {
+      toast.error("URL gambar banner harus diawali http:// atau https://.");
       return;
     }
 
@@ -179,22 +202,27 @@ export default function AdminAdForm({ initialAd }: AdminAdFormProps) {
     };
 
     setIsSaving(true);
-    const res =
-      isEditing && initialAd
-        ? await updateAdminAdAction(initialAd.id, payload)
-        : await createAdminAdAction(payload);
-    setIsSaving(false);
+    try {
+      const res =
+        isEditing && initialAd
+          ? await updateAdminAdAction(initialAd.id, payload)
+          : await createAdminAdAction(payload);
 
-    if (!res.success) {
-      toast.error(res.error || "Gagal menyimpan iklan.");
-      return;
+      if (!res.success) {
+        toast.error(res.error || "Gagal menyimpan iklan.");
+        setIsSaving(false);
+        return;
+      }
+
+      toast.success(
+        isEditing ? "Iklan berhasil diperbarui." : "Iklan baru berhasil dibuat."
+      );
+      router.push("/admin/ads");
+      router.refresh();
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+      setIsSaving(false);
     }
-
-    toast.success(
-      isEditing ? "Iklan berhasil diperbarui." : "Iklan baru berhasil dibuat."
-    );
-    router.push("/admin/ads");
-    router.refresh();
   };
 
   return (
@@ -293,11 +321,11 @@ export default function AdminAdForm({ initialAd }: AdminAdFormProps) {
               className="flex-1 rounded-xl border border-slate-200 px-3.5 py-2 text-xs text-slate-700 focus:border-slate-900 focus:outline-none"
             />
           </div>
-          {form.image_url && (
+          {form.image_url && isSafeHttpUrl(form.image_url) && (
             <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={form.image_url}
+                src={form.image_url.trim()}
                 alt="Preview Banner"
                 className="max-h-48 w-full rounded-lg object-contain"
               />

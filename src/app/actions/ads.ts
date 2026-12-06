@@ -77,9 +77,14 @@ export async function getAdminAdDetailAction(
     };
   }
 
+  const trimmedId = id?.trim();
+  if (!trimmedId) {
+    return { success: false, error: "ID iklan tidak valid." };
+  }
+
   try {
     const res = await fetch(
-      `${getApiBaseUrl()}/admin/ads/${encodeURIComponent(id)}`,
+      `${getApiBaseUrl()}/admin/ads/${encodeURIComponent(trimmedId)}`,
       {
         method: "GET",
         headers: {
@@ -153,9 +158,14 @@ export async function updateAdminAdAction(
     return { success: false, error: "Akses ditolak." };
   }
 
+  const trimmedId = id?.trim();
+  if (!trimmedId) {
+    return { success: false, error: "ID iklan tidak valid." };
+  }
+
   try {
     const res = await fetch(
-      `${getApiBaseUrl()}/admin/ads/${encodeURIComponent(id)}`,
+      `${getApiBaseUrl()}/admin/ads/${encodeURIComponent(trimmedId)}`,
       {
         method: "PUT",
         headers: {
@@ -176,7 +186,8 @@ export async function updateAdminAdAction(
     }
 
     revalidatePath("/admin/ads");
-    revalidatePath(`/ads/${id}`);
+    revalidatePath(`/admin/ads/${trimmedId}`);
+    revalidatePath(`/ads/${trimmedId}`);
     revalidatePath("/catalog");
     return { success: true };
   } catch {
@@ -195,9 +206,14 @@ export async function deleteAdminAdAction(
     return { success: false, error: "Akses ditolak." };
   }
 
+  const trimmedId = id?.trim();
+  if (!trimmedId) {
+    return { success: false, error: "ID iklan tidak valid." };
+  }
+
   try {
     const res = await fetch(
-      `${getApiBaseUrl()}/admin/ads/${encodeURIComponent(id)}`,
+      `${getApiBaseUrl()}/admin/ads/${encodeURIComponent(trimmedId)}`,
       {
         method: "DELETE",
         headers: {
@@ -216,7 +232,8 @@ export async function deleteAdminAdAction(
     }
 
     revalidatePath("/admin/ads");
-    revalidatePath(`/ads/${id}`);
+    revalidatePath(`/admin/ads/${trimmedId}`);
+    revalidatePath(`/ads/${trimmedId}`);
     revalidatePath("/catalog");
     return { success: true };
   } catch {
@@ -239,9 +256,18 @@ export async function getAdminAdStatsAction(
     };
   }
 
+  const trimmedId = id?.trim();
+  if (!trimmedId) {
+    return { success: false, error: "ID iklan tidak valid." };
+  }
+
+  const safeDays = Math.max(1, Math.min(365, Math.trunc(Number(days) || 31)));
+
   try {
     const res = await fetch(
-      `${getApiBaseUrl()}/admin/ads/${encodeURIComponent(id)}/stats?days=${days}`,
+      `${getApiBaseUrl()}/admin/ads/${encodeURIComponent(
+        trimmedId
+      )}/stats?days=${safeDays}`,
       {
         method: "GET",
         headers: {

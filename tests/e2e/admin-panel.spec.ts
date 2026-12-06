@@ -4,11 +4,22 @@ test.describe("Admin Panel - Autentikasi & Proteksi Rute", () => {
   test("rute admin terproteksi mengarahkan ke /admin/login jika belum login", async ({
     page,
   }) => {
-    await page.goto("/admin/products");
-    await expect(page).toHaveURL(/\/admin\/login/);
-    await expect(
-      page.getByRole("heading", { name: "Admin Panel Katalog" })
-    ).toBeVisible();
+    for (const route of [
+      "/admin",
+      "/admin/products",
+      "/admin/products/new",
+      "/admin/categories",
+      "/admin/yuan-rates",
+      "/admin/ads",
+      "/admin/ads/new",
+      "/admin/users",
+    ]) {
+      await page.goto(route);
+      await expect(page).toHaveURL(/\/admin\/login/);
+      await expect(
+        page.getByRole("heading", { name: "Admin Panel Katalog" })
+      ).toBeVisible();
+    }
   });
 
   test("form login admin memvalidasi kredensial yang salah", async ({
@@ -50,8 +61,16 @@ test.describe("Admin Panel - Autentikasi & Proteksi Rute", () => {
       },
     ]);
 
-    await page.goto("/admin/users");
-    await expect(page).toHaveURL(/\/admin\/login/);
+    for (const route of [
+      "/admin",
+      "/admin/categories",
+      "/admin/yuan-rates",
+      "/admin/ads",
+      "/admin/users",
+    ]) {
+      await page.goto(route);
+      await expect(page).toHaveURL(/\/admin\/login/);
+    }
   });
 
   test("rute order management dan status order terproteksi saat belum login atau JWT palsu", async ({

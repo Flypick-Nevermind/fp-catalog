@@ -37,6 +37,13 @@ export default function ProductGallery({
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
 
+  // Pastikan activeIndex selalu valid jika jumlah gambar berubah
+  useEffect(() => {
+    if (sortedImages.length > 0 && activeIndex >= sortedImages.length) {
+      setActiveIndex(0);
+    }
+  }, [activeIndex, sortedImages.length]);
+
   const handlePrev = useCallback(() => {
     setIsZoomed(false);
     setActiveIndex((prev) =>

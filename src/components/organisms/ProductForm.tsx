@@ -11,12 +11,8 @@ import {
   Trash2,
   Save,
   Loader2,
-  Sparkles,
   ArrowLeft,
   FolderPlus,
-  Calculator,
-  Scale,
-  TrendingUp,
 } from "lucide-react";
 import Link from "next/link";
 import MultiImageUploader from "@/components/molecules/MultiImageUploader";
@@ -29,20 +25,22 @@ import { saveProductAction } from "@/app/actions/product";
 import { createCategoryAction } from "@/app/actions/categories";
 import { fetchPublicActiveYuanRate } from "@/lib/public-api";
 import { PRODUCT_SKU_MAX_LENGTH } from "@/constants/product";
-import { isValidProductSku, sanitizeProductSkuInput } from "@/lib/utils";
+import { ADMIN_LAST_EDITED_ID_KEY } from "@/constants/storage";
+import {
+  formatIDR,
+  generateProductSku,
+  isValidProductSku,
+  sanitizeProductSkuInput,
+  slugify,
+} from "@/lib/utils";
 import { Category, Product } from "@/types/database";
 import {
-  DEFAULT_RATE_PER_KG,
-  DEFAULT_PROXY_COST_PER_KG,
-  DEFAULT_YUAN_MULTIPLIER,
   DEFAULT_CALC_WEIGHT_GRAMS,
-  MIN_CHARGEABLE_KG,
   getPublicAttributes,
   extractJastipCalcMeta,
   extractSpecWeightGrams,
   computeJastipFinalPrice,
 } from "@/lib/jastip-calc";
-import { formatIDR, slugify } from "@/lib/utils";
 
 function isEmptyOrZero(val: unknown): boolean {
   if (val === "" || val === null || val === undefined) return true;
@@ -63,7 +61,15 @@ const formSchema = z.object({
     .optional()
     .default(""),
   slug: z.string().optional().default(""),
-  source_url: z.string().optional().default(""),
+  source_url: z
+    .string()
+    .trim()
+    .refine(
+      (val) => !val || /^https?:\/\/.+/i.test(val),
+      "Link Sumber / Referensi harus diawali http:// atau https://"
+    )
+    .optional()
+    .default(""),
   category_id: z.string().nullable().optional(),
   price: z.coerce.number().min(0, "Harga tidak boleh negatif"),
   status: z.enum(["published", "draft"]),
@@ -138,9 +144,7 @@ export default function ProductForm({
   // State Kalkulator Otomatis Jastip dinonaktifkan sementara (gunakan harga riil langsung)
   const [useAutoCalc] = useState<boolean>(false);
   const [weightGrams, setWeightGrams] = useState<number>(0);
-  const [ratePerKg, setRatePerKg] = useState<number>(
-    () => initialCalcMeta.ratePerKg
-  );
+  const [ratePerKg] = useState<number>(() => initialCalcMeta.ratePerKg);
   const [yuanPrice, setYuanPrice] = useState<number>(
     () => initialCalcMeta.yuanPrice
   );
@@ -152,11 +156,8 @@ export default function ProductForm({
   const isSlugManuallyEditedRef = useRef(false);
   const cnyInputRef = useRef(cnyInput);
   cnyInputRef.current = cnyInput;
-  const [yuanMultiplier, setYuanMultiplier] = useState<number>(
+  const [yuanMultiplier] = useState<number>(
     () => initialCalcMeta.yuanMultiplier
-  );
-  const [baseItemPrice, setBaseItemPrice] = useState<number>(() =>
-    Math.round(initialCalcMeta.yuanPrice * initialCalcMeta.yuanMultiplier)
   );
 
   const defaultValues: ProductFormValues = initialData
@@ -191,19 +192,28 @@ export default function ProductForm({
   useEffect(() => {
     if (didFetchYuanRateRef.current) return;
     didFetchYuanRateRef.current = true;
-    fetchPublicActiveYuanRate().then((rate) => {
-      if (rate && rate > 0) {
-        setActiveYuanRate(rate);
-        if (
-          !isEmptyOrZero(cnyInputRef.current) &&
-          isEmptyOrZero(getValues("price"))
-        ) {
-          setValue("price", Math.round(Number(cnyInputRef.current) * rate), {
-            shouldValidate: true,
-          });
+    let isMounted = true;
+    fetchPublicActiveYuanRate()
+      .then((rate) => {
+        if (!isMounted) return;
+        if (rate && rate > 0) {
+          setActiveYuanRate(rate);
+          if (
+            !isEmptyOrZero(cnyInputRef.current) &&
+            isEmptyOrZero(getValues("price"))
+          ) {
+            setValue("price", Math.round(Number(cnyInputRef.current) * rate), {
+              shouldValidate: true,
+            });
+          }
         }
-      }
-    });
+      })
+      .catch(() => {
+        // Abaikan jika gagal mengambil kurs publik
+      });
+    return () => {
+      isMounted = false;
+    };
   }, [getValues, setValue]);
 
   const { fields, append, remove } = useFieldArray({
@@ -235,14 +245,7 @@ export default function ProductForm({
   // Rumus Perhitungan Jastip:
   // Kategori Umum (Tas/Sepatu): Berat dikenakan = max(berat_kg, 0.2 kg)
   // Kategori Food / Makanan: Tanpa batas min 200g (proporsional per gram, atau 0 kg jika berat 0)
-  const {
-    actualKg,
-    chargeableKg,
-    isMinWeightApplied,
-    shippingCost: weightCostBuyer,
-    shippingMargin: estimatedMargin,
-    finalPrice: calculatedTotalPrice,
-  } = computeJastipFinalPrice(
+  const { finalPrice: calculatedTotalPrice } = computeJastipFinalPrice(
     {
       weightGrams,
       yuanPrice,
@@ -260,8 +263,6 @@ export default function ProductForm({
 
   const watchedName = watch("name");
   const watchedPrice = watch("price");
-  const watchedAttributes = watch("attributes");
-  const liveActualWeightGrams = extractSpecWeightGrams(watchedAttributes);
 
   const isCnyFilled = !isEmptyOrZero(cnyInput);
   const isIdrFilled = !isCnyFilled && !isEmptyOrZero(watchedPrice);
@@ -296,27 +297,33 @@ export default function ProductForm({
   };
 
   const handleCreateCategory = async () => {
-    if (!newCategoryName.trim()) return;
+    const trimmed = newCategoryName.trim();
+    if (!trimmed || isCreatingCategory) return;
     setIsCreatingCategory(true);
-    const res = await createCategoryAction(
-      newCategoryName,
-      newCategoryParentId || null
-    );
-    setIsCreatingCategory(false);
+    try {
+      const res = await createCategoryAction(
+        trimmed,
+        newCategoryParentId || null
+      );
 
-    if (res.success && res.data) {
-      const created: Category = {
-        ...res.data,
-        created_at: new Date().toISOString(),
-      };
-      setCategories((prev) => [...prev, created]);
-      setValue("category_id", created.id);
-      setNewCategoryName("");
-      setNewCategoryParentId("");
-      setShowNewCategoryInput(false);
-      toast.success(`Kategori "${created.name}" berhasil ditambahkan.`);
-    } else {
-      toast.error(res.error || "Gagal membuat kategori.");
+      if (res.success && res.data) {
+        const created: Category = {
+          ...res.data,
+          created_at: new Date().toISOString(),
+        };
+        setCategories((prev) => [...prev, created]);
+        setValue("category_id", created.id);
+        setNewCategoryName("");
+        setNewCategoryParentId("");
+        setShowNewCategoryInput(false);
+        toast.success(`Kategori "${created.name}" berhasil ditambahkan.`);
+      } else {
+        toast.error(res.error || "Gagal membuat kategori.");
+      }
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setIsCreatingCategory(false);
     }
   };
 
@@ -353,7 +360,7 @@ export default function ProductForm({
       }
 
       if (typeof window !== "undefined" && response.data?.id) {
-        sessionStorage.setItem("fp_admin_last_edited_id", response.data.id);
+        sessionStorage.setItem(ADMIN_LAST_EDITED_ID_KEY, response.data.id);
       }
 
       toast.success(
@@ -388,7 +395,7 @@ export default function ProductForm({
   return (
     <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6">
       {serverError && (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
           {serverError}
         </div>
       )}
@@ -466,16 +473,30 @@ export default function ProductForm({
 
             {/* SKU Produk */}
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                SKU Produk{" "}
-                <span className="text-xs font-normal text-slate-400">
-                  (Opsional, huruf/angka maks 32 karakter)
-                </span>
-              </label>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label className="block text-sm font-medium text-slate-700">
+                  SKU Produk{" "}
+                  <span className="text-xs font-normal text-slate-400">
+                    (Opsional, huruf/angka maks 32 karakter)
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setValue("sku", generateProductSku(), {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    })
+                  }
+                  className="text-xs font-medium text-slate-600 hover:text-slate-900"
+                >
+                  Generate SKU
+                </button>
+              </div>
               <input
                 type="text"
                 maxLength={PRODUCT_SKU_MAX_LENGTH}
-                placeholder="Contoh: FLYK100"
+                placeholder="Contoh: FP001 atau klik Generate SKU"
                 {...register("sku", {
                   onChange: (e) => {
                     e.target.value = sanitizeProductSkuInput(e.target.value);
@@ -504,6 +525,11 @@ export default function ProductForm({
                 {...register("source_url")}
                 className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 placeholder:text-slate-400"
               />
+              {errors.source_url && (
+                <p className="mt-1 text-xs text-red-600">
+                  {errors.source_url.message}
+                </p>
+              )}
               <p className="mt-1 text-[11px] text-slate-400">
                 Tautan ini tidak akan tampil ke pembeli di katalog publik, hanya untuk memudahkan admin memesan barang kembali.
               </p>
@@ -812,6 +838,12 @@ export default function ProductForm({
                       type="text"
                       value={newCategoryName}
                       onChange={(e) => setNewCategoryName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void handleCreateCategory();
+                        }
+                      }}
                       placeholder={
                         newCategoryParentId
                           ? "Nama sub-kategori..."
@@ -822,7 +854,7 @@ export default function ProductForm({
                     <button
                       type="button"
                       disabled={isCreatingCategory || !newCategoryName.trim()}
-                      onClick={handleCreateCategory}
+                      onClick={() => void handleCreateCategory()}
                       className="shrink-0 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
                     >
                       {isCreatingCategory ? "..." : "Tambah"}
@@ -835,7 +867,7 @@ export default function ProductForm({
             <hr className="border-slate-200" />
 
             {serverError && (
-              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
                 {serverError}
               </div>
             )}

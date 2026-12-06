@@ -29,11 +29,11 @@ import {
   FolderInput,
   CheckSquare,
   FileSpreadsheet,
-  Scale,
   Filter,
 } from "lucide-react";
 import { Category, Product } from "@/types/database";
 import {
+  listAdminProductsAction,
   listAdminProductsPagedAction,
   deleteProductAction,
   toggleProductStatusAction,
@@ -41,16 +41,12 @@ import {
   bulkUpdateProductStatusAction,
   bulkUpdateProductCategoryAction,
   bulkDeleteProductsAction,
-  bulkSetProductWeightAction,
 } from "@/app/actions/product";
 import AdminExcelMenu from "@/components/molecules/AdminExcelMenu";
 import CategorySelectOptions from "@/components/atoms/CategorySelectOptions";
-import {
-  getCategoryPathLabel,
-  getInclusiveCategoryIds,
-} from "@/lib/category-utils";
+import { getCategoryPathLabel } from "@/lib/category-utils";
+import { filterAdminProducts } from "@/lib/admin-product-utils";
 import { downloadProductsExcel } from "@/lib/excel";
-import { extractJastipCalcMeta } from "@/lib/jastip-calc";
 import { formatIDR, cn } from "@/lib/utils";
 
 type StatusFilter = "all" | "published" | "draft";
@@ -85,6 +81,8 @@ export default function AdminProductTable({
   );
   const [isLoadingPage, setIsLoadingPage] = useState(false);
   const isFirstPageFetchRef = useRef(true);
+  const requestIdRef = useRef(0);
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [confirmDeleteProduct, setConfirmDeleteProduct] =
     useState<Product | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -95,6 +93,9 @@ export default function AdminProductTable({
 
   // State Bulk Actions (Centang Banyak Produk Sekaligus)
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedProductsMap, setSelectedProductsMap] = useState<
+    Record<string, Product>
+  >({});
   const [bulkCategoryId, setBulkCategoryId] = useState<string>("");
   const [isBulkProcessing, setIsBulkProcessing] = useState(false);
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
@@ -193,25 +194,53 @@ export default function AdminProductTable({
     pageProducts.filter((p) => p.status === "draft").length;
 
   const fetchCurrentPage = useCallback(async () => {
+    const reqId = ++requestIdRef.current;
     setIsLoadingPage(true);
     try {
+      if (categoryFilter === "uncategorized") {
+        const allRes = await listAdminProductsAction(categories);
+        if (reqId !== requestIdRef.current) return;
+        if (!allRes.success || !allRes.data) {
+          toast.error(allRes.error || "Gagal memuat produk tanpa kategori.");
+          return;
+        }
+        const uncategorizedList = filterAdminProducts(
+          allRes.data,
+          categories,
+          {
+            statusFilter,
+            categoryFilter: "uncategorized",
+            searchQuery,
+          }
+        );
+        const offset = (currentPage - 1) * pageSize;
+        setPageProducts(uncategorizedList.slice(offset, offset + pageSize));
+        setServerTotalItems(uncategorizedList.length);
+        return;
+      }
+
       const res = await listAdminProductsPagedAction({
         page: currentPage,
         perPage: pageSize,
         status: statusFilter === "all" ? undefined : statusFilter,
-        categoryId:
-          categoryFilter !== "all" && categoryFilter !== "uncategorized"
-            ? categoryFilter
-            : undefined,
+        categoryId: categoryFilter !== "all" ? categoryFilter : undefined,
         q: searchQuery.trim() || undefined,
         categories,
       });
+      if (reqId !== requestIdRef.current) return;
       if (res.success && res.data) {
         setPageProducts(res.data.items);
         setServerTotalItems(res.data.total);
+      } else {
+        toast.error(res.error || "Gagal memuat daftar produk.");
       }
+    } catch {
+      if (reqId !== requestIdRef.current) return;
+      toast.error("Gagal terhubung ke server produk.");
     } finally {
-      setIsLoadingPage(false);
+      if (reqId === requestIdRef.current) {
+        setIsLoadingPage(false);
+      }
     }
   }, [
     currentPage,
@@ -276,32 +305,16 @@ export default function AdminProductTable({
     searchQuery,
   ]);
 
-  // Hitung jumlah produk per kategori (langsung & akumulasi) serta tanpa kategori
-  const { categoryCounts, directCategoryCounts, uncategorizedCount } =
-    useMemo(() => {
-      const counts: Record<string, number> = {};
-      const directCounts: Record<string, number> = {};
-      let uncategorized = 0;
-      const catById = new Map(categories.map((c) => [c.id, c]));
-
-      products.forEach((p) => {
-        if (p.category_id) {
-          directCounts[p.category_id] = (directCounts[p.category_id] || 0) + 1;
-          counts[p.category_id] = (counts[p.category_id] || 0) + 1;
-          const cat = catById.get(p.category_id);
-          if (cat?.parent_id) {
-            counts[cat.parent_id] = (counts[cat.parent_id] || 0) + 1;
-          }
-        } else {
-          uncategorized += 1;
-        }
-      });
-      return {
-        categoryCounts: counts,
-        directCategoryCounts: directCounts,
-        uncategorizedCount: uncategorized,
-      };
-    }, [products, categories]);
+  // Hitung jumlah produk langsung per kategori untuk opsi dropdown
+  const directCategoryCounts = useMemo(() => {
+    const directCounts: Record<string, number> = {};
+    pageProducts.forEach((p) => {
+      if (p.category_id) {
+        directCounts[p.category_id] = (directCounts[p.category_id] || 0) + 1;
+      }
+    });
+    return directCounts;
+  }, [pageProducts]);
 
   const selectedCategoryLabel = useMemo(() => {
     if (categoryFilter === "all") return null;
@@ -309,46 +322,11 @@ export default function AdminProductTable({
     return getCategoryPathLabel(categories, categoryFilter, "Kategori");
   }, [categoryFilter, categories]);
 
-  // Filter berdasarkan Card Status (All / Published / Draft), Kategori (inklusif) & Pencarian Cepat
-  const filteredProducts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const inclusiveIds =
-      categoryFilter !== "all" && categoryFilter !== "uncategorized"
-        ? getInclusiveCategoryIds(categories, categoryFilter)
-        : null;
-
-    return products.filter((p) => {
-      const matchesStatus =
-        statusFilter === "all" || p.status === statusFilter;
-      if (!matchesStatus) return false;
-
-      const matchesCategory =
-        categoryFilter === "all"
-          ? true
-          : categoryFilter === "uncategorized"
-          ? !p.category_id
-          : Boolean(p.category_id && inclusiveIds?.has(p.category_id));
-      if (!matchesCategory) return false;
-
-      if (!q) return true;
-      const catLabel = getCategoryPathLabel(
-        categories,
-        p.category_id,
-        p.categories?.name
-      ).toLowerCase();
-      return (
-        p.name.toLowerCase().includes(q) ||
-        p.slug.toLowerCase().includes(q) ||
-        catLabel.includes(q)
-      );
-    });
-  }, [products, categories, statusFilter, categoryFilter, searchQuery]);
-
   // Hitung total halaman berdasarkan total dari backend (per-page)
   const totalItems = serverTotalItems;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
 
-  // Jika baru selesai Edit Produk tertentu, pastikan otomatis membuka halaman tempat produk tersebut berada
+  // Jika baru selesai Edit Produk tertentu, sorot produk tersebut
   useEffect(() => {
     if (!isStateRestored) return;
     const editedId = sessionStorage.getItem(ADMIN_LAST_EDITED_ID_KEY);
@@ -357,18 +335,20 @@ export default function AdminProductTable({
     sessionStorage.removeItem(ADMIN_LAST_EDITED_ID_KEY);
     setHighlightedProductId(editedId);
 
-    const idxInFiltered = filteredProducts.findIndex((p) => p.id === editedId);
-    if (idxInFiltered !== -1) {
-      const targetPage = Math.floor(idxInFiltered / pageSize) + 1;
-      setCurrentPage(targetPage);
-    }
-
     const timer = setTimeout(() => {
       setHighlightedProductId(null);
     }, 4000);
 
     return () => clearTimeout(timer);
-  }, [isStateRestored, filteredProducts, pageSize]);
+  }, [isStateRestored]);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) {
+        clearTimeout(noticeTimerRef.current);
+      }
+    };
+  }, []);
 
   // Pastikan currentPage tetap valid saat filter atau jumlah produk berkurang
   useEffect(() => {
@@ -483,66 +463,111 @@ export default function AdminProductTable({
   };
 
   const handleQuickToggleStatus = async (product: Product) => {
+    if (togglingId) return;
     const nextStatus =
       product.status === "published" ? "draft" : "published";
     const rollback = applyOptimisticStatus(new Set([product.id]), nextStatus);
 
     setTogglingId(product.id);
-    const res = await toggleProductStatusAction(product.id, nextStatus);
-    setTogglingId(null);
+    try {
+      const res = await toggleProductStatusAction(product.id, nextStatus);
 
-    if (!res.success) {
+      if (!res.success) {
+        rollback();
+        toast.error(res.error || "Gagal mengubah status produk.");
+        return;
+      }
+      setSelectedProductsMap((prev) =>
+        prev[product.id]
+          ? { ...prev, [product.id]: { ...prev[product.id], status: nextStatus } }
+          : prev
+      );
+      toast.success(
+        `Status "${product.name}" diubah menjadi ${
+          nextStatus === "published" ? "Published" : "Draft"
+        }.`
+      );
+      refreshAfterMutation();
+    } catch {
       rollback();
-      toast.error(res.error || "Gagal mengubah status produk.");
-      return;
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setTogglingId(null);
     }
-    toast.success(
-      `Status "${product.name}" diubah menjadi ${
-        nextStatus === "published" ? "Published" : "Draft"
-      }.`
-    );
-    refreshAfterMutation();
   };
 
   const handleDuplicateProduct = async (product: Product) => {
+    if (duplicatingId) return;
     setDuplicatingId(product.id);
-    const res = await duplicateProductAction(product.id);
-    setDuplicatingId(null);
+    try {
+      const res = await duplicateProductAction(product.id);
 
-    if (!res.success) {
-      toast.error(res.error || "Gagal menduplikasi produk.");
-      return;
+      if (!res.success) {
+        toast.error(res.error || "Gagal menduplikasi produk.");
+        return;
+      }
+      toast.success(`Produk "${product.name}" berhasil diduplikasi.`);
+      refreshAfterMutation();
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setDuplicatingId(null);
     }
-    toast.success(`Produk "${product.name}" berhasil diduplikasi.`);
-    refreshAfterMutation();
   };
 
   const handleConfirmDelete = async () => {
-    if (!confirmDeleteProduct) return;
+    if (!confirmDeleteProduct || isDeleting) return;
+    const targetId = confirmDeleteProduct.id;
     const targetName = confirmDeleteProduct.name;
     setIsDeleting(true);
-    const res = await deleteProductAction(confirmDeleteProduct.id);
-    setIsDeleting(false);
+    try {
+      const res = await deleteProductAction(targetId);
 
-    if (!res.success) {
-      toast.error(res.error || "Gagal menghapus produk.");
-      return;
+      if (!res.success) {
+        toast.error(res.error || "Gagal menghapus produk.");
+        return;
+      }
+
+      setSelectedIds((prev) => prev.filter((id) => id !== targetId));
+      setSelectedProductsMap((prev) => {
+        if (!(targetId in prev)) return prev;
+        const next = { ...prev };
+        delete next[targetId];
+        return next;
+      });
+      setConfirmDeleteProduct(null);
+      toast.success(`Produk "${targetName}" berhasil dihapus.`);
+      refreshAfterMutation();
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setIsDeleting(false);
     }
-
-    setSelectedIds((prev) => prev.filter((id) => id !== confirmDeleteProduct.id));
-    setConfirmDeleteProduct(null);
-    toast.success(`Produk "${targetName}" berhasil dihapus.`);
-    refreshAfterMutation();
   };
 
-  // Bersihkan ID yang sudah tidak ada di daftar produk terbaru
+  // Sinkronkan data produk terbaru ke cache produk yang sedang dicentang
   useEffect(() => {
-    const validSet = new Set(products.map((p) => p.id));
-    setSelectedIds((prev) => {
-      const next = prev.filter((id) => validSet.has(id));
-      return next.length === prev.length ? prev : next;
+    if (pageProducts.length === 0) return;
+    setSelectedProductsMap((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const p of pageProducts) {
+        if (p.id in next) {
+          next[p.id] = p;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
     });
-  }, [products]);
+  }, [pageProducts]);
+
+  const selectedProducts = useMemo(
+    () =>
+      selectedIds
+        .map((id) => selectedProductsMap[id])
+        .filter((p): p is Product => Boolean(p)),
+    [selectedIds, selectedProductsMap]
+  );
 
   const currentPageIds = useMemo(
     () => paginatedProducts.map((p) => p.id),
@@ -557,35 +582,55 @@ export default function AdminProductTable({
     currentPageIds.some((id) => selectedIds.includes(id)) &&
     !isAllCurrentPageSelected;
 
-  const handleToggleSelectRow = (productId: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(productId)
-        ? prev.filter((id) => id !== productId)
-        : [...prev, productId]
-    );
+  const handleToggleSelectRow = (product: Product) => {
+    const isAlreadySelected = selectedIds.includes(product.id);
+    if (isAlreadySelected) {
+      setSelectedIds((prev) => prev.filter((id) => id !== product.id));
+      setSelectedProductsMap((prev) => {
+        const next = { ...prev };
+        delete next[product.id];
+        return next;
+      });
+    } else {
+      setSelectedIds((prev) => [...prev, product.id]);
+      setSelectedProductsMap((prev) => ({ ...prev, [product.id]: product }));
+    }
   };
 
   const handleToggleSelectCurrentPage = () => {
     if (isAllCurrentPageSelected) {
-      setSelectedIds((prev) =>
-        prev.filter((id) => !currentPageIds.includes(id))
-      );
+      const pageIdSet = new Set(currentPageIds);
+      setSelectedIds((prev) => prev.filter((id) => !pageIdSet.has(id)));
+      setSelectedProductsMap((prev) => {
+        const next = { ...prev };
+        for (const id of currentPageIds) {
+          delete next[id];
+        }
+        return next;
+      });
     } else {
-      setSelectedIds((prev) => {
-        const merged = new Set([...prev, ...currentPageIds]);
-        return Array.from(merged);
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...currentPageIds])));
+      setSelectedProductsMap((prev) => {
+        const next = { ...prev };
+        for (const p of paginatedProducts) {
+          next[p.id] = p;
+        }
+        return next;
       });
     }
   };
 
-  const handleSelectAllFiltered = () => {
-    const allFilteredIds = filteredProducts.map((p) => p.id);
-    setSelectedIds(allFilteredIds);
+  const handleClearSelection = () => {
+    setSelectedIds([]);
+    setSelectedProductsMap({});
   };
 
   const showNotice = (msg: string) => {
+    if (noticeTimerRef.current) {
+      clearTimeout(noticeTimerRef.current);
+    }
     setBulkNotice(msg);
-    setTimeout(() => {
+    noticeTimerRef.current = setTimeout(() => {
       setBulkNotice((curr) => (curr === msg ? null : curr));
     }, 4500);
   };
@@ -593,26 +638,36 @@ export default function AdminProductTable({
   const handleBulkStatusChange = async (newStatus: "published" | "draft") => {
     if (selectedIds.length === 0 || isBulkProcessing) return;
     const targetIds = [...selectedIds];
+    const prevSelectedMap = { ...selectedProductsMap };
     const rollback = applyOptimisticStatus(new Set(targetIds), newStatus);
-    setSelectedIds([]);
+    handleClearSelection();
     setIsBulkProcessing(true);
 
-    const res = await bulkUpdateProductStatusAction(targetIds, newStatus);
-    setIsBulkProcessing(false);
+    try {
+      const res = await bulkUpdateProductStatusAction(targetIds, newStatus);
 
-    if (!res.success) {
+      if (!res.success) {
+        rollback();
+        setSelectedIds(targetIds);
+        setSelectedProductsMap(prevSelectedMap);
+        toast.error(res.error || "Gagal mengubah status produk secara massal.");
+        return;
+      }
+
+      const msg = `Berhasil mengubah ${
+        res.data?.updatedCount || targetIds.length
+      } produk menjadi ${newStatus === "published" ? "Published" : "Draft"}.`;
+      toast.success(msg);
+      showNotice(msg);
+      refreshAfterMutation();
+    } catch {
       rollback();
       setSelectedIds(targetIds);
-      toast.error(res.error || "Gagal mengubah status produk secara massal.");
-      return;
+      setSelectedProductsMap(prevSelectedMap);
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setIsBulkProcessing(false);
     }
-
-    const msg = `Berhasil mengubah ${
-      res.data?.updatedCount || targetIds.length
-    } produk menjadi ${newStatus === "published" ? "Published" : "Draft"}.`;
-    toast.success(msg);
-    showNotice(msg);
-    refreshAfterMutation();
   };
 
   const handleBulkMoveCategory = async () => {
@@ -625,71 +680,56 @@ export default function AdminProductTable({
         : categories.find((c) => c.id === bulkCategoryId)?.name || "Kategori baru";
 
     setIsBulkProcessing(true);
-    const res = await bulkUpdateProductCategoryAction(
-      selectedIds,
-      targetCategoryId
-    );
-    setIsBulkProcessing(false);
+    try {
+      const res = await bulkUpdateProductCategoryAction(
+        selectedIds,
+        targetCategoryId
+      );
 
-    if (!res.success) {
-      toast.error(res.error || "Gagal memindahkan kategori produk secara massal.");
-      return;
+      if (!res.success) {
+        toast.error(res.error || "Gagal memindahkan kategori produk secara massal.");
+        return;
+      }
+
+      const msg = `Berhasil memindahkan ${
+        res.data?.updatedCount || selectedIds.length
+      } produk ke "${categoryName}".`;
+      toast.success(msg);
+      showNotice(msg);
+      setBulkCategoryId("");
+      handleClearSelection();
+      refreshAfterMutation();
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setIsBulkProcessing(false);
     }
-
-    const msg = `Berhasil memindahkan ${
-      res.data?.updatedCount || selectedIds.length
-    } produk ke "${categoryName}".`;
-    toast.success(msg);
-    showNotice(msg);
-    setBulkCategoryId("");
-    setSelectedIds([]);
-    router.refresh();
   };
 
   const handleConfirmBulkDelete = async () => {
     if (selectedIds.length === 0 || isBulkProcessing) return;
     setIsBulkProcessing(true);
-    const res = await bulkDeleteProductsAction(selectedIds);
-    setIsBulkProcessing(false);
+    try {
+      const res = await bulkDeleteProductsAction(selectedIds);
 
-    if (!res.success) {
-      toast.error(res.error || "Gagal menghapus produk secara massal.");
-      return;
+      if (!res.success) {
+        toast.error(res.error || "Gagal menghapus produk secara massal.");
+        return;
+      }
+
+      const msg = `Berhasil menghapus ${
+        res.data?.deletedCount || selectedIds.length
+      } produk secara permanen.`;
+      toast.success(msg);
+      showNotice(msg);
+      setShowBulkDeleteConfirm(false);
+      handleClearSelection();
+      refreshAfterMutation();
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setIsBulkProcessing(false);
     }
-
-    const msg = `Berhasil menghapus ${
-      res.data?.deletedCount || selectedIds.length
-    } produk secara permanen.`;
-    toast.success(msg);
-    showNotice(msg);
-    setShowBulkDeleteConfirm(false);
-    setSelectedIds([]);
-    router.refresh();
-  };
-
-  const handleBulkSetZeroWeight = async () => {
-    if (selectedIds.length === 0 || isBulkProcessing) return;
-
-    const confirmed = window.confirm(
-      `Setel berat tagihan menjadi 0 gr untuk ${selectedIds.length} produk yang dipilih?\n\n` +
-        `Harga jual produk akan otomatis dihitung murni dari: Harga Yuan × Pengali Kurs (Harga Riil Yuan tanpa biaya ongkir berat).`
-    );
-    if (!confirmed) return;
-
-    setIsBulkProcessing(true);
-    const res = await bulkSetProductWeightAction(selectedIds, 0);
-    setIsBulkProcessing(false);
-
-    if (!res.success) {
-      alert(res.error || "Gagal mengubah berat produk.");
-      return;
-    }
-
-    showNotice(
-      `Berhasil mengatur ${res.data?.updatedCount || selectedIds.length} produk menjadi berat 0 gr (Harga Riil Yuan).`
-    );
-    setSelectedIds([]);
-    router.refresh();
   };
 
   return (
@@ -853,14 +893,20 @@ export default function AdminProductTable({
         <div className="flex flex-wrap items-center gap-2">
           <AdminExcelMenu
             allProducts={products}
-            filteredProducts={filteredProducts}
-            selectedIds={selectedIds}
+            totalProductsCount={totalProducts}
+            filteredTotalCount={totalItems}
+            selectedProducts={selectedProducts}
             categories={categories}
             isFiltered={
               statusFilter !== "all" ||
               categoryFilter !== "all" ||
               Boolean(searchQuery.trim())
             }
+            activeFilters={{
+              statusFilter,
+              categoryFilter,
+              searchQuery,
+            }}
           />
           <Link
             href="/admin/products/new"
@@ -874,7 +920,7 @@ export default function AdminProductTable({
       </div>
 
       {/* Tabel Daftar Produk */}
-      {products.length === 0 ? (
+      {totalProducts === 0 && pageProducts.length === 0 && !isLoadingPage ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-14 text-center">
           <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
             <Package className="h-6 w-6" />
@@ -915,29 +961,18 @@ export default function AdminProductTable({
 
           {/* Toolbar Bulk Actions (Muncul saat ada produk yang dicentang) */}
           {selectedIds.length > 0 && (
-            <div className="flex flex-col gap-3 border-b border-sky-200 bg-sky-50/90 px-6 py-3.5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-col gap-3 border-b border-sky-200 bg-sky-50/90 px-6 py-3.5 lg:flex-row lg:items-center lg:justify-between dark:border-sky-900/60 dark:bg-sky-950/40">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-2.5 py-1 text-xs font-bold text-white shadow-2xs">
                   <CheckSquare className="h-3.5 w-3.5" />
                   {selectedIds.length} produk dipilih
                 </span>
 
-                {selectedIds.length < filteredProducts.length && (
-                  <button
-                    type="button"
-                    disabled={isBulkProcessing}
-                    onClick={handleSelectAllFiltered}
-                    className="rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-xs font-semibold text-sky-800 transition hover:bg-sky-100 disabled:opacity-50"
-                  >
-                    Pilih Semua ({filteredProducts.length})
-                  </button>
-                )}
-
                 <button
                   type="button"
                   disabled={isBulkProcessing}
-                  onClick={() => setSelectedIds([])}
-                  className="rounded-lg px-2 py-1 text-xs font-medium text-slate-600 underline decoration-slate-400 underline-offset-2 hover:text-slate-900 disabled:opacity-50"
+                  onClick={handleClearSelection}
+                  className="rounded-lg px-2 py-1 text-xs font-medium text-slate-600 underline decoration-slate-400 underline-offset-2 hover:text-slate-900 disabled:opacity-50 dark:text-slate-300 dark:decoration-slate-500 dark:hover:text-white"
                 >
                   Batal Pilih
                 </button>
@@ -1004,19 +1039,16 @@ export default function AdminProductTable({
                 {/* Bulk Export Excel */}
                 <button
                   type="button"
-                  disabled={isBulkProcessing}
+                  disabled={isBulkProcessing || selectedProducts.length === 0}
                   onClick={() => {
-                    const selected = products.filter((p) =>
-                      selectedIds.includes(p.id)
-                    );
-                    downloadProductsExcel(selected, categories, {
-                      filenamePrefix: `Produk-Terpilih-${selected.length}-Flypick-Catalog`,
+                    downloadProductsExcel(selectedProducts, categories, {
+                      filenamePrefix: `Produk-Terpilih-${selectedProducts.length}-Flypick-Catalog`,
                     });
                   }}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 shadow-2xs transition hover:bg-emerald-50 disabled:opacity-50"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-                  Export Excel ({selectedIds.length})
+                  Export Excel ({selectedProducts.length})
                 </button>
 
                 {/* Bulk Delete */}
@@ -1074,13 +1106,12 @@ export default function AdminProductTable({
                       : totalProducts}
                     )
                   </option>
-                  {uncategorizedCount > 0 && (
-                    <option value="uncategorized">Tanpa Kategori</option>
-                  )}
+                  <option value="uncategorized">Tanpa Kategori</option>
                   <CategorySelectOptions
                     categories={categories}
                     directCounts={directCategoryCounts}
                     selectedCategoryId={categoryFilter}
+                    alwaysShowParentOption
                   />
                 </select>
               </div>
@@ -1196,7 +1227,6 @@ export default function AdminProductTable({
                     const isDuplicating = duplicatingId === product.id;
                     const isHighlighted = highlightedProductId === product.id;
                     const isSelected = selectedIds.includes(product.id);
-                    const calcMeta = extractJastipCalcMeta(product);
 
                     return (
                       <tr
@@ -1204,17 +1234,17 @@ export default function AdminProductTable({
                         className={cn(
                           "transition-colors duration-300",
                           isSelected
-                            ? "bg-sky-50/70"
+                            ? "bg-sky-50/70 dark:bg-sky-950/35"
                             : isHighlighted
-                            ? "bg-sky-50/90 ring-1 ring-inset ring-sky-300"
-                            : "hover:bg-slate-50/70"
+                            ? "bg-sky-50/90 ring-1 ring-inset ring-sky-300 dark:bg-sky-950/50 dark:ring-sky-800"
+                            : "hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
                         )}
                       >
                         <td className="pl-6 pr-2 py-4 text-center">
                           <input
                             type="checkbox"
                             checked={isSelected}
-                            onChange={() => handleToggleSelectRow(product.id)}
+                            onChange={() => handleToggleSelectRow(product)}
                             aria-label={`Pilih ${product.name}`}
                             className="h-4 w-4 cursor-pointer rounded border-slate-300 text-slate-900 focus:ring-slate-900"
                           />

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Check, Copy, Share2 } from "lucide-react";
 import { trackAdEvent } from "@/lib/public-ads";
 
@@ -14,6 +14,23 @@ export default function AdDetailShareButton({
   adName,
 }: AdDetailShareButtonProps) {
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const markCopied = () => {
+    setCopied(true);
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = setTimeout(() => setCopied(false), 2500);
+  };
 
   const getAdUrl = () => {
     if (typeof window !== "undefined") {
@@ -28,8 +45,7 @@ export default function AdDetailShareButton({
     const url = getAdUrl();
     try {
       await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      markCopied();
     } catch {
       const input = document.createElement("input");
       input.value = url;
@@ -37,8 +53,7 @@ export default function AdDetailShareButton({
       input.select();
       document.execCommand("copy");
       document.body.removeChild(input);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      markCopied();
     }
     void trackAdEvent(adId, "share");
   };
@@ -49,12 +64,12 @@ export default function AdDetailShareButton({
 
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
-        void trackAdEvent(adId, "share");
         await navigator.share({
           title: adName,
           text: shareText,
           url,
         });
+        void trackAdEvent(adId, "share");
         return;
       } catch {
         return;

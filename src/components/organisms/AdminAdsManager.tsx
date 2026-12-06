@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  AlertCircle,
   BarChart3,
   Calendar,
   Edit3,
@@ -19,32 +20,20 @@ import {
   getAdminAdStatsAction,
   listAdminAdsAction,
 } from "@/app/actions/ads";
-import { formatIDR } from "@/lib/utils";
+import { formatDateWIB, formatIDR } from "@/lib/utils";
 import type { Ad, AdState, AdStatsDetail, AdStatus } from "@/types/database";
 
 interface AdminAdsManagerProps {
   initialAds: Ad[];
-}
-
-function formatDateTimeShort(iso?: string): string {
-  if (!iso) return "-";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(d);
+  initialError?: string | null;
 }
 
 function StateBadge({ state }: { state?: AdState }) {
   const styles: Record<AdState, string> = {
-    live: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    scheduled: "bg-sky-50 text-sky-700 border-sky-200",
-    expired: "bg-rose-50 text-rose-700 border-rose-200",
-    draft: "bg-slate-100 text-slate-600 border-slate-200",
+    live: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/60",
+    scheduled: "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-900/60",
+    expired: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900/60",
+    draft: "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
   };
   const label = state || "draft";
   return (
@@ -58,10 +47,18 @@ function StateBadge({ state }: { state?: AdState }) {
   );
 }
 
-export default function AdminAdsManager({ initialAds }: AdminAdsManagerProps) {
+export default function AdminAdsManager({
+  initialAds,
+  initialError = null,
+}: AdminAdsManagerProps) {
   const [ads, setAds] = useState<Ad[]>(initialAds);
+  const [listError, setListError] = useState<string | null>(initialError);
   const [statusFilter, setStatusFilter] = useState<AdStatus | "all">("all");
   const [isLoadingList, setIsLoadingList] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const isInitialMountRef = useRef(true);
+  const listReqIdRef = useRef(0);
+  const statsReqIdRef = useRef(0);
 
   // Modal Stats state
   const [statsAd, setStatsAd] = useState<Ad | null>(null);
@@ -69,49 +66,95 @@ export default function AdminAdsManager({ initialAds }: AdminAdsManagerProps) {
   const [isLoadingStats, setIsLoadingStats] = useState(false);
 
   const reloadAds = useCallback(async (filter: AdStatus | "all") => {
+    const reqId = ++listReqIdRef.current;
     setIsLoadingList(true);
-    const res = await listAdminAdsAction(filter);
-    setIsLoadingList(false);
-    if (res.success && res.data) {
-      setAds(res.data);
-    } else if (res.error) {
-      toast.error(res.error);
+    try {
+      const res = await listAdminAdsAction(filter);
+      if (reqId !== listReqIdRef.current) return;
+      if (res.success && res.data) {
+        setAds(res.data);
+        setListError(null);
+      } else {
+        const msg = res.error || "Gagal memuat daftar iklan.";
+        setListError(msg);
+        toast.error(msg);
+      }
+    } catch {
+      if (reqId !== listReqIdRef.current) return;
+      const msg = "Gagal terhubung ke server.";
+      setListError(msg);
+      toast.error(msg);
+    } finally {
+      if (reqId === listReqIdRef.current) {
+        setIsLoadingList(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    reloadAds(statusFilter);
+    if (isInitialMountRef.current) {
+      isInitialMountRef.current = false;
+      return;
+    }
+    void reloadAds(statusFilter);
   }, [statusFilter, reloadAds]);
 
   const handleDelete = async (ad: Ad) => {
+    if (deletingId) return;
     const confirmed = window.confirm(
       `Hapus iklan "${ad.name}"? Riwayat event juga akan ikut terhapus.`
     );
     if (!confirmed) return;
 
-    const res = await deleteAdminAdAction(ad.id);
-    if (!res.success) {
-      toast.error(res.error || "Gagal menghapus iklan.");
-      return;
-    }
+    setDeletingId(ad.id);
+    try {
+      const res = await deleteAdminAdAction(ad.id);
+      if (!res.success) {
+        toast.error(res.error || "Gagal menghapus iklan.");
+        return;
+      }
 
-    toast.success("Iklan berhasil dihapus.");
-    reloadAds(statusFilter);
+      toast.success("Iklan berhasil dihapus.");
+      await reloadAds(statusFilter);
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const openStatsModal = async (ad: Ad) => {
+    const reqId = ++statsReqIdRef.current;
     setStatsAd(ad);
     setStatsDetail(null);
     setIsLoadingStats(true);
-    const res = await getAdminAdStatsAction(ad.id, 31);
-    setIsLoadingStats(false);
+    try {
+      const res = await getAdminAdStatsAction(ad.id, 31);
+      if (reqId !== statsReqIdRef.current) return;
 
-    if (!res.success || !res.data) {
-      toast.error(res.error || "Gagal memuat statistik iklan.");
-      return;
+      if (!res.success || !res.data) {
+        toast.error(res.error || "Gagal memuat statistik iklan.");
+        return;
+      }
+      setStatsDetail(res.data);
+    } catch {
+      if (reqId !== statsReqIdRef.current) return;
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      if (reqId === statsReqIdRef.current) {
+        setIsLoadingStats(false);
+      }
     }
-    setStatsDetail(res.data);
   };
+
+  const closeStatsModal = () => {
+    statsReqIdRef.current++;
+    setStatsAd(null);
+    setStatsDetail(null);
+    setIsLoadingStats(false);
+  };
+
+  const dailyRows = Array.isArray(statsDetail?.daily) ? statsDetail.daily : [];
 
   return (
     <div className="space-y-6">
@@ -142,6 +185,13 @@ export default function AdminAdsManager({ initialAds }: AdminAdsManagerProps) {
           <span>Buat Iklan</span>
         </Link>
       </div>
+
+      {listError && (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span>{listError}</span>
+        </div>
+      )}
 
       {/* Filter Status */}
       <div className="flex items-center gap-2">
@@ -220,23 +270,23 @@ export default function AdminAdsManager({ initialAds }: AdminAdsManagerProps) {
                     <td className="px-4 py-3.5 text-slate-600">
                       <div className="flex items-center gap-1.5">
                         <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                        <span>{formatDateTimeShort(ad.active_from)}</span>
+                        <span>{formatDateWIB(ad.active_from)}</span>
                       </div>
                       <div className="mt-0.5 pl-5 text-[11px] text-slate-400">
-                        s/d {formatDateTimeShort(ad.active_until)}
+                        s/d {formatDateWIB(ad.active_until)}
                       </div>
                     </td>
                     <td className="px-4 py-3.5">
                       <p className="font-semibold text-slate-900">
-                        {formatIDR(ad.daily_budget)}/hari
+                        {formatIDR(Number(ad.daily_budget) || 0)}/hari
                       </p>
                       {typeof ad.total_billing === "number" && (
                         <p className="text-[11px] text-slate-500">
-                          Total: {formatIDR(ad.total_billing)}
+                          Total: {formatIDR(Number(ad.total_billing) || 0)}
                         </p>
                       )}
                       {typeof ad.share_hari_ini === "number" && (
-                        <p className="mt-0.5 text-[11px] font-medium text-emerald-600">
+                        <p className="mt-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
                           Porsi hari ini:{" "}
                           {(ad.share_hari_ini * 100).toFixed(1)}%
                         </p>
@@ -249,6 +299,7 @@ export default function AdminAdsManager({ initialAds }: AdminAdsManagerProps) {
                             href={`/ads/${ad.id}`}
                             target="_blank"
                             rel="noopener noreferrer"
+                            aria-label={`Lihat halaman publik ${ad.name}`}
                             className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
                             title="Lihat halaman detail publik"
                           >
@@ -257,7 +308,8 @@ export default function AdminAdsManager({ initialAds }: AdminAdsManagerProps) {
                         )}
                         <button
                           type="button"
-                          onClick={() => openStatsModal(ad)}
+                          aria-label={`Lihat statistik ${ad.name}`}
+                          onClick={() => void openStatsModal(ad)}
                           className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
                           title="Statistik"
                         >
@@ -267,6 +319,7 @@ export default function AdminAdsManager({ initialAds }: AdminAdsManagerProps) {
                           href={`/admin/ads/${ad.id}`}
                           target="_blank"
                           rel="noopener noreferrer"
+                          aria-label={`Edit ${ad.name}`}
                           className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
                           title="Edit di tab baru"
                         >
@@ -274,11 +327,17 @@ export default function AdminAdsManager({ initialAds }: AdminAdsManagerProps) {
                         </Link>
                         <button
                           type="button"
-                          onClick={() => handleDelete(ad)}
-                          className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50"
+                          aria-label={`Hapus ${ad.name}`}
+                          disabled={deletingId === ad.id}
+                          onClick={() => void handleDelete(ad)}
+                          className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900/50 dark:text-rose-400 dark:hover:bg-rose-950/40"
                           title="Hapus"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          {deletingId === ad.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3.5 w-3.5" />
+                          )}
                         </button>
                       </div>
                     </td>
@@ -303,7 +362,8 @@ export default function AdminAdsManager({ initialAds }: AdminAdsManagerProps) {
               </div>
               <button
                 type="button"
-                onClick={() => setStatsAd(null)}
+                aria-label="Tutup modal statistik"
+                onClick={closeStatsModal}
                 className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-4 w-4" />
@@ -346,8 +406,8 @@ export default function AdminAdsManager({ initialAds }: AdminAdsManagerProps) {
                       <p className="text-[11px] font-medium text-slate-500">
                         CTR
                       </p>
-                      <p className="mt-1 text-lg font-bold tabular-nums text-emerald-700">
-                        {(statsDetail.ctr * 100).toFixed(2)}%
+                      <p className="mt-1 text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                        {((Number(statsDetail.ctr) || 0) * 100).toFixed(2)}%
                       </p>
                     </div>
                   </div>
@@ -356,7 +416,7 @@ export default function AdminAdsManager({ initialAds }: AdminAdsManagerProps) {
                     <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
                       Riwayat Harian (31 Hari Terakhir)
                     </h4>
-                    {statsDetail.daily.length === 0 ? (
+                    {dailyRows.length === 0 ? (
                       <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500">
                         Belum ada aktivitas harian.
                       </p>
@@ -372,7 +432,7 @@ export default function AdminAdsManager({ initialAds }: AdminAdsManagerProps) {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100 tabular-nums">
-                            {statsDetail.daily.map((row) => (
+                            {dailyRows.map((row) => (
                               <tr key={row.date}>
                                 <td className="px-3.5 py-2 font-medium text-slate-800">
                                   {row.date}

@@ -45,6 +45,12 @@ export async function listAdminUsersAction(): Promise<
       error: "Sesi login telah berakhir. Silakan login kembali.",
     };
   }
+  if (session.user.role !== "superadmin") {
+    return {
+      success: false,
+      error: "Hanya superadmin yang dapat mengakses daftar akun admin.",
+    };
+  }
 
   try {
     const res = await fetch(`${getApiBaseUrl()}/admin/users`, {
@@ -83,6 +89,12 @@ export async function createAdminUserAction(
     return {
       success: false,
       error: "Sesi login telah berakhir. Silakan login kembali.",
+    };
+  }
+  if (session.user.role !== "superadmin") {
+    return {
+      success: false,
+      error: "Hanya superadmin yang dapat membuat akun admin.",
     };
   }
 
@@ -127,6 +139,8 @@ export async function createAdminUserAction(
     }
 
     revalidatePath("/admin/users");
+    revalidatePath("/admin/orders");
+    revalidatePath("/admin/orders/new");
     return { success: true };
   } catch {
     return {
@@ -147,13 +161,41 @@ export async function updateAdminUserAction(
       error: "Sesi login telah berakhir. Silakan login kembali.",
     };
   }
+  if (session.user.role !== "superadmin") {
+    return {
+      success: false,
+      error: "Hanya superadmin yang dapat memperbarui akun admin.",
+    };
+  }
+
+  const trimmedId = id?.trim();
+  if (!trimmedId) {
+    return {
+      success: false,
+      error: "ID akun admin tidak valid.",
+    };
+  }
 
   const body: UpdateAdminInput = {};
   if (typeof input.display_name === "string") {
-    body.display_name = input.display_name.trim();
+    const trimmedName = input.display_name.trim();
+    if (!trimmedName) {
+      return {
+        success: false,
+        error: "Nama tampilan wajib diisi.",
+      };
+    }
+    body.display_name = trimmedName;
   }
   if (typeof input.email === "string") {
-    body.email = input.email.trim();
+    const trimmedEmail = input.email.trim();
+    if (!trimmedEmail) {
+      return {
+        success: false,
+        error: "Email wajib diisi.",
+      };
+    }
+    body.email = trimmedEmail;
   }
   if (input.role) {
     body.role = input.role;
@@ -164,7 +206,7 @@ export async function updateAdminUserAction(
 
   try {
     const res = await fetch(
-      `${getApiBaseUrl()}/admin/users/${encodeURIComponent(id)}`,
+      `${getApiBaseUrl()}/admin/users/${encodeURIComponent(trimmedId)}`,
       {
         method: "PUT",
         headers: {
@@ -185,6 +227,8 @@ export async function updateAdminUserAction(
     }
 
     revalidatePath("/admin/users");
+    revalidatePath("/admin/orders");
+    revalidatePath("/admin/orders/new");
     return { success: true };
   } catch {
     return {
@@ -204,10 +248,24 @@ export async function deleteAdminUserAction(
       error: "Sesi login telah berakhir. Silakan login kembali.",
     };
   }
+  if (session.user.role !== "superadmin") {
+    return {
+      success: false,
+      error: "Hanya superadmin yang dapat menghapus akun admin.",
+    };
+  }
+
+  const trimmedId = id?.trim();
+  if (!trimmedId) {
+    return {
+      success: false,
+      error: "ID akun admin tidak valid.",
+    };
+  }
 
   try {
     const res = await fetch(
-      `${getApiBaseUrl()}/admin/users/${encodeURIComponent(id)}`,
+      `${getApiBaseUrl()}/admin/users/${encodeURIComponent(trimmedId)}`,
       {
         method: "DELETE",
         headers: {
@@ -226,6 +284,8 @@ export async function deleteAdminUserAction(
     }
 
     revalidatePath("/admin/users");
+    revalidatePath("/admin/orders");
+    revalidatePath("/admin/orders/new");
     return { success: true };
   } catch {
     return {
