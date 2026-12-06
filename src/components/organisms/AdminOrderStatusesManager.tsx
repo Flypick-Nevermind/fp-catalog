@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -36,6 +36,7 @@ export default function AdminOrderStatusesManager({
   initialError = null,
 }: AdminOrderStatusesManagerProps) {
   const [statuses, setStatuses] = useState<OrderStatusItem[]>(initialStatuses);
+  const [error, setError] = useState<string | null>(initialError);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Form tambah status baru
@@ -54,20 +55,42 @@ export default function AdminOrderStatusesManager({
   const [isReordering, setIsReordering] = useState(false);
   const [settingDefaultId, setSettingDefaultId] = useState<string | null>(null);
   const reorderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastSavedStatusesRef = useRef<OrderStatusItem[]>(initialStatuses);
+
+  useEffect(() => {
+    return () => {
+      if (reorderTimerRef.current) {
+        clearTimeout(reorderTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleRefresh = async () => {
+    if (isRefreshing) return;
     setIsRefreshing(true);
-    const res = await listOrderStatusesAction();
-    setIsRefreshing(false);
-    if (res.success && res.data) {
-      setStatuses(res.data);
-    } else {
-      toast.error(res.error || "Gagal memuat ulang daftar status.");
+    try {
+      const res = await listOrderStatusesAction();
+      if (res.success && res.data) {
+        setStatuses(res.data);
+        lastSavedStatusesRef.current = res.data;
+        setError(null);
+      } else {
+        const msg = res.error || "Gagal memuat ulang daftar status.";
+        setError(msg);
+        toast.error(msg);
+      }
+    } catch {
+      const msg = "Gagal terhubung ke server.";
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setIsRefreshing(false);
     }
   };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isCreating) return;
     const code = newCode.trim().toLowerCase();
     const name = newName.trim();
 
@@ -77,18 +100,23 @@ export default function AdminOrderStatusesManager({
     }
 
     setIsCreating(true);
-    const res = await createOrderStatusAction({ code, name });
-    setIsCreating(false);
+    try {
+      const res = await createOrderStatusAction({ code, name });
 
-    if (!res.success) {
-      toast.error(res.error || "Gagal menambahkan status.");
-      return;
+      if (!res.success) {
+        toast.error(res.error || "Gagal menambahkan status.");
+        return;
+      }
+
+      toast.success(`Status "${name}" berhasil ditambahkan.`);
+      setNewCode("");
+      setNewName("");
+      await handleRefresh();
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setIsCreating(false);
     }
-
-    toast.success(`Status "${name}" berhasil ditambahkan.`);
-    setNewCode("");
-    setNewName("");
-    await handleRefresh();
   };
 
   const startEditing = (item: OrderStatusItem) => {
@@ -102,6 +130,7 @@ export default function AdminOrderStatusesManager({
   };
 
   const handleSaveRename = async (item: OrderStatusItem) => {
+    if (isRenaming) return;
     const trimmed = editingName.trim();
     if (!trimmed) {
       toast.error("Nama status tidak boleh kosong.");
@@ -113,43 +142,61 @@ export default function AdminOrderStatusesManager({
     }
 
     setIsRenaming(true);
-    const res = await renameOrderStatusAction(item.id, trimmed);
-    setIsRenaming(false);
+    try {
+      const res = await renameOrderStatusAction(item.id, trimmed);
 
-    if (!res.success) {
-      toast.error(res.error || "Gagal mengubah nama status.");
-      return;
+      if (!res.success) {
+        toast.error(res.error || "Gagal mengubah nama status.");
+        return;
+      }
+
+      setStatuses((prev) => {
+        const updated = prev.map((s) =>
+          s.id === item.id ? { ...s, name: trimmed } : s
+        );
+        lastSavedStatusesRef.current = updated;
+        return updated;
+      });
+      toast.success(`Label status diubah menjadi "${trimmed}".`);
+      cancelEditing();
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setIsRenaming(false);
     }
-
-    setStatuses((prev) =>
-      prev.map((s) => (s.id === item.id ? { ...s, name: trimmed } : s))
-    );
-    toast.success(`Label status diubah menjadi "${trimmed}".`);
-    cancelEditing();
   };
 
-  const persistReorder = (nextList: OrderStatusItem[], prevList: OrderStatusItem[]) => {
+  const persistReorder = (nextList: OrderStatusItem[]) => {
     if (reorderTimerRef.current) {
       clearTimeout(reorderTimerRef.current);
     }
 
     reorderTimerRef.current = setTimeout(async () => {
       setIsReordering(true);
-      const res = await reorderOrderStatusesAction(nextList.map((s) => s.id));
-      setIsReordering(false);
+      try {
+        const res = await reorderOrderStatusesAction(nextList.map((s) => s.id));
 
-      if (!res.success) {
-        setStatuses(prevList);
-        toast.error(res.error || "Gagal menyimpan urutan status.");
-        return;
+        if (!res.success) {
+          setStatuses(lastSavedStatusesRef.current);
+          toast.error(res.error || "Gagal menyimpan urutan status.");
+          return;
+        }
+
+        lastSavedStatusesRef.current = nextList;
+        toast.success("Urutan status berhasil disimpan.");
+      } catch {
+        setStatuses(lastSavedStatusesRef.current);
+        toast.error("Gagal terhubung ke server.");
+      } finally {
+        setIsReordering(false);
       }
-
-      toast.success("Urutan status berhasil disimpan.");
     }, 300);
   };
 
   const moveItem = (fromIndex: number, toIndex: number) => {
     if (
+      isReordering ||
+      isRefreshing ||
       fromIndex === toIndex ||
       fromIndex < 0 ||
       toIndex < 0 ||
@@ -159,16 +206,16 @@ export default function AdminOrderStatusesManager({
       return;
     }
 
-    const prevList = [...statuses];
     const nextList = [...statuses];
     const [moved] = nextList.splice(fromIndex, 1);
     nextList.splice(toIndex, 0, moved);
 
     setStatuses(nextList);
-    persistReorder(nextList, prevList);
+    persistReorder(nextList);
   };
 
   const handleDragStart = (index: number) => {
+    if (isReordering || isRefreshing) return;
     setDraggedIndex(index);
   };
 
@@ -196,18 +243,25 @@ export default function AdminOrderStatusesManager({
   const handleSetDefault = async (item: OrderStatusItem) => {
     if (item.is_default || settingDefaultId) return;
     setSettingDefaultId(item.id);
-    const res = await setDefaultOrderStatusAction(item.id);
-    setSettingDefaultId(null);
+    try {
+      const res = await setDefaultOrderStatusAction(item.id);
 
-    if (!res.success) {
-      toast.error(res.error || "Gagal menetapkan status default.");
-      return;
+      if (!res.success) {
+        toast.error(res.error || "Gagal menetapkan status default.");
+        return;
+      }
+
+      setStatuses((prev) => {
+        const updated = prev.map((s) => ({ ...s, is_default: s.id === item.id }));
+        lastSavedStatusesRef.current = updated;
+        return updated;
+      });
+      toast.success(`"${item.name}" ditetapkan sebagai status default awal.`);
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setSettingDefaultId(null);
     }
-
-    setStatuses((prev) =>
-      prev.map((s) => ({ ...s, is_default: s.id === item.id }))
-    );
-    toast.success(`"${item.name}" ditetapkan sebagai status default awal.`);
   };
 
   return (
@@ -228,9 +282,9 @@ export default function AdminOrderStatusesManager({
         </div>
       </div>
 
-      {initialError && (
+      {error && (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
-          {initialError}
+          {error}
         </div>
       )}
 
@@ -365,7 +419,7 @@ export default function AdminOrderStatusesManager({
               return (
                 <li
                   key={item.id}
-                  draggable={!isEditing}
+                  draggable={!isEditing && !isReordering && !isRefreshing}
                   onDragStart={() => handleDragStart(idx)}
                   onDragOver={(e) => handleDragOver(e, idx)}
                   onDrop={(e) => handleDrop(e, idx)}
@@ -403,8 +457,8 @@ export default function AdminOrderStatusesManager({
                             onKeyDown={(e) => {
                               if (e.key === "Enter") {
                                 e.preventDefault();
-                                handleSaveRename(item);
-                              } else if (e.key === "Escape") {
+                                void handleSaveRename(item);
+                              } else if (e.key === "Escape" && !isRenaming) {
                                 cancelEditing();
                               }
                             }}
@@ -412,8 +466,9 @@ export default function AdminOrderStatusesManager({
                           />
                           <button
                             type="button"
-                            disabled={isRenaming}
-                            onClick={() => handleSaveRename(item)}
+                            aria-label="Simpan nama status"
+                            disabled={isRenaming || !editingName.trim()}
+                            onClick={() => void handleSaveRename(item)}
                             title="Simpan"
                             className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-white dark:text-slate-900"
                           >
@@ -425,6 +480,7 @@ export default function AdminOrderStatusesManager({
                           </button>
                           <button
                             type="button"
+                            aria-label="Batal ubah nama status"
                             disabled={isRenaming}
                             onClick={cancelEditing}
                             title="Batal"
@@ -471,8 +527,9 @@ export default function AdminOrderStatusesManager({
                       )}
                       <button
                         type="button"
+                        aria-label={`Naikkan urutan ${item.name}`}
                         onClick={() => moveItem(idx, idx - 1)}
-                        disabled={idx === 0 || isReordering}
+                        disabled={idx === 0 || isReordering || isRefreshing}
                         title="Naikkan urutan"
                         className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-100 disabled:opacity-30 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                       >
@@ -480,8 +537,13 @@ export default function AdminOrderStatusesManager({
                       </button>
                       <button
                         type="button"
+                        aria-label={`Turunkan urutan ${item.name}`}
                         onClick={() => moveItem(idx, idx + 1)}
-                        disabled={idx === statuses.length - 1 || isReordering}
+                        disabled={
+                          idx === statuses.length - 1 ||
+                          isReordering ||
+                          isRefreshing
+                        }
                         title="Turunkan urutan"
                         className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-100 disabled:opacity-30 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                       >

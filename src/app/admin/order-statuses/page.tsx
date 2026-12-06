@@ -15,8 +15,8 @@ export default async function AdminOrderStatusesPage() {
 
   if (!isSuperAdmin) {
     return (
-      <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">
-        <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+      <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+        <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-red-600 dark:text-red-400" />
         <div>
           <p className="font-semibold">Akses Dibatasi</p>
           <p className="mt-0.5 text-xs">
