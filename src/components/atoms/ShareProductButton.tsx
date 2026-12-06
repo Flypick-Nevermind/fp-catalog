@@ -8,12 +8,14 @@ interface ShareProductButtonProps {
   productName: string;
   productSlug: string;
   productPrice: number;
+  productSku?: string | null;
 }
 
 export default function ShareProductButton({
   productName,
   productSlug,
   productPrice,
+  productSku,
 }: ShareProductButtonProps) {
   const [copied, setCopied] = useState(false);
 
@@ -48,7 +50,8 @@ export default function ShareProductButton({
   const handleNativeShare = async () => {
     const url = getProductUrl();
     const shareTitle = `${productName} — ${formatIDR(productPrice)}`;
-    const shareText = `Cek produk ${productName} (${formatIDR(
+    const skuPart = productSku ? ` [SKU: ${productSku}]` : "";
+    const shareText = `Cek produk ${productName}${skuPart} (${formatIDR(
       productPrice
     )}) di katalog kami:`;
 

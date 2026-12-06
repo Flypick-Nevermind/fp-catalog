@@ -430,6 +430,7 @@ export function buildProductCatalogWorksheets(
 
   const columns: { header: string; width: number }[] = [
     { header: "Link Produk", width: 38 },
+    { header: "SKU", width: 18 },
     { header: "Slug URL", width: 30 },
     { header: "Nama Produk *", width: 38 },
     { header: "Kategori", width: 18 },
@@ -450,6 +451,7 @@ export function buildProductCatalogWorksheets(
     const sampleCategory = categories[0]?.name || "Bag";
     rows.push([
       { value: "https://item.taobao.com/item.htm?id=...", style: "muted" },
+      { value: "FLYK100", style: "muted" },
       { value: "", style: "muted" }, // Kosongkan slug untuk produk baru
       { value: "CONTOH: Songmont Small Yore Hobo Bag", style: "data" },
       { value: sampleCategory, style: "data" },
@@ -473,6 +475,7 @@ export function buildProductCatalogWorksheets(
     // Contoh baris 2: Produk Food / Snack (Harga manual langsung all-in tanpa perlu pusing berat/kurs)
     rows.push([
       { value: "https://item.taobao.com/item.htm?id=...", style: "muted" },
+      { value: "FLYK100", style: "muted" },
       { value: "", style: "muted" }, // Kosongkan slug untuk produk baru
       { value: "CONTOH: Lays Stax Crisps China Edition (Food)", style: "data" },
       { value: "Food", style: "data" },
@@ -498,6 +501,7 @@ export function buildProductCatalogWorksheets(
 
       rows.push([
         { value: calcMeta.sourceUrl || "", style: "muted" },
+        { value: product.sku || "", style: "muted" },
         { value: product.slug, style: "muted" },
         { value: product.name, style: "data" },
         {
@@ -715,6 +719,7 @@ export function downloadProductsExcel(
 export interface ParsedProductImportRow {
   rowIndex: number;
   sourceUrl: string;
+  sku?: string;
   slug: string;
   name: string;
   categoryName: string;
@@ -1147,6 +1152,7 @@ export async function parseProductImportFile(
   const headers = rawRows[0].map((h) => h.toLowerCase().trim());
 
   let linkIdx = -1;
+  let skuIdx = -1;
   let slugIdx = -1;
   let nameIdx = -1;
   let categoryIdx = -1;
@@ -1165,6 +1171,8 @@ export async function parseProductImportFile(
       (h.includes("link") || h.includes("sumber") || h.includes("supplier") || h.includes("url sumber"))
     ) {
       linkIdx = idx;
+    } else if (skuIdx === -1 && h.includes("sku")) {
+      skuIdx = idx;
     } else if (slugIdx === -1 && h.includes("slug")) {
       slugIdx = idx;
     } else if (
@@ -1247,6 +1255,7 @@ export async function parseProductImportFile(
     }
 
     const sourceUrl = (linkIdx >= 0 ? row[linkIdx] : "")?.trim() || "";
+    const sku = (skuIdx >= 0 ? row[skuIdx] : "")?.trim() || "";
     const slug = (slugIdx >= 0 ? row[slugIdx] : "")?.trim() || "";
     const categoryName =
       (categoryIdx >= 0 ? row[categoryIdx] : "")?.trim() || "";
@@ -1307,6 +1316,7 @@ export async function parseProductImportFile(
     parsedRows.push({
       rowIndex: r + 1,
       sourceUrl,
+      sku,
       slug,
       name,
       categoryName,

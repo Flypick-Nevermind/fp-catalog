@@ -50,6 +50,16 @@ function isEmptyOrZero(val: unknown): boolean {
 
 const formSchema = z.object({
   name: z.string().min(2, "Nama produk minimal 2 karakter"),
+  sku: z
+    .string()
+    .trim()
+    .max(32, "SKU maksimal 32 karakter")
+    .refine(
+      (val) => !val || /^[a-zA-Z0-9]+$/.test(val),
+      "SKU hanya boleh berisi huruf dan angka saja (maks 32 karakter)"
+    )
+    .optional()
+    .default(""),
   slug: z.string().optional().default(""),
   source_url: z.string().optional().default(""),
   category_id: z.string().nullable().optional(),
@@ -97,6 +107,7 @@ function mapProductToFormValues(product: Product): ProductFormValues {
 
   return {
     name: product.name || "",
+    sku: product.sku || "",
     slug: product.slug || "",
     source_url: product.source_url || calcMeta.sourceUrl || "",
     category_id: product.category_id || "",
@@ -150,6 +161,7 @@ export default function ProductForm({
     ? mapProductToFormValues(initialData)
     : {
         name: "",
+        sku: "",
         slug: "",
         source_url: "",
         category_id: "",
@@ -448,6 +460,30 @@ export default function ProductForm({
                 Opsional. Kosongkan untuk generate otomatis dari nama produk
                 (jika bentrok akan otomatis menyesuaikan).
               </p>
+            </div>
+
+            {/* SKU Produk */}
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                SKU Produk{" "}
+                <span className="text-xs font-normal text-slate-400">
+                  (Opsional, huruf/angka maks 32 karakter)
+                </span>
+              </label>
+              <input
+                type="text"
+                maxLength={32}
+                placeholder="Contoh: FLYK100"
+                {...register("sku", {
+                  onChange: (e) => {
+                    e.target.value = e.target.value.replace(/[^a-zA-Z0-9]/g, "");
+                  },
+                })}
+                className="w-full rounded-xl border border-slate-300 px-4 py-2.5 font-mono text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 placeholder:font-sans placeholder:text-slate-400"
+              />
+              {errors.sku && (
+                <p className="mt-1 text-xs text-red-600">{errors.sku.message}</p>
+              )}
             </div>
 
             {/* Link Sumber Barang (Khusus Internal Admin) */}

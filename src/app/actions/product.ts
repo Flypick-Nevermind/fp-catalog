@@ -26,6 +26,16 @@ const productImageSchema = z.object({
 const productSchema = z.object({
   id: z.string().uuid().optional(),
   name: z.string().trim().min(2, "Nama produk minimal 2 karakter"),
+  sku: z
+    .string()
+    .trim()
+    .max(32, "SKU maksimal 32 karakter")
+    .refine(
+      (val) => !val || /^[a-zA-Z0-9]+$/.test(val),
+      "SKU hanya boleh berisi huruf dan angka saja (maks 32 karakter)"
+    )
+    .optional()
+    .default(""),
   slug: z.string().trim().optional().default(""),
   description: z.string().trim().optional().default(""),
   source_url: z
@@ -74,6 +84,7 @@ interface BackendProductImageOut {
 interface BackendProductOut {
   id: string;
   name: string;
+  sku?: string | null;
   slug: string;
   description?: string;
   source_url?: string;
@@ -148,6 +159,7 @@ function mapBackendProduct(
   return {
     id: item.id,
     name: item.name,
+    sku: item.sku || null,
     slug: item.slug,
     description: item.description || "",
     source_url: item.source_url || "",
@@ -474,6 +486,13 @@ export async function saveProductAction(
   const normalizedSlug = data.slug ? slugify(data.slug) : "";
   if (normalizedSlug) {
     body.slug = normalizedSlug;
+  }
+
+  const trimmedSku = data.sku ? data.sku.trim() : "";
+  if (trimmedSku) {
+    body.sku = trimmedSku;
+  } else if (data.id) {
+    body.sku = "";
   }
 
   if (data.source_url) {
@@ -853,6 +872,7 @@ export async function bulkSetProductWeightAction(
 
 export interface BulkImportProductItem {
   sourceUrl?: string;
+  sku?: string;
   slug?: string;
   name: string;
   categoryName?: string;
@@ -958,6 +978,17 @@ export async function bulkImportProductsAction(
         : "draft",
     };
 
+    if (row.sku && row.sku.trim()) {
+      const cleanSku = row.sku.trim();
+      if (cleanSku.length > 32 || !/^[a-zA-Z0-9]+$/.test(cleanSku)) {
+        skippedCount++;
+        errors.push(
+          `Baris ${rowNum} (${trimmedName}): SKU hanya boleh huruf/angka saja (maks 32 karakter).`
+        );
+        continue;
+      }
+      body.sku = cleanSku;
+    }
     if (row.sourceUrl && /^https?:\/\/.+/i.test(row.sourceUrl.trim())) {
       body.source_url = row.sourceUrl.trim();
     }

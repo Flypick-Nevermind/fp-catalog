@@ -10,6 +10,7 @@ interface ProductDetailActionsProps {
     id: string;
     slug: string;
     name: string;
+    sku?: string | null;
     price: number;
     coverUrl: string | null;
     categoryName?: string;
@@ -42,7 +43,8 @@ export default function ProductDetailActions({
     ? `62${digitsOnly.slice(1)}`
     : digitsOnly;
 
-  const singleMessage = `Halo admin, saya tertarik dengan produk ${product.name} (Link: ${resolvedUrl})`;
+  const skuSuffix = product.sku ? ` [SKU: ${product.sku}]` : "";
+  const singleMessage = `Halo admin, saya tertarik dengan produk ${product.name}${skuSuffix} (Link: ${resolvedUrl})`;
   const singleWhatsAppUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(
     singleMessage
   )}`;
@@ -57,6 +59,7 @@ export default function ProductDetailActions({
         id: product.id,
         slug: product.slug,
         name: product.name,
+        sku: product.sku,
         price: product.price,
         coverUrl: product.coverUrl,
         categoryName: product.categoryName,

@@ -317,6 +317,11 @@ export default async function ProductDetailPage({
                     {product.categories.name}
                   </span>
                 )}
+                {product.sku && (
+                  <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    SKU: {product.sku}
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-2">
@@ -325,6 +330,7 @@ export default async function ProductDetailPage({
                   productName={product.name}
                   productSlug={product.slug}
                   productPrice={Number(product.price)}
+                  productSku={product.sku}
                 />
               </div>
             </div>
@@ -354,6 +360,7 @@ export default async function ProductDetailPage({
                 id: product.id,
                 slug: product.slug,
                 name: product.name,
+                sku: product.sku,
                 price: Number(product.price),
                 coverUrl: getPrimaryImageUrl(product),
                 categoryName: product.categories?.name,

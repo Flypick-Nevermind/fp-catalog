@@ -1042,7 +1042,7 @@ export default function AdminProductTable({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => handleSearchChange(e.target.value)}
-                  placeholder="Cari nama produk atau kategori..."
+                  placeholder="Cari nama produk, SKU, atau kategori..."
                   className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
                 />
                 {searchQuery && (
@@ -1243,8 +1243,13 @@ export default function AdminProductTable({
                               <div className="font-semibold text-slate-900">
                                 {product.name}
                               </div>
-                              <div className="text-xs text-slate-400">
-                                /{product.slug}
+                              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                                <span>/{product.slug}</span>
+                                {product.sku && (
+                                  <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                    SKU: {product.sku}
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </div>

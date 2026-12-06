@@ -70,7 +70,7 @@ test.describe("Katalog Publik", () => {
 
     // Pencarian produk
     const searchInput = page.getByPlaceholder(
-      "Cari nama produk, kategori, atau bahan..."
+      "Cari nama produk, SKU, kategori, atau bahan..."
     );
     await searchInput.fill("zzznonexistentproduct99999");
     await expect(page.getByText("Produk Tidak Ditemukan")).toBeVisible({

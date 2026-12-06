@@ -24,6 +24,7 @@ interface PublicAttrItem {
 interface PublicProductOut {
   id: string;
   name: string;
+  sku?: string | null;
   slug: string;
   description?: string;
   source_url?: string;
@@ -99,6 +100,7 @@ function mapPublicProduct(
   return {
     id: item.id,
     name: item.name,
+    sku: item.sku || null,
     slug: item.slug,
     description: item.description || "",
     source_url: item.source_url || "",
