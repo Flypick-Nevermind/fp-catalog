@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 import {
@@ -52,38 +52,69 @@ export default function AdminCategoryManager({
       ? cat.product_count
       : products.filter((p) => p.category_id === cat.id).length;
 
-  const parentCategories = getParentCategories(categories);
-  const categoryTree = buildCategoryTree(categories);
-  const flatOrderedCategories = categoryTree.flatMap(({ parent, children }) => [
-    { cat: parent, isChild: false, hasChildren: children.length > 0 },
-    ...children.map((child) => ({
-      cat: child,
-      isChild: true,
-      hasChildren: false,
-    })),
-  ]);
+  const parentCategories = useMemo(
+    () => getParentCategories(categories),
+    [categories]
+  );
+  const categoryTree = useMemo(
+    () => buildCategoryTree(categories),
+    [categories]
+  );
+  const flatOrderedCategories = useMemo(
+    () =>
+      categoryTree.flatMap(({ parent, children }) => [
+        {
+          cat: parent,
+          isChild: false,
+          hasChildren: children.length > 0,
+          childrenCount: children.length,
+        },
+        ...children.map((child) => ({
+          cat: child,
+          isChild: true,
+          hasChildren: false,
+          childrenCount: 0,
+        })),
+      ]),
+    [categoryTree]
+  );
+
+  // Reset newParentId jika kategori induk yang sedang dipilih sudah dihapus
+  useEffect(() => {
+    if (newParentId && !parentCategories.some((p) => p.id === newParentId)) {
+      setNewParentId("");
+    }
+  }, [newParentId, parentCategories]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName.trim()) return;
+    const trimmed = newName.trim();
+    if (!trimmed || isCreating) return;
 
     setErrorMsg(null);
     setConfirmDeleteId(null);
     setIsCreating(true);
-    const res = await createCategoryAction(newName, newParentId || null);
-    setIsCreating(false);
+    try {
+      const res = await createCategoryAction(trimmed, newParentId || null);
 
-    if (!res.success) {
-      const msg = res.error || "Gagal menambah kategori.";
+      if (!res.success) {
+        const msg = res.error || "Gagal menambah kategori.";
+        setErrorMsg(msg);
+        toast.error(msg);
+        return;
+      }
+
+      toast.success(`Kategori "${trimmed}" berhasil ditambahkan.`);
+      setNewName("");
+      setNewParentId("");
+      router.refresh();
+    } catch {
+      const msg = "Gagal terhubung ke server.";
       setErrorMsg(msg);
       toast.error(msg);
-      return;
+    } finally {
+      setIsCreating(false);
     }
-
-    toast.success(`Kategori "${newName.trim()}" berhasil ditambahkan.`);
-    setNewName("");
-    setNewParentId("");
-    router.refresh();
   };
 
   const handleStartEdit = (cat: Category) => {
@@ -93,43 +124,67 @@ export default function AdminCategoryManager({
     setEditingName(cat.name);
   };
 
-  const handleSaveEdit = async (categoryId: string) => {
-    if (!editingName.trim()) return;
+  const handleSaveEdit = async (cat: Category) => {
+    const trimmed = editingName.trim();
+    if (!trimmed || isUpdating) return;
+    if (trimmed === cat.name) {
+      setEditingId(null);
+      setEditingName("");
+      return;
+    }
 
     setErrorMsg(null);
     setIsUpdating(true);
-    const res = await updateCategoryAction(categoryId, editingName);
-    setIsUpdating(false);
+    try {
+      const res = await updateCategoryAction(cat.id, trimmed);
 
-    if (!res.success) {
-      const msg = res.error || "Gagal mengubah nama kategori.";
+      if (!res.success) {
+        const msg = res.error || "Gagal mengubah nama kategori.";
+        setErrorMsg(msg);
+        toast.error(msg);
+        return;
+      }
+
+      toast.success(`Kategori berhasil diubah menjadi "${trimmed}".`);
+      setEditingId(null);
+      setEditingName("");
+      router.refresh();
+    } catch {
+      const msg = "Gagal terhubung ke server.";
       setErrorMsg(msg);
       toast.error(msg);
-      return;
+    } finally {
+      setIsUpdating(false);
     }
-
-    toast.success(`Kategori berhasil diubah menjadi "${editingName.trim()}".`);
-    setEditingId(null);
-    setEditingName("");
-    router.refresh();
   };
 
   const handleConfirmDelete = async (cat: Category) => {
+    if (deletingId) return;
     setErrorMsg(null);
     setDeletingId(cat.id);
-    const res = await deleteCategoryAction(cat.id);
-    setDeletingId(null);
+    try {
+      const res = await deleteCategoryAction(cat.id);
 
-    if (!res.success) {
-      const msg = res.error || "Gagal menghapus kategori.";
+      if (!res.success) {
+        const msg = res.error || "Gagal menghapus kategori.";
+        setErrorMsg(msg);
+        toast.error(msg);
+        return;
+      }
+
+      if (newParentId === cat.id) {
+        setNewParentId("");
+      }
+      toast.success(`Kategori "${cat.name}" berhasil dihapus.`);
+      setConfirmDeleteId(null);
+      router.refresh();
+    } catch {
+      const msg = "Gagal terhubung ke server.";
       setErrorMsg(msg);
       toast.error(msg);
-      return;
+    } finally {
+      setDeletingId(null);
     }
-
-    toast.success(`Kategori "${cat.name}" berhasil dihapus.`);
-    setConfirmDeleteId(null);
-    router.refresh();
   };
 
   return (
@@ -152,13 +207,14 @@ export default function AdminCategoryManager({
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
         {errorMsg && (
-          <div className="mx-6 mt-5 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+          <div className="mx-6 mt-5 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
             <span className="flex-1">{errorMsg}</span>
             <button
               type="button"
+              aria-label="Tutup pesan error"
               onClick={() => setErrorMsg(null)}
-              className="text-red-500 hover:text-red-800"
+              className="text-red-500 hover:text-red-800 dark:text-red-400 dark:hover:text-red-200"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -208,10 +264,14 @@ export default function AdminCategoryManager({
 
                 {newParentId && (
                   <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                    <label
+                      htmlFor="parent-category-select"
+                      className="mb-1 block text-[11px] font-semibold text-slate-500"
+                    >
                       Kategori Induk
                     </label>
                     <select
+                      id="parent-category-select"
                       value={newParentId}
                       onChange={(e) => setNewParentId(e.target.value)}
                       className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-slate-900 focus:outline-none"
@@ -263,7 +323,8 @@ export default function AdminCategoryManager({
                 </div>
               ) : (
                 <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200">
-                  {flatOrderedCategories.map(({ cat, isChild, hasChildren }) => {
+                  {flatOrderedCategories.map(
+                    ({ cat, isChild, hasChildren, childrenCount }) => {
                     const isEditing = editingId === cat.id;
                     const isConfirmingDelete = confirmDeleteId === cat.id;
                     const isDeleting = deletingId === cat.id;
@@ -287,8 +348,8 @@ export default function AdminCategoryManager({
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter") {
                                     e.preventDefault();
-                                    handleSaveEdit(cat.id);
-                                  } else if (e.key === "Escape") {
+                                    void handleSaveEdit(cat);
+                                  } else if (e.key === "Escape" && !isUpdating) {
                                     setEditingId(null);
                                   }
                                 }}
@@ -297,8 +358,8 @@ export default function AdminCategoryManager({
                               <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
-                                  disabled={isUpdating}
-                                  onClick={() => handleSaveEdit(cat.id)}
+                                  disabled={isUpdating || !editingName.trim()}
+                                  onClick={() => void handleSaveEdit(cat)}
                                   className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
                                   title="Simpan"
                                 >
@@ -310,8 +371,9 @@ export default function AdminCategoryManager({
                                 </button>
                                 <button
                                   type="button"
+                                  disabled={isUpdating}
                                   onClick={() => setEditingId(null)}
-                                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100"
+                                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 disabled:opacity-50"
                                   title="Batal"
                                 >
                                   <X className="h-4 w-4" />
@@ -337,7 +399,7 @@ export default function AdminCategoryManager({
                                     {cat.name}
                                   </span>
                                   {hasChildren && (
-                                    <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
+                                    <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
                                       Induk
                                     </span>
                                   )}
@@ -364,7 +426,7 @@ export default function AdminCategoryManager({
                                         0
                                       );
                                     }}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2 py-1.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2 py-1.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-900/40"
                                     title={`Tambah sub-kategori di bawah ${cat.name}`}
                                   >
                                     <Plus className="h-3 w-3" />
@@ -390,7 +452,7 @@ export default function AdminCategoryManager({
                                       isConfirmingDelete ? null : cat.id
                                     );
                                   }}
-                                  className="inline-flex items-center justify-center rounded-lg border border-red-200 bg-red-50/50 p-1.5 text-red-600 transition hover:bg-red-100 disabled:opacity-50"
+                                  className="inline-flex items-center justify-center rounded-lg border border-red-200 bg-red-50/50 p-1.5 text-red-600 transition hover:bg-red-100 disabled:opacity-50 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-400 dark:hover:bg-red-950/60"
                                   title="Hapus Kategori"
                                 >
                                   {isDeleting ? (
@@ -406,9 +468,13 @@ export default function AdminCategoryManager({
 
                         {/* Konfirmasi Hapus Inline (tanpa window.confirm) */}
                         {isConfirmingDelete && !isEditing && (
-                          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50/80 px-3 py-2 text-xs">
-                            <span className="font-medium text-red-800">
-                              {count > 0
+                          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50/80 px-3 py-2 text-xs dark:border-red-900/50 dark:bg-red-950/30">
+                            <span className="font-medium text-red-800 dark:text-red-300">
+                              {hasChildren && count > 0
+                                ? `Hapus "${cat.name}"? (${childrenCount} sub-kategori akan menjadi kategori utama & ${count} produk jadi Tanpa Kategori)`
+                                : hasChildren
+                                ? `Hapus "${cat.name}"? (${childrenCount} sub-kategori akan menjadi kategori utama)`
+                                : count > 0
                                 ? `Hapus "${cat.name}"? (${count} produk akan jadi Tanpa Kategori)`
                                 : `Yakin ingin menghapus kategori "${cat.name}"?`}
                             </span>
@@ -417,14 +483,14 @@ export default function AdminCategoryManager({
                                 type="button"
                                 disabled={isDeleting}
                                 onClick={() => setConfirmDeleteId(null)}
-                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                               >
                                 Batal
                               </button>
                               <button
                                 type="button"
                                 disabled={isDeleting}
-                                onClick={() => handleConfirmDelete(cat)}
+                                onClick={() => void handleConfirmDelete(cat)}
                                 className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700 disabled:opacity-50"
                               >
                                 {isDeleting ? (
