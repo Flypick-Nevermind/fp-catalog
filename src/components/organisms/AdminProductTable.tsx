@@ -45,6 +45,7 @@ import {
 import AdminExcelMenu from "@/components/molecules/AdminExcelMenu";
 import CategorySelectOptions from "@/components/atoms/CategorySelectOptions";
 import { getCategoryPathLabel } from "@/lib/category-utils";
+import { filterAdminProducts } from "@/lib/admin-product-utils";
 import { downloadProductsExcel } from "@/lib/excel";
 import { formatIDR, cn } from "@/lib/utils";
 
@@ -203,17 +204,15 @@ export default function AdminProductTable({
           toast.error(allRes.error || "Gagal memuat produk tanpa kategori.");
           return;
         }
-        const q = searchQuery.trim().toLowerCase();
-        const uncategorizedList = allRes.data.filter((p) => {
-          if (p.category_id) return false;
-          if (statusFilter !== "all" && p.status !== statusFilter) return false;
-          if (!q) return true;
-          return (
-            p.name.toLowerCase().includes(q) ||
-            p.slug.toLowerCase().includes(q) ||
-            (p.sku || "").toLowerCase().includes(q)
-          );
-        });
+        const uncategorizedList = filterAdminProducts(
+          allRes.data,
+          categories,
+          {
+            statusFilter,
+            categoryFilter: "uncategorized",
+            searchQuery,
+          }
+        );
         const offset = (currentPage - 1) * pageSize;
         setPageProducts(uncategorizedList.slice(offset, offset + pageSize));
         setServerTotalItems(uncategorizedList.length);

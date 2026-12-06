@@ -14,15 +14,12 @@ import {
 import { toast } from "react-toastify";
 import { listAdminProductsAction } from "@/app/actions/product";
 import { Category, Product } from "@/types/database";
-import { getCategoryPathLabel, getInclusiveCategoryIds } from "@/lib/category-utils";
+import {
+  AdminProductFilterOptions,
+  filterAdminProducts,
+} from "@/lib/admin-product-utils";
 import { downloadProductsExcel } from "@/lib/excel";
 import AdminExcelImportModal from "@/components/molecules/AdminExcelImportModal";
-
-interface ActiveProductFilters {
-  statusFilter: "all" | "published" | "draft";
-  categoryFilter: string;
-  searchQuery: string;
-}
 
 interface AdminExcelMenuProps {
   allProducts: Product[];
@@ -31,7 +28,7 @@ interface AdminExcelMenuProps {
   selectedProducts: Product[];
   categories: Category[];
   isFiltered: boolean;
-  activeFilters: ActiveProductFilters;
+  activeFilters: AdminProductFilterOptions;
 }
 
 export default function AdminExcelMenu({
@@ -96,38 +93,7 @@ export default function AdminExcelMenu({
       const fullList = await fetchAllCatalogProducts();
       if (!fullList) return;
 
-      const q = activeFilters.searchQuery.trim().toLowerCase();
-      const inclusiveIds =
-        activeFilters.categoryFilter !== "all" &&
-        activeFilters.categoryFilter !== "uncategorized"
-          ? getInclusiveCategoryIds(categories, activeFilters.categoryFilter)
-          : null;
-
-      const matched = fullList.filter((p) => {
-        if (
-          activeFilters.statusFilter !== "all" &&
-          p.status !== activeFilters.statusFilter
-        ) {
-          return false;
-        }
-        if (activeFilters.categoryFilter === "uncategorized") {
-          if (p.category_id) return false;
-        } else if (activeFilters.categoryFilter !== "all") {
-          if (!p.category_id || !inclusiveIds?.has(p.category_id)) return false;
-        }
-        if (!q) return true;
-        const catLabel = getCategoryPathLabel(
-          categories,
-          p.category_id,
-          p.categories?.name
-        ).toLowerCase();
-        return (
-          p.name.toLowerCase().includes(q) ||
-          p.slug.toLowerCase().includes(q) ||
-          (p.sku || "").toLowerCase().includes(q) ||
-          catLabel.includes(q)
-        );
-      });
+      const matched = filterAdminProducts(fullList, categories, activeFilters);
 
       if (matched.length === 0) {
         toast.info("Tidak ada produk yang cocok dengan filter saat ini.");

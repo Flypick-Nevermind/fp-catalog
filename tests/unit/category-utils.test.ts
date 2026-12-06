@@ -3,6 +3,7 @@ import {
   buildCategoryTree,
   getCategoryPathLabel,
   getInclusiveCategoryIds,
+  getParentCategories,
   isCategoryOrParentSub200g,
 } from "@/lib/category-utils";
 import type { Category } from "@/types/database";
@@ -46,5 +47,17 @@ describe("category-utils", () => {
   it("isCategoryOrParentSub200g inherits food/snack rule from parent", () => {
     expect(isCategoryOrParentSub200g(CATEGORIES, "c2")).toBe(true);
     expect(isCategoryOrParentSub200g(CATEGORIES, "c3")).toBe(false);
+  });
+
+  it("promotes orphaned child categories to top-level parents when parent is deleted", () => {
+    const withOrphan: Category[] = [
+      { id: "c2", name: "Cokelat", slug: "cokelat", parent_id: "deleted-parent", created_at: "" },
+      { id: "c3", name: "Tas", slug: "tas", parent_id: null, created_at: "" },
+    ];
+
+    expect(getParentCategories(withOrphan).map((c) => c.id)).toEqual(["c2", "c3"]);
+    const tree = buildCategoryTree(withOrphan);
+    expect(tree.map((n) => n.parent.id)).toEqual(["c2", "c3"]);
+    expect(tree[0].children).toEqual([]);
   });
 });
