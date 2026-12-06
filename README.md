@@ -69,7 +69,7 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
 
 ```text
 fp-catalog/
-├── .github/workflows/ci.yml                # GitHub Actions CI (Typecheck, Build & Playwright E2E)
+├── .github/workflows/ci.yml                # GitHub Actions CI (Lint, Typecheck, Unit Test, Build & Playwright E2E)
 ├── next.config.mjs                         # Konfigurasi Next.js (remotePatterns *.supabase.co & security headers)
 ├── playwright.config.ts                    # Konfigurasi E2E test Playwright
 ├── vitest.config.ts                        # Konfigurasi Unit Test Vitest
@@ -92,6 +92,9 @@ fp-catalog/
     │   ├── public-ads.ts                   # Fetch slot/detail iklan & tracking event publik
     │   ├── visitor-id.ts                   # Pengelola first-party cookie `fp_visitor` (UUID v4)
     │   ├── category-utils.ts               # Utilitas tree kategori 2-level
+    │   ├── admin-product-utils.ts          # Utilitas filter produk admin konsisten
+    │   ├── order-utils.ts                  # Utilitas status order, kalkulasi reversal & validasi URL
+    │   ├── jastip-calc.ts                  # Utilitas kalkulasi harga & berat jastip
     │   ├── excel.ts                        # Utilitas ekspor/impor Excel
     │   └── utils.ts                        # formatIDR, formatDateWIB, slugify, cn
     ├── components/                         # Struktur Atomic Design
@@ -134,7 +137,7 @@ fp-catalog/
 
 - **Autentikasi Admin:** Cookie `httpOnly` (`sameSite: lax`, `secure` di production) dengan verifikasi JWT ke backend (`/admin/auth/verify`) baik pada `middleware.ts` (termasuk Server Actions) maupun `resolveAdminSession()`, serta validasi path internal untuk parameter `from` di `/admin/login`.
 - **HTTP Security Headers & Image Proxy:** `next.config.mjs` membatasi `images.remotePatterns` hanya ke `*.supabase.co` (dan `localhost` saat dev) serta menambahkan header `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, dan `Permissions-Policy`.
-- **CI (GitHub Actions):** Setiap Pull Request ke `develop` dan `production` otomatis menjalankan `Typecheck & Build` serta `Playwright E2E` (`.github/workflows/ci.yml`).
+- **CI (GitHub Actions):** Setiap Pull Request ke `develop` dan `production` otomatis menjalankan `Lint, Typecheck, Unit Test & Build` serta `Playwright E2E` (`.github/workflows/ci.yml`).
 
 ---
 
@@ -181,4 +184,6 @@ npm run dev
 
 - **Build produksi:** `npm run build`
 - **Jalankan produksi:** `npm run start`
+- **Lint:** `npm run lint`
+- **Unit Test (Vitest):** `npm run test:unit`
 - **E2E Test (Playwright):** `npm run test:e2e`
