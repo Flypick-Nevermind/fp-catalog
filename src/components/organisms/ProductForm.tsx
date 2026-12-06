@@ -28,6 +28,8 @@ import {
 import { saveProductAction } from "@/app/actions/product";
 import { createCategoryAction } from "@/app/actions/categories";
 import { fetchPublicActiveYuanRate } from "@/lib/public-api";
+import { PRODUCT_SKU_MAX_LENGTH } from "@/constants/product";
+import { isValidProductSku, sanitizeProductSkuInput } from "@/lib/utils";
 import { Category, Product } from "@/types/database";
 import {
   DEFAULT_RATE_PER_KG,
@@ -53,10 +55,10 @@ const formSchema = z.object({
   sku: z
     .string()
     .trim()
-    .max(32, "SKU maksimal 32 karakter")
+    .max(PRODUCT_SKU_MAX_LENGTH, `SKU maksimal ${PRODUCT_SKU_MAX_LENGTH} karakter`)
     .refine(
-      (val) => !val || /^[a-zA-Z0-9]+$/.test(val),
-      "SKU hanya boleh berisi huruf dan angka saja (maks 32 karakter)"
+      (val) => isValidProductSku(val),
+      `SKU hanya boleh berisi huruf dan angka saja (maks ${PRODUCT_SKU_MAX_LENGTH} karakter)`
     )
     .optional()
     .default(""),
@@ -472,11 +474,11 @@ export default function ProductForm({
               </label>
               <input
                 type="text"
-                maxLength={32}
+                maxLength={PRODUCT_SKU_MAX_LENGTH}
                 placeholder="Contoh: FLYK100"
                 {...register("sku", {
                   onChange: (e) => {
-                    e.target.value = e.target.value.replace(/[^a-zA-Z0-9]/g, "");
+                    e.target.value = sanitizeProductSkuInput(e.target.value);
                   },
                 })}
                 className="w-full rounded-xl border border-slate-300 px-4 py-2.5 font-mono text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10 placeholder:font-sans placeholder:text-slate-400"

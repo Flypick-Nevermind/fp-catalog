@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { cn, formatDateWIB, formatIDR, slugify } from "@/lib/utils";
+import {
+  cn,
+  formatDateWIB,
+  formatIDR,
+  isValidProductSku,
+  sanitizeProductSkuInput,
+  slugify,
+} from "@/lib/utils";
 
 describe("utils", () => {
   it("formatIDR formats integer IDR without decimals", () => {
@@ -21,5 +28,14 @@ describe("utils", () => {
 
   it("cn merges tailwind classes cleanly", () => {
     expect(cn("px-2 py-1", "px-4")).toBe("py-1 px-4");
+  });
+
+  it("isValidProductSku and sanitizeProductSkuInput enforce alphanumeric <= 32 chars", () => {
+    expect(isValidProductSku("")).toBe(true);
+    expect(isValidProductSku("FLYK100")).toBe(true);
+    expect(isValidProductSku("FLYK-100")).toBe(false);
+    expect(isValidProductSku("A".repeat(33))).toBe(false);
+    expect(sanitizeProductSkuInput("FLYK-100 abc!")).toBe("FLYK100abc");
+    expect(sanitizeProductSkuInput("A".repeat(40))).toHaveLength(32);
   });
 });

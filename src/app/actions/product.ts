@@ -10,7 +10,8 @@ import {
 } from "@/app/actions/categories";
 import { Category, Product, ProductAttribute, ProductStatus } from "@/types/database";
 import { getPublicAttributes } from "@/lib/jastip-calc";
-import { slugify } from "@/lib/utils";
+import { PRODUCT_SKU_MAX_LENGTH } from "@/constants/product";
+import { isValidProductSku, slugify } from "@/lib/utils";
 
 const productAttributeSchema = z.object({
   key: z.string().trim().min(1, "Nama spesifikasi tidak boleh kosong"),
@@ -29,10 +30,10 @@ const productSchema = z.object({
   sku: z
     .string()
     .trim()
-    .max(32, "SKU maksimal 32 karakter")
+    .max(PRODUCT_SKU_MAX_LENGTH, `SKU maksimal ${PRODUCT_SKU_MAX_LENGTH} karakter`)
     .refine(
-      (val) => !val || /^[a-zA-Z0-9]+$/.test(val),
-      "SKU hanya boleh berisi huruf dan angka saja (maks 32 karakter)"
+      (val) => isValidProductSku(val),
+      `SKU hanya boleh berisi huruf dan angka saja (maks ${PRODUCT_SKU_MAX_LENGTH} karakter)`
     )
     .optional()
     .default(""),
@@ -980,10 +981,10 @@ export async function bulkImportProductsAction(
 
     if (row.sku && row.sku.trim()) {
       const cleanSku = row.sku.trim();
-      if (cleanSku.length > 32 || !/^[a-zA-Z0-9]+$/.test(cleanSku)) {
+      if (!isValidProductSku(cleanSku)) {
         skippedCount++;
         errors.push(
-          `Baris ${rowNum} (${trimmedName}): SKU hanya boleh huruf/angka saja (maks 32 karakter).`
+          `Baris ${rowNum} (${trimmedName}): SKU hanya boleh huruf/angka saja (maks ${PRODUCT_SKU_MAX_LENGTH} karakter).`
         );
         continue;
       }
