@@ -184,6 +184,7 @@ export async function listAdminProductsPagedAction(options?: {
   status?: "published" | "draft";
   categoryId?: string;
   q?: string;
+  sku?: string;
   categories?: Category[];
 }): Promise<
   ActionResponse<{
@@ -211,6 +212,7 @@ export async function listAdminProductsPagedAction(options?: {
   if (options?.status) params.set("status", options.status);
   if (options?.categoryId) params.set("category_id", options.categoryId);
   if (options?.q) params.set("q", options.q);
+  if (options?.sku) params.set("sku", options.sku);
 
   try {
     const res = await fetch(
@@ -232,12 +234,28 @@ export async function listAdminProductsPagedAction(options?: {
       };
     }
 
+    const mappedItems = (parsed.data.items || []).map((item) =>
+      mapBackendProduct(item, categoriesMap)
+    );
+
+    if (
+      mappedItems.length === 0 &&
+      options?.q &&
+      !options?.sku &&
+      page === 1 &&
+      isValidProductSku(options.q.trim())
+    ) {
+      return listAdminProductsPagedAction({
+        ...options,
+        q: undefined,
+        sku: options.q.trim(),
+      });
+    }
+
     return {
       success: true,
       data: {
-        items: (parsed.data.items || []).map((item) =>
-          mapBackendProduct(item, categoriesMap)
-        ),
+        items: mappedItems,
         total: parsed.data.total ?? 0,
         page: parsed.data.page ?? page,
         perPage: parsed.data.per_page ?? perPage,
