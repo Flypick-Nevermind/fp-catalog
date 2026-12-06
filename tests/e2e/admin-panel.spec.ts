@@ -9,6 +9,8 @@ test.describe("Admin Panel - Autentikasi & Proteksi Rute", () => {
       "/admin/products",
       "/admin/categories",
       "/admin/yuan-rates",
+      "/admin/ads",
+      "/admin/ads/new",
     ]) {
       await page.goto(route);
       await expect(page).toHaveURL(/\/admin\/login/);
@@ -61,6 +63,7 @@ test.describe("Admin Panel - Autentikasi & Proteksi Rute", () => {
       "/admin",
       "/admin/categories",
       "/admin/yuan-rates",
+      "/admin/ads",
       "/admin/users",
     ]) {
       await page.goto(route);
