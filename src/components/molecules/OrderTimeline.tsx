@@ -34,7 +34,7 @@ export default function OrderTimeline({ events }: OrderTimelineProps) {
               <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3 w-3" />
-                  {formatDateWIB(ev.created_at)}
+                  {formatDateWIB(ev.at || ev.created_at)}
                 </span>
                 {(ev.actor_name || ev.actor_email) && (
                   <span className="inline-flex items-center gap-1">

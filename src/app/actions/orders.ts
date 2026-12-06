@@ -29,7 +29,7 @@ export interface OrderExternalOut {
 }
 
 export interface OrderStatusEventOut {
-  id: string;
+  id: string | number;
   order_id?: string;
   status_id?: string;
   status_code?: string;
@@ -40,7 +40,8 @@ export interface OrderStatusEventOut {
   actor_id?: string | null;
   actor_name?: string | null;
   actor_email?: string | null;
-  created_at: string;
+  at?: string;
+  created_at?: string;
 }
 
 export interface OrderOut {
