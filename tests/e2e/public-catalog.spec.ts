@@ -151,6 +151,14 @@ test.describe("Katalog Publik", () => {
     const adsBody = await adsRes.json();
     expect(Array.isArray(adsBody.slots)).toBe(true);
     expect(adsBody.slots).toHaveLength(3);
+
+    const invalidTrackRes = await request.post(
+      "/api/public/ads/test-invalid/track",
+      {
+        data: { event: "invalid_event" },
+      }
+    );
+    expect(invalidTrackRes.status()).toBe(400);
   });
 
   test("halaman detail iklan /ads/[id] dan endpoint tracking bekerja saat ada iklan aktif", async ({

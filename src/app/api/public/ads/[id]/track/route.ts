@@ -12,11 +12,16 @@ export async function POST(
     return NextResponse.json({ error: "Invalid ad id" }, { status: 400 });
   }
 
+  const ALLOWED_EVENTS = new Set(["impression", "click", "share"]);
   let body: { event?: string } = {};
   try {
     body = (await request.json()) as { event?: string };
   } catch {
     return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+  }
+
+  if (!body.event || !ALLOWED_EVENTS.has(body.event)) {
+    return NextResponse.json({ error: "Invalid event type" }, { status: 400 });
   }
 
   const headers: HeadersInit = {

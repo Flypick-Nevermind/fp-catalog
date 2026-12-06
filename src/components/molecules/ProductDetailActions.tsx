@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { MessageCircle, ShoppingBag, Plus, Check } from "lucide-react";
 import { useInquiryCart } from "@/context/InquiryCartContext";
 import { cn } from "@/lib/utils";
@@ -25,11 +25,17 @@ export default function ProductDetailActions({
   const { addItem, isInCart, setIsDrawerOpen, totalCount } = useInquiryCart();
   const [pageUrl, setPageUrl] = useState<string>("");
   const [justAdded, setJustAdded] = useState(false);
+  const justAddedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       setPageUrl(window.location.href);
     }
+    return () => {
+      if (justAddedTimerRef.current) {
+        clearTimeout(justAddedTimerRef.current);
+      }
+    };
   }, []);
 
   const fallbackSiteUrl =
@@ -65,7 +71,10 @@ export default function ProductDetailActions({
         categoryName: product.categoryName,
       });
       setJustAdded(true);
-      setTimeout(() => setJustAdded(false), 2000);
+      if (justAddedTimerRef.current) {
+        clearTimeout(justAddedTimerRef.current);
+      }
+      justAddedTimerRef.current = setTimeout(() => setJustAdded(false), 2000);
     }
   };
 

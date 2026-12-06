@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Share2, Copy, Check } from "lucide-react";
 import { formatIDR } from "@/lib/utils";
 
@@ -18,6 +18,23 @@ export default function ShareProductButton({
   productSku,
 }: ShareProductButtonProps) {
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const markCopied = () => {
+    setCopied(true);
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = setTimeout(() => setCopied(false), 2500);
+  };
 
   const getProductUrl = () => {
     if (typeof window !== "undefined") {
@@ -32,8 +49,7 @@ export default function ShareProductButton({
     const url = getProductUrl();
     try {
       await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      markCopied();
     } catch {
       // Fallback jika clipboard API tidak diizinkan
       const input = document.createElement("input");
@@ -42,8 +58,7 @@ export default function ShareProductButton({
       input.select();
       document.execCommand("copy");
       document.body.removeChild(input);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      markCopied();
     }
   };
 

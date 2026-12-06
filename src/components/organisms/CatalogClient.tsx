@@ -141,6 +141,7 @@ export default function CatalogClient({
   const isInitialMountRef = useRef(true);
 
   const prevFilterRef = useRef({ searchQuery: "", selectedCategory: "all" });
+  const filterVersionRef = useRef(0);
   const catalogContentRef = useRef<HTMLDivElement>(null);
   const filterTriggerAreaRef = useRef<HTMLDivElement>(null);
   const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
@@ -170,6 +171,7 @@ export default function CatalogClient({
       return;
     }
     prevFilterRef.current = { searchQuery, selectedCategory };
+    filterVersionRef.current += 1;
 
     if (selectedCategory === "inquiry_cart" || onlyFavorites) {
       setIsFiltering(false);
@@ -539,6 +541,7 @@ export default function CatalogClient({
     });
   }, [
     loadedProducts,
+    categories,
     selectedCategory,
     priceRange,
     searchQuery,
@@ -575,6 +578,7 @@ export default function CatalogClient({
     }
 
     if (canLoadMoreFromServer) {
+      const requestVersion = filterVersionRef.current;
       setIsLoadingMore(true);
       try {
         const nextPage = serverPage + 1;
@@ -585,6 +589,7 @@ export default function CatalogClient({
           perPage: ITEMS_PER_LOAD,
           categories,
         });
+        if (requestVersion !== filterVersionRef.current) return;
         res.items.forEach((p) => {
           if (!productBatchMapRef.current.has(p.id)) {
             productBatchMapRef.current.set(p.id, nextPage);
@@ -603,7 +608,9 @@ export default function CatalogClient({
         );
         setVisibleCount((prev) => prev + ITEMS_PER_LOAD);
       } finally {
-        setIsLoadingMore(false);
+        if (requestVersion === filterVersionRef.current) {
+          setIsLoadingMore(false);
+        }
       }
     }
   }, [

@@ -19,8 +19,6 @@ import {
   Minus,
   Trash2,
   MessageCircle,
-  ExternalLink,
-  Sparkles,
   ArrowRight,
 } from "lucide-react";
 import { formatIDR } from "@/lib/utils";
@@ -72,14 +70,45 @@ export function InquiryCartProvider({
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Muat data dari localStorage saat mount
+  // Muat data dari localStorage saat mount dengan sanitasi
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
-          setItems(parsed);
+          const sanitized: InquiryItem[] = parsed
+            .filter(
+              (item): item is InquiryItem =>
+                Boolean(
+                  item &&
+                    typeof item === "object" &&
+                    typeof item.id === "string" &&
+                    typeof item.slug === "string" &&
+                    typeof item.name === "string"
+                )
+            )
+            .map((item) => ({
+              id: item.id,
+              slug: item.slug,
+              name: item.name,
+              sku: typeof item.sku === "string" ? item.sku : null,
+              price:
+                Number.isFinite(Number(item.price)) && Number(item.price) >= 0
+                  ? Number(item.price)
+                  : 0,
+              coverUrl: typeof item.coverUrl === "string" ? item.coverUrl : null,
+              categoryName:
+                typeof item.categoryName === "string"
+                  ? item.categoryName
+                  : undefined,
+              quantity:
+                Number.isFinite(Number(item.quantity)) &&
+                Math.trunc(Number(item.quantity)) >= 1
+                  ? Math.trunc(Number(item.quantity))
+                  : 1,
+            }));
+          setItems(sanitized);
         }
       }
     } catch {
@@ -88,6 +117,16 @@ export function InquiryCartProvider({
       setIsLoaded(true);
     }
   }, []);
+
+  // Tutup drawer dengan tombol Escape
+  useEffect(() => {
+    if (!isDrawerOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsDrawerOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isDrawerOpen]);
 
   // Simpan perubahan ke localStorage
   useEffect(() => {
@@ -302,6 +341,7 @@ export function InquiryCartProvider({
 
                     <button
                       type="button"
+                      aria-label="Tutup daftar titipan"
                       onClick={() => setIsDrawerOpen(false)}
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
                     >
