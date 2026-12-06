@@ -55,7 +55,7 @@ export default async function EditProductPage({
         </div>
       </div>
 
-      <ProductForm initialData={product} categories={categories} />
+      <ProductForm key={product.id} initialData={product} categories={categories} />
     </div>
   );
 }

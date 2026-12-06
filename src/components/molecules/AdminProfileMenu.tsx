@@ -106,7 +106,7 @@ export default function AdminProfileMenu({ user }: AdminProfileMenuProps) {
                 <button
                   type="submit"
                   role="menuitem"
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>Keluar</span>

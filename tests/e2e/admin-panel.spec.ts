@@ -7,6 +7,7 @@ test.describe("Admin Panel - Autentikasi & Proteksi Rute", () => {
     for (const route of [
       "/admin",
       "/admin/products",
+      "/admin/products/new",
       "/admin/categories",
       "/admin/yuan-rates",
       "/admin/ads",
