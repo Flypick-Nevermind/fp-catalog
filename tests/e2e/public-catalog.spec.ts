@@ -82,6 +82,19 @@ test.describe("Katalog Publik", () => {
     await expect(cards).toHaveCount(20, { timeout: 15000 });
   });
 
+  test("pencarian berdasarkan SKU via /api/public/products?sku= bekerja", async ({
+    request,
+  }) => {
+    const res = await request.get("/api/public/products?sku=FP001");
+    expect(res.status()).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(Array.isArray(body.data?.items)).toBe(true);
+    if (body.data.items.length > 0) {
+      expect(body.data.items[0].sku).toBe("FP001");
+    }
+  });
+
   test("sorting harga dan filter rentang harga bekerja tanpa error", async ({
     page,
   }) => {

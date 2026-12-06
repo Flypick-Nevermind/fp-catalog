@@ -11,7 +11,7 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
 ### 1. Halaman Publik
 - **Landing Page (`/`):** Ringkasan layanan katalog, metrik jumlah produk & kategori secara live, alur pemesanan, daftar kategori pilihan, serta CTA menuju `/catalog` dan WhatsApp.
 - **Katalog Interaktif (`/catalog`):**
-  - Pencarian produk, filter kategori & subkategori 2-level, filter rentang harga, dan pengurutan (*sorting*).
+  - Pencarian produk (berdasarkan nama, SKU, kategori, atau deskripsi), filter kategori & subkategori 2-level, filter rentang harga, dan pengurutan (*sorting*).
   - Infinite scroll untuk memuat produk bertahap.
   - **Favorit (Wishlist)** dan **Keranjang Titipan (Inquiry Cart)** berbasis context/local storage untuk mengumpulkan produk sebelum dikirim ke WhatsApp admin.
   - Mode terang & gelap (*Theme Toggle*).
@@ -61,7 +61,7 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
 - **Form, Validation & UI:** React Hook Form, Zod, `react-toastify`
 - **WYSIWYG & HTML Sanitizer:** `react-draft-wysiwyg`, `draft-js`, `draftjs-to-html`, `html-to-draftjs`, `dompurify`
 - **Image Optimization:** `browser-image-compression`
-- **Testing & CI:** Playwright (`npm run test:e2e`), GitHub Actions (`.github/workflows/ci.yml`)
+- **Testing & CI:** Vitest (`npm run test:unit`), Playwright (`npm run test:e2e`), GitHub Actions (`.github/workflows/ci.yml`)
 
 ---
 
@@ -72,14 +72,17 @@ fp-catalog/
 ├── .github/workflows/ci.yml                # GitHub Actions CI (Typecheck, Build & Playwright E2E)
 ├── next.config.mjs                         # Konfigurasi Next.js (remotePatterns *.supabase.co & security headers)
 ├── playwright.config.ts                    # Konfigurasi E2E test Playwright
-├── tests/e2e/                              # Pengujian E2E (katalog, detail produk, ads, security & admin auth)
+├── vitest.config.ts                        # Konfigurasi Unit Test Vitest
+├── tests/
+│   ├── unit/                               # Unit test helper & kalkulasi (Vitest)
+│   └── e2e/                                # Pengujian E2E (katalog, detail produk, ads, security & admin auth)
 ├── public/
 │   ├── manifest.webmanifest                # Web App Manifest PWA (katalog publik)
 │   ├── sw.js                               # Service Worker (offline fallback & asset cache)
 │   └── icons/                              # Ikon PWA (192x192, 512x512, apple-touch-icon)
 └── src/
     ├── middleware.ts                       # Proteksi rute /admin/*
-    ├── constants/                          # Konstanta terpusat (api, cookies, date, jastip, storage)
+    ├── constants/                          # Konstanta terpusat (api, cookies, date, jastip, product, storage)
     ├── types/database.ts                   # Definisi tipe data (Product, Category, dll.)
     ├── context/                            # InquiryCartContext, WishlistContext, ThemeContext
     ├── lib/
