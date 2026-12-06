@@ -29,7 +29,11 @@ import { saveProductAction } from "@/app/actions/product";
 import { createCategoryAction } from "@/app/actions/categories";
 import { fetchPublicActiveYuanRate } from "@/lib/public-api";
 import { PRODUCT_SKU_MAX_LENGTH } from "@/constants/product";
-import { isValidProductSku, sanitizeProductSkuInput } from "@/lib/utils";
+import {
+  generateProductSku,
+  isValidProductSku,
+  sanitizeProductSkuInput,
+} from "@/lib/utils";
 import { Category, Product } from "@/types/database";
 import {
   DEFAULT_RATE_PER_KG,
@@ -466,16 +470,30 @@ export default function ProductForm({
 
             {/* SKU Produk */}
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                SKU Produk{" "}
-                <span className="text-xs font-normal text-slate-400">
-                  (Opsional, huruf/angka maks 32 karakter)
-                </span>
-              </label>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label className="block text-sm font-medium text-slate-700">
+                  SKU Produk{" "}
+                  <span className="text-xs font-normal text-slate-400">
+                    (Opsional, huruf/angka maks 32 karakter)
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setValue("sku", generateProductSku(), {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    })
+                  }
+                  className="text-xs font-medium text-slate-600 hover:text-slate-900"
+                >
+                  Generate SKU
+                </button>
+              </div>
               <input
                 type="text"
                 maxLength={PRODUCT_SKU_MAX_LENGTH}
-                placeholder="Contoh: FLYK100"
+                placeholder="Contoh: FP001 atau klik Generate SKU"
                 {...register("sku", {
                   onChange: (e) => {
                     e.target.value = sanitizeProductSkuInput(e.target.value);

@@ -3,6 +3,7 @@ import {
   cn,
   formatDateWIB,
   formatIDR,
+  generateProductSku,
   isValidProductSku,
   sanitizeProductSkuInput,
   slugify,
@@ -37,5 +38,9 @@ describe("utils", () => {
     expect(isValidProductSku("A".repeat(33))).toBe(false);
     expect(sanitizeProductSkuInput("FLYK-100 abc!")).toBe("FLYK100abc");
     expect(sanitizeProductSkuInput("A".repeat(40))).toHaveLength(32);
+
+    const generated = generateProductSku();
+    expect(generated).toMatch(/^FP\d{4}$/);
+    expect(isValidProductSku(generated)).toBe(true);
   });
 });
