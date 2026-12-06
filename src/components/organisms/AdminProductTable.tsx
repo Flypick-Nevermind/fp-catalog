@@ -962,7 +962,7 @@ export default function AdminProductTable({
 
           {/* Toolbar Bulk Actions (Muncul saat ada produk yang dicentang) */}
           {selectedIds.length > 0 && (
-            <div className="flex flex-col gap-3 border-b border-sky-200 bg-sky-50/90 px-6 py-3.5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-col gap-3 border-b border-sky-200 bg-sky-50/90 px-6 py-3.5 lg:flex-row lg:items-center lg:justify-between dark:border-sky-900/60 dark:bg-sky-950/40">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-2.5 py-1 text-xs font-bold text-white shadow-2xs">
                   <CheckSquare className="h-3.5 w-3.5" />
@@ -973,7 +973,7 @@ export default function AdminProductTable({
                   type="button"
                   disabled={isBulkProcessing}
                   onClick={handleClearSelection}
-                  className="rounded-lg px-2 py-1 text-xs font-medium text-slate-600 underline decoration-slate-400 underline-offset-2 hover:text-slate-900 disabled:opacity-50"
+                  className="rounded-lg px-2 py-1 text-xs font-medium text-slate-600 underline decoration-slate-400 underline-offset-2 hover:text-slate-900 disabled:opacity-50 dark:text-slate-300 dark:decoration-slate-500 dark:hover:text-white"
                 >
                   Batal Pilih
                 </button>
@@ -1235,10 +1235,10 @@ export default function AdminProductTable({
                         className={cn(
                           "transition-colors duration-300",
                           isSelected
-                            ? "bg-sky-50/70"
+                            ? "bg-sky-50/70 dark:bg-sky-950/35"
                             : isHighlighted
-                            ? "bg-sky-50/90 ring-1 ring-inset ring-sky-300"
-                            : "hover:bg-slate-50/70"
+                            ? "bg-sky-50/90 ring-1 ring-inset ring-sky-300 dark:bg-sky-950/50 dark:ring-sky-800"
+                            : "hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
                         )}
                       >
                         <td className="pl-6 pr-2 py-4 text-center">
