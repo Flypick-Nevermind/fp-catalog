@@ -21,7 +21,7 @@ import {
   updateYuanRateAction,
   YuanRateItem,
 } from "@/app/actions/yuan-rates";
-import { formatIDR } from "@/lib/utils";
+import { formatDateWIB, formatIDR } from "@/lib/utils";
 
 interface AdminYuanRatesManagerProps {
   initialRates: YuanRateItem[];
@@ -29,13 +29,7 @@ interface AdminYuanRatesManagerProps {
 }
 
 function formatDateTime(value?: string | null): string {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  return date.toLocaleString("id-ID", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  return formatDateWIB(value ?? undefined);
 }
 
 export default function AdminYuanRatesManager({
@@ -84,6 +78,7 @@ export default function AdminYuanRatesManager({
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (createLoading) return;
     setCreateError(null);
 
     const parsedRate = Number(createRate);
@@ -93,27 +88,34 @@ export default function AdminYuanRatesManager({
     }
 
     setCreateLoading(true);
-    const res = await createYuanRateAction({
-      rate: parsedRate,
-      note: createNote,
-    });
-    setCreateLoading(false);
+    try {
+      const res = await createYuanRateAction({
+        rate: parsedRate,
+        note: createNote,
+      });
 
-    if (!res.success) {
-      const msg = res.error || "Gagal menyimpan kurs Yuan baru.";
+      if (!res.success) {
+        const msg = res.error || "Gagal menyimpan kurs Yuan baru.";
+        setCreateError(msg);
+        toast.error(msg);
+        return;
+      }
+
+      setCreateOpen(false);
+      toast.success("Kurs Yuan baru berhasil disimpan dan diaktifkan.");
+      router.refresh();
+    } catch {
+      const msg = "Gagal terhubung ke server.";
       setCreateError(msg);
       toast.error(msg);
-      return;
+    } finally {
+      setCreateLoading(false);
     }
-
-    setCreateOpen(false);
-    toast.success("Kurs Yuan baru berhasil disimpan dan diaktifkan.");
-    router.refresh();
   };
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingItem) return;
+    if (!editingItem || editLoading) return;
     setEditError(null);
 
     const parsedRate = Number(editRate);
@@ -123,42 +125,56 @@ export default function AdminYuanRatesManager({
     }
 
     setEditLoading(true);
-    const res = await updateYuanRateAction(editingItem.id, {
-      rate: parsedRate,
-      note: editNote,
-    });
-    setEditLoading(false);
+    try {
+      const res = await updateYuanRateAction(editingItem.id, {
+        rate: parsedRate,
+        note: editNote,
+      });
 
-    if (!res.success) {
-      const msg = res.error || "Gagal memperbarui kurs Yuan.";
+      if (!res.success) {
+        const msg = res.error || "Gagal memperbarui kurs Yuan.";
+        setEditError(msg);
+        toast.error(msg);
+        return;
+      }
+
+      setEditingItem(null);
+      toast.success("Data kurs Yuan berhasil diperbarui.");
+      router.refresh();
+    } catch {
+      const msg = "Gagal terhubung ke server.";
       setEditError(msg);
       toast.error(msg);
-      return;
+    } finally {
+      setEditLoading(false);
     }
-
-    setEditingItem(null);
-    toast.success("Data kurs Yuan berhasil diperbarui.");
-    router.refresh();
   };
 
   const handleDelete = async () => {
-    if (!deletingItem) return;
+    if (!deletingItem || deleteLoading) return;
     setDeleteError(null);
     setDeleteLoading(true);
 
-    const res = await deleteYuanRateAction(deletingItem.id);
-    setDeleteLoading(false);
+    try {
+      const res = await deleteYuanRateAction(deletingItem.id);
 
-    if (!res.success) {
-      const msg = res.error || "Gagal menghapus data kurs Yuan.";
+      if (!res.success) {
+        const msg = res.error || "Gagal menghapus data kurs Yuan.";
+        setDeleteError(msg);
+        toast.error(msg);
+        return;
+      }
+
+      setDeletingItem(null);
+      toast.success("Data kurs Yuan berhasil dihapus.");
+      router.refresh();
+    } catch {
+      const msg = "Gagal terhubung ke server.";
       setDeleteError(msg);
       toast.error(msg);
-      return;
+    } finally {
+      setDeleteLoading(false);
     }
-
-    setDeletingItem(null);
-    toast.success("Data kurs Yuan berhasil dihapus.");
-    router.refresh();
   };
 
   const previewCreateRate = Number(createRate);
@@ -188,8 +204,8 @@ export default function AdminYuanRatesManager({
       </div>
 
       {initialError && (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <span>{initialError}</span>
         </div>
       )}
@@ -198,7 +214,7 @@ export default function AdminYuanRatesManager({
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/70">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/70 dark:bg-emerald-950/40 dark:text-emerald-400 dark:ring-emerald-900/60">
               <Banknote className="h-6 w-6" />
             </div>
             <div>
@@ -207,7 +223,7 @@ export default function AdminYuanRatesManager({
                   Kurs Aktif Saat Ini
                 </span>
                 {activeRate?.is_active && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                     Aktif
                   </span>
@@ -217,7 +233,7 @@ export default function AdminYuanRatesManager({
               {activeRate ? (
                 <>
                   <p className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-                    1 CNY = {formatIDR(activeRate.rate)}
+                    1 CNY = {formatIDR(Number(activeRate.rate) || 0)}
                   </p>
                   <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
                     <span>
@@ -300,14 +316,14 @@ export default function AdminYuanRatesManager({
                   <tr
                     key={item.id}
                     className={`transition-colors hover:bg-slate-50/70 ${
-                      item.is_active ? "bg-emerald-50/30" : ""
+                      item.is_active ? "bg-emerald-50/30 dark:bg-emerald-950/20" : ""
                     }`}
                   >
                     <td className="px-5 py-3.5">
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                           item.is_active
-                            ? "bg-emerald-50 text-emerald-700"
+                            ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
                             : "bg-slate-100 text-slate-600"
                         }`}
                       >
@@ -320,7 +336,7 @@ export default function AdminYuanRatesManager({
                       </span>
                     </td>
                     <td className="px-5 py-3.5 font-semibold text-slate-900">
-                      {formatIDR(item.rate)}
+                      {formatIDR(Number(item.rate) || 0)}
                     </td>
                     <td className="max-w-xs truncate px-5 py-3.5 text-slate-600">
                       {item.note || "-"}
@@ -347,7 +363,7 @@ export default function AdminYuanRatesManager({
                             setDeleteError(null);
                             setDeletingItem(item);
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50/60 px-2.5 py-1.5 text-[11px] font-semibold text-red-700 transition hover:bg-red-100"
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50/60 px-2.5 py-1.5 text-[11px] font-semibold text-red-700 transition hover:bg-red-100 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-400 dark:hover:bg-red-950/60"
                         >
                           <Trash2 className="h-3 w-3" />
                           <span>Hapus</span>
@@ -377,8 +393,10 @@ export default function AdminYuanRatesManager({
               </div>
               <button
                 type="button"
+                aria-label="Tutup modal"
+                disabled={createLoading}
                 onClick={() => setCreateOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -386,16 +404,20 @@ export default function AdminYuanRatesManager({
 
             <form onSubmit={handleCreate} className="mt-4 space-y-4">
               {createError && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
                   {createError}
                 </div>
               )}
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                <label
+                  htmlFor="create-yuan-rate"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                >
                   Nilai Kurs (IDR per 1 CNY)
                 </label>
                 <input
+                  id="create-yuan-rate"
                   type="number"
                   required
                   min={1}
@@ -406,17 +428,21 @@ export default function AdminYuanRatesManager({
                   className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs text-slate-900 outline-hidden focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
                 />
                 {Number.isFinite(previewCreateRate) && previewCreateRate > 0 && (
-                  <p className="mt-1.5 text-[11px] font-medium text-emerald-700">
+                  <p className="mt-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
                     Pratinjau: 1 CNY = {formatIDR(previewCreateRate)}
                   </p>
                 )}
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                <label
+                  htmlFor="create-yuan-note"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                >
                   Catatan (Opsional)
                 </label>
                 <input
+                  id="create-yuan-note"
                   type="text"
                   value={createNote}
                   onChange={(e) => setCreateNote(e.target.value)}
@@ -428,8 +454,9 @@ export default function AdminYuanRatesManager({
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
+                  disabled={createLoading}
                   onClick={() => setCreateOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
                   Batal
                 </button>
@@ -466,8 +493,10 @@ export default function AdminYuanRatesManager({
               </div>
               <button
                 type="button"
+                aria-label="Tutup modal"
+                disabled={editLoading}
                 onClick={() => setEditingItem(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -475,16 +504,20 @@ export default function AdminYuanRatesManager({
 
             <form onSubmit={handleUpdate} className="mt-4 space-y-4">
               {editError && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
                   {editError}
                 </div>
               )}
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                <label
+                  htmlFor="edit-yuan-rate"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                >
                   Nilai Kurs (IDR per 1 CNY)
                 </label>
                 <input
+                  id="edit-yuan-rate"
                   type="number"
                   required
                   min={1}
@@ -494,17 +527,21 @@ export default function AdminYuanRatesManager({
                   className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs text-slate-900 outline-hidden focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10"
                 />
                 {Number.isFinite(previewEditRate) && previewEditRate > 0 && (
-                  <p className="mt-1.5 text-[11px] font-medium text-emerald-700">
+                  <p className="mt-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
                     Pratinjau: 1 CNY = {formatIDR(previewEditRate)}
                   </p>
                 )}
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                <label
+                  htmlFor="edit-yuan-note"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700"
+                >
                   Catatan (Opsional)
                 </label>
                 <input
+                  id="edit-yuan-note"
                   type="text"
                   value={editNote}
                   onChange={(e) => setEditNote(e.target.value)}
@@ -516,8 +553,9 @@ export default function AdminYuanRatesManager({
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
+                  disabled={editLoading}
                   onClick={() => setEditingItem(null)}
-                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
                   Batal
                 </button>
@@ -555,8 +593,8 @@ export default function AdminYuanRatesManager({
             </p>
 
             {deletingItem.is_active && (
-              <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-800">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                 <span>
                   Entry ini sedang berstatus <strong>Aktif</strong>. Jika
                   dihapus, sistem akan beralih ke kurs aktif berikutnya (jika
@@ -566,7 +604,7 @@ export default function AdminYuanRatesManager({
             )}
 
             {deleteError && (
-              <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+              <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
                 {deleteError}
               </div>
             )}
@@ -574,8 +612,9 @@ export default function AdminYuanRatesManager({
             <div className="mt-5 flex items-center justify-end gap-2">
               <button
                 type="button"
+                disabled={deleteLoading}
                 onClick={() => setDeletingItem(null)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
                 Batal
               </button>

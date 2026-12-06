@@ -4,7 +4,12 @@ test.describe("Admin Panel - Autentikasi & Proteksi Rute", () => {
   test("rute admin terproteksi mengarahkan ke /admin/login jika belum login", async ({
     page,
   }) => {
-    for (const route of ["/admin", "/admin/products", "/admin/categories"]) {
+    for (const route of [
+      "/admin",
+      "/admin/products",
+      "/admin/categories",
+      "/admin/yuan-rates",
+    ]) {
       await page.goto(route);
       await expect(page).toHaveURL(/\/admin\/login/);
       await expect(
@@ -52,7 +57,12 @@ test.describe("Admin Panel - Autentikasi & Proteksi Rute", () => {
       },
     ]);
 
-    for (const route of ["/admin", "/admin/categories", "/admin/users"]) {
+    for (const route of [
+      "/admin",
+      "/admin/categories",
+      "/admin/yuan-rates",
+      "/admin/users",
+    ]) {
       await page.goto(route);
       await expect(page).toHaveURL(/\/admin\/login/);
     }
