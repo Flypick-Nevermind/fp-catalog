@@ -3,7 +3,7 @@ import Link from "next/link";
 import { unstable_noStore as noStore } from "next/cache";
 import { ArrowLeft } from "lucide-react";
 import { listAdminCategoriesAction } from "@/app/actions/categories";
-import ProductForm from "@/components/ProductForm";
+import ProductForm from "@/components/organisms/ProductForm";
 import { Category } from "@/types/database";
 
 export const dynamic = "force-dynamic";

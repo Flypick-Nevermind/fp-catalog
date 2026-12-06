@@ -8,14 +8,21 @@ export async function GET(req: NextRequest) {
   const upstreamParams = new URLSearchParams();
 
   const q = searchParams.get("q");
+  const sku = searchParams.get("sku");
   const categoryId = searchParams.get("category_id");
-  const page = searchParams.get("page") || "1";
-  const perPage = searchParams.get("per_page") || "20";
+  const rawPage = Number(searchParams.get("page") || "1");
+  const rawPerPage = Number(searchParams.get("per_page") || "20");
+  const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.trunc(rawPage) : 1;
+  const perPage =
+    Number.isFinite(rawPerPage) && rawPerPage >= 1
+      ? Math.min(100, Math.trunc(rawPerPage))
+      : 20;
 
   if (q) upstreamParams.set("q", q);
+  if (sku) upstreamParams.set("sku", sku);
   if (categoryId) upstreamParams.set("category_id", categoryId);
-  upstreamParams.set("page", page);
-  upstreamParams.set("per_page", perPage);
+  upstreamParams.set("page", String(page));
+  upstreamParams.set("per_page", String(perPage));
 
   try {
     const res = await fetch(

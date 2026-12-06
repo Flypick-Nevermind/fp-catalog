@@ -11,7 +11,7 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
 ### 1. Halaman Publik
 - **Landing Page (`/`):** Ringkasan layanan katalog, metrik jumlah produk & kategori secara live, alur pemesanan, daftar kategori pilihan, serta CTA menuju `/catalog` dan WhatsApp.
 - **Katalog Interaktif (`/catalog`):**
-  - Pencarian produk, filter kategori & subkategori 2-level, filter rentang harga, dan pengurutan (*sorting*).
+  - Pencarian produk (berdasarkan nama, SKU, kategori, atau deskripsi), filter kategori & subkategori 2-level, filter rentang harga, dan pengurutan (*sorting*).
   - Infinite scroll untuk memuat produk bertahap.
   - **Favorit (Wishlist)** dan **Keranjang Titipan (Inquiry Cart)** berbasis context/local storage untuk mengumpulkan produk sebelum dikirim ke WhatsApp admin.
   - Mode terang & gelap (*Theme Toggle*).
@@ -45,6 +45,11 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
   - Daftar iklan banner dengan filter status (`Semua`, `Published`, `Draft`), informasi periode tayang, estimasi total billing, porsi rotasi harian, dan modal statistik 31 hari (`Impressions`, `Clicks`, `Shares`, `CTR`, serta breakdown harian).
   - Form **Buat Iklan** (`/admin/ads/new`) dan **Edit Iklan** (`/admin/ads/[id]`) terbuka di tab baru, lengkap dengan upload gambar banner (kompresi WebP), pengaturan jadwal tayang, `daily_budget`, editor WYSIWYG (`react-draft-wysiwyg`) dengan upload gambar inline, serta toggle **Preview HTML**.
 - **Kelola Akun Admin (`/admin/users`):** Tambah, edit profil/role/status, dan hapus akun admin.
+- **Kelola Order (`/admin/orders`, `/admin/orders/new`, `/admin/orders/[id]`):**
+  - Daftar order dengan filter status, PIC (`superadmin`), status aktif/voided, pencarian, dan pagination.
+  - Form buat order manual: data customer, PIC (otomatis untuk `admin`, pilihan untuk `superadmin`), multi-item, multi-biaya external, notes, dan live total IDR.
+  - Detail & siklus hidup order: edit info non-keuangan, tambah item/biaya external baru, **Reversal** (koreksi pengurangan append-only), update status dengan timeline snapshot, dan **Void Order** (`superadmin`).
+- **Status Order (`/admin/order-statuses`, khusus `superadmin`):** Tambah status baru ke pool (`code` + `name`), atur urutan via drag & drop, inline rename label, dan tetapkan status default awal.
 
 ---
 
@@ -56,7 +61,7 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
 - **Form, Validation & UI:** React Hook Form, Zod, `react-toastify`
 - **WYSIWYG & HTML Sanitizer:** `react-draft-wysiwyg`, `draft-js`, `draftjs-to-html`, `html-to-draftjs`, `dompurify`
 - **Image Optimization:** `browser-image-compression`
-- **Testing & CI:** Playwright (`npm run test:e2e`), GitHub Actions (`.github/workflows/ci.yml`)
+- **Testing & CI:** Vitest (`npm run test:unit`), Playwright (`npm run test:e2e`), GitHub Actions (`.github/workflows/ci.yml`)
 
 ---
 
@@ -64,17 +69,20 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
 
 ```text
 fp-catalog/
-├── .github/workflows/ci.yml                # GitHub Actions CI (Typecheck, Build & Playwright E2E)
-├── .env.example                            # Contoh konfigurasi environment variables
+├── .github/workflows/ci.yml                # GitHub Actions CI (Lint, Typecheck, Unit Test, Build & Playwright E2E)
 ├── next.config.mjs                         # Konfigurasi Next.js (remotePatterns *.supabase.co & security headers)
 ├── playwright.config.ts                    # Konfigurasi E2E test Playwright
-├── tests/e2e/                              # Pengujian E2E (katalog, detail produk, ads, security & admin auth)
+├── vitest.config.ts                        # Konfigurasi Unit Test Vitest
+├── tests/
+│   ├── unit/                               # Unit test helper & kalkulasi (Vitest)
+│   └── e2e/                                # Pengujian E2E (katalog, detail produk, ads, security & admin auth)
 ├── public/
 │   ├── manifest.webmanifest                # Web App Manifest PWA (katalog publik)
 │   ├── sw.js                               # Service Worker (offline fallback & asset cache)
 │   └── icons/                              # Ikon PWA (192x192, 512x512, apple-touch-icon)
 └── src/
     ├── middleware.ts                       # Proteksi rute /admin/*
+    ├── constants/                          # Konstanta terpusat (api, cookies, date, jastip, product, storage)
     ├── types/database.ts                   # Definisi tipe data (Product, Category, dll.)
     ├── context/                            # InquiryCartContext, WishlistContext, ThemeContext
     ├── lib/
@@ -84,27 +92,15 @@ fp-catalog/
     │   ├── public-ads.ts                   # Fetch slot/detail iklan & tracking event publik
     │   ├── visitor-id.ts                   # Pengelola first-party cookie `fp_visitor` (UUID v4)
     │   ├── category-utils.ts               # Utilitas tree kategori 2-level
+    │   ├── admin-product-utils.ts          # Utilitas filter produk admin konsisten
+    │   ├── order-utils.ts                  # Utilitas status order, kalkulasi reversal & validasi URL
+    │   ├── jastip-calc.ts                  # Utilitas kalkulasi harga & berat jastip
     │   ├── excel.ts                        # Utilitas ekspor/impor Excel
-    │   └── utils.ts                        # formatIDR, slugify, cn
-    ├── components/
-    │   ├── CatalogClient.tsx               # Halaman katalog publik interaktif
-    │   ├── AdBannerSlider.tsx              # Hero slider banner iklan (3 slot, auto-slide & tracking)
-    │   ├── ProductAdBannerSlider.tsx       # Wrapper ad slider untuk halaman detail produk
-    │   ├── AdDetailShareButton.tsx         # Tombol share + tracking share di `/ads/[id]`
-    │   ├── ProductGallery.tsx              # Galeri multi-foto detail produk
-    │   ├── ProductDetailActions.tsx        # Aksi keranjang, wishlist, dan WhatsApp di detail produk
-    │   ├── AdminShell.tsx                  # Layout & navigasi sidebar admin
-    │   ├── AdminProductTable.tsx           # Tabel manajemen produk admin
-    │   ├── ProductForm.tsx                 # Form tambah/edit produk + kalkulasi kurs CNY/IDR
-    │   ├── MultiImageUploader.tsx          # Upload & kompresi gambar produk
-    │   ├── AdminAdsManager.tsx             # Daftar iklan & modal statistik admin
-    │   ├── AdminAdForm.tsx                 # Form buat/edit iklan (tab baru)
-    │   ├── WysiwygEditor.tsx               # Editor WYSIWYG (react-draft-wysiwyg + upload gambar)
-    │   ├── SanitizedHtml.tsx               # Renderer HTML aman dengan DOMPurify
-    │   ├── AdminCategoryManager.tsx        # Manajemen kategori & subkategori
-    │   ├── AdminYuanRatesManager.tsx       # Manajemen kurs Yuan aktif & riwayat
-    │   ├── AdminUsersManager.tsx           # Manajemen akun admin
-    │   └── ServiceWorkerRegistrar.tsx      # Registrasi Service Worker PWA (non-/admin)
+    │   └── utils.ts                        # formatIDR, formatDateWIB, slugify, cn
+    ├── components/                         # Struktur Atomic Design
+    │   ├── atoms/                          # Badge, Skeleton, ThemeToggleButton, WishlistButton, SanitizedHtml, dll.
+    │   ├── molecules/                      # OrderTimeline, MultiImageUploader, WysiwygEditor, ProductGallery, dll.
+    │   └── organisms/                      # AdminShell, CatalogClient, AdminOrderDetail, AdminOrdersManager, ProductForm, dll.
     └── app/
         ├── page.tsx                        # Landing page (/)
         ├── catalog/page.tsx                # Katalog publik (/catalog)
@@ -114,10 +110,15 @@ fp-catalog/
         ├── api/public/
         │   ├── ads/                        # Proxy same-origin untuk /public/ads & tracking
         │   └── products/                   # Proxy same-origin untuk /public/products
-        ├── actions/                        # Server Actions (auth, product, ads, categories, users, yuan-rates)
+        ├── actions/                        # Server Actions (auth, product, ads, categories, users, yuan-rates, orders, order-statuses)
         └── admin/
             ├── page.tsx                    # Kelola Produk (/admin)
             ├── login/page.tsx              # Login Admin (/admin/login)
+            ├── orders/
+            │   ├── page.tsx                # Daftar Order (/admin/orders)
+            │   ├── new/page.tsx            # Buat Order Baru (/admin/orders/new)
+            │   └── [id]/page.tsx           # Detail, Reversal, Status & Void Order (/admin/orders/[id])
+            ├── order-statuses/page.tsx     # Kelola Status Order Pool (/admin/order-statuses)
             ├── ads/
             │   ├── page.tsx                # Kelola Iklan (/admin/ads)
             │   ├── new/page.tsx            # Buat Iklan (/admin/ads/new)
@@ -136,7 +137,7 @@ fp-catalog/
 
 - **Autentikasi Admin:** Cookie `httpOnly` (`sameSite: lax`, `secure` di production) dengan verifikasi JWT ke backend (`/admin/auth/verify`) baik pada `middleware.ts` (termasuk Server Actions) maupun `resolveAdminSession()`, serta validasi path internal untuk parameter `from` di `/admin/login`.
 - **HTTP Security Headers & Image Proxy:** `next.config.mjs` membatasi `images.remotePatterns` hanya ke `*.supabase.co` (dan `localhost` saat dev) serta menambahkan header `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, dan `Permissions-Policy`.
-- **CI (GitHub Actions):** Setiap Pull Request ke `develop` dan `production` otomatis menjalankan `Typecheck & Build` serta `Playwright E2E` (`.github/workflows/ci.yml`).
+- **CI (GitHub Actions):** Setiap Pull Request ke `develop` dan `production` otomatis menjalankan `Lint, Typecheck, Unit Test & Build` serta `Playwright E2E` (`.github/workflows/ci.yml`).
 
 ---
 
@@ -152,13 +153,7 @@ npm install
 
 ### 2. Konfigurasi Environment Variables
 
-Salin `.env.example` menjadi `.env`:
-
-```bash
-cp .env.example .env
-```
-
-Sesuaikan nilai variabel di dalam `.env`:
+Buat file `.env` di root proyek dan sesuaikan nilai variabel berikut:
 
 ```env
 # BACKEND API CONFIGURATION
@@ -189,4 +184,6 @@ npm run dev
 
 - **Build produksi:** `npm run build`
 - **Jalankan produksi:** `npm run start`
+- **Lint:** `npm run lint`
+- **Unit Test (Vitest):** `npm run test:unit`
 - **E2E Test (Playwright):** `npm run test:e2e`

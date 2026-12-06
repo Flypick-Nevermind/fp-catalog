@@ -1,7 +1,7 @@
 import React from "react";
 import { unstable_noStore as noStore } from "next/cache";
 import { listAdminYuanRatesAction } from "@/app/actions/yuan-rates";
-import AdminYuanRatesManager from "@/components/AdminYuanRatesManager";
+import AdminYuanRatesManager from "@/components/organisms/AdminYuanRatesManager";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

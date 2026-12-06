@@ -111,6 +111,7 @@ export async function createYuanRateAction(
 
     revalidatePath("/admin/yuan-rates");
     revalidatePath("/admin");
+    revalidatePath("/admin/products/new");
 
     return {
       success: true,
@@ -136,6 +137,14 @@ export async function updateYuanRateAction(
     };
   }
 
+  const trimmedId = id?.trim();
+  if (!trimmedId) {
+    return {
+      success: false,
+      error: "ID kurs Yuan tidak valid.",
+    };
+  }
+
   const rate = Number(input.rate);
   if (!Number.isFinite(rate) || rate <= 0) {
     return {
@@ -150,15 +159,18 @@ export async function updateYuanRateAction(
   };
 
   try {
-    const res = await fetch(`${getApiBaseUrl()}/admin/yuan-rates/${id}`, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${session.accessToken}`,
-      },
-      body: JSON.stringify(payload),
-      cache: "no-store",
-    });
+    const res = await fetch(
+      `${getApiBaseUrl()}/admin/yuan-rates/${encodeURIComponent(trimmedId)}`,
+      {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.accessToken}`,
+        },
+        body: JSON.stringify(payload),
+        cache: "no-store",
+      }
+    );
 
     const parsed = await parseApiResponse(res);
     if (!parsed.ok) {
@@ -170,6 +182,7 @@ export async function updateYuanRateAction(
 
     revalidatePath("/admin/yuan-rates");
     revalidatePath("/admin");
+    revalidatePath("/admin/products/new");
 
     return { success: true };
   } catch {
@@ -191,14 +204,25 @@ export async function deleteYuanRateAction(
     };
   }
 
+  const trimmedId = id?.trim();
+  if (!trimmedId) {
+    return {
+      success: false,
+      error: "ID kurs Yuan tidak valid.",
+    };
+  }
+
   try {
-    const res = await fetch(`${getApiBaseUrl()}/admin/yuan-rates/${id}`, {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${session.accessToken}`,
-      },
-      cache: "no-store",
-    });
+    const res = await fetch(
+      `${getApiBaseUrl()}/admin/yuan-rates/${encodeURIComponent(trimmedId)}`,
+      {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${session.accessToken}`,
+        },
+        cache: "no-store",
+      }
+    );
 
     const parsed = await parseApiResponse(res);
     if (!parsed.ok) {
@@ -210,6 +234,7 @@ export async function deleteYuanRateAction(
 
     revalidatePath("/admin/yuan-rates");
     revalidatePath("/admin");
+    revalidatePath("/admin/products/new");
 
     return { success: true };
   } catch {

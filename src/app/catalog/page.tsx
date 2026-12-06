@@ -1,5 +1,5 @@
 import React from "react";
-import CatalogClient from "@/components/CatalogClient";
+import CatalogClient from "@/components/organisms/CatalogClient";
 import {
   fetchPublicCategories,
   fetchPublicProductsPaged,

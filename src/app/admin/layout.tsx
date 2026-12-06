@@ -1,7 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import { getAdminSession } from "@/app/actions/auth";
-import AdminShell from "@/components/AdminShell";
+import AdminShell from "@/components/organisms/AdminShell";
 
 export const metadata: Metadata = {
   manifest: null,

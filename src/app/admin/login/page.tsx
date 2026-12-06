@@ -5,13 +5,18 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Loader2, ArrowLeft, ShieldAlert } from "lucide-react";
 import { loginAdminAction } from "@/app/actions/auth";
-import ThemeToggleButton from "@/components/ThemeToggleButton";
+import ThemeToggleButton from "@/components/atoms/ThemeToggleButton";
 
 function AdminLoginForm() {
   const searchParams = useSearchParams();
   const rawFrom = searchParams.get("from") || "/admin";
   const redirectTo =
-    rawFrom.startsWith("/") && !rawFrom.startsWith("//") ? rawFrom : "/admin";
+    rawFrom.startsWith("/") &&
+    !rawFrom.startsWith("//") &&
+    !rawFrom.startsWith("/\\") &&
+    !rawFrom.startsWith("/admin/login")
+      ? rawFrom
+      : "/admin";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -20,6 +25,7 @@ function AdminLoginForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
     setError(null);
     setIsLoading(true);
 
@@ -60,8 +66,8 @@ function AdminLoginForm() {
       </div>
 
       {error && (
-        <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+        <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
           <span>{error}</span>
         </div>
       )}

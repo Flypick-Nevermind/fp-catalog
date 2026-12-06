@@ -1,5 +1,7 @@
 "use client";
 
+import { INQUIRY_CART_STORAGE_KEY as STORAGE_KEY } from "@/constants/storage";
+
 import React, {
   createContext,
   useContext,
@@ -17,8 +19,6 @@ import {
   Minus,
   Trash2,
   MessageCircle,
-  ExternalLink,
-  Sparkles,
   ArrowRight,
 } from "lucide-react";
 import { formatIDR } from "@/lib/utils";
@@ -27,6 +27,7 @@ export interface InquiryItem {
   id: string;
   slug: string;
   name: string;
+  sku?: string | null;
   price: number;
   coverUrl: string | null;
   categoryName?: string;
@@ -39,6 +40,7 @@ interface InquiryCartContextType {
     id: string;
     slug: string;
     name: string;
+    sku?: string | null;
     price: number;
     coverUrl: string | null;
     categoryName?: string;
@@ -55,8 +57,6 @@ interface InquiryCartContextType {
 
 const InquiryCartContext = createContext<InquiryCartContextType | null>(null);
 
-const STORAGE_KEY = "fp_inquiry_cart_items";
-
 export function InquiryCartProvider({
   children,
 }: {
@@ -70,14 +70,45 @@ export function InquiryCartProvider({
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
 
-  // Muat data dari localStorage saat mount
+  // Muat data dari localStorage saat mount dengan sanitasi
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
-          setItems(parsed);
+          const sanitized: InquiryItem[] = parsed
+            .filter(
+              (item): item is InquiryItem =>
+                Boolean(
+                  item &&
+                    typeof item === "object" &&
+                    typeof item.id === "string" &&
+                    typeof item.slug === "string" &&
+                    typeof item.name === "string"
+                )
+            )
+            .map((item) => ({
+              id: item.id,
+              slug: item.slug,
+              name: item.name,
+              sku: typeof item.sku === "string" ? item.sku : null,
+              price:
+                Number.isFinite(Number(item.price)) && Number(item.price) >= 0
+                  ? Number(item.price)
+                  : 0,
+              coverUrl: typeof item.coverUrl === "string" ? item.coverUrl : null,
+              categoryName:
+                typeof item.categoryName === "string"
+                  ? item.categoryName
+                  : undefined,
+              quantity:
+                Number.isFinite(Number(item.quantity)) &&
+                Math.trunc(Number(item.quantity)) >= 1
+                  ? Math.trunc(Number(item.quantity))
+                  : 1,
+            }));
+          setItems(sanitized);
         }
       }
     } catch {
@@ -86,6 +117,16 @@ export function InquiryCartProvider({
       setIsLoaded(true);
     }
   }, []);
+
+  // Tutup drawer dengan tombol Escape
+  useEffect(() => {
+    if (!isDrawerOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsDrawerOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isDrawerOpen]);
 
   // Simpan perubahan ke localStorage
   useEffect(() => {
@@ -102,6 +143,7 @@ export function InquiryCartProvider({
       id: string;
       slug: string;
       name: string;
+      sku?: string | null;
       price: number;
       coverUrl: string | null;
       categoryName?: string;
@@ -112,6 +154,7 @@ export function InquiryCartProvider({
           const next = [...prev];
           next[existingIndex] = {
             ...next[existingIndex],
+            sku: product.sku ?? next[existingIndex].sku,
             quantity: next[existingIndex].quantity + 1,
           };
           return next;
@@ -122,6 +165,7 @@ export function InquiryCartProvider({
             id: product.id,
             slug: product.slug,
             name: product.name,
+            sku: product.sku ?? null,
             price: Number(product.price) || 0,
             coverUrl: product.coverUrl,
             categoryName: product.categoryName,
@@ -190,7 +234,8 @@ export function InquiryCartProvider({
       .map((item, idx) => {
         const itemUrl = `${baseUrl}/product/${item.slug}`;
         const itemSubtotal = formatIDR(item.price * item.quantity);
-        return `${idx + 1}. *${item.name}*\n   • Jumlah: ${item.quantity} pcs\n   • Estimasi: ${itemSubtotal}\n   • Link: ${itemUrl}`;
+        const skuLine = item.sku ? `\n   • SKU: ${item.sku}` : "";
+        return `${idx + 1}. *${item.name}*${skuLine}\n   • Jumlah: ${item.quantity} pcs\n   • Estimasi: ${itemSubtotal}\n   • Link: ${itemUrl}`;
       })
       .join("\n\n");
 
@@ -296,6 +341,7 @@ export function InquiryCartProvider({
 
                     <button
                       type="button"
+                      aria-label="Tutup daftar titipan"
                       onClick={() => setIsDrawerOpen(false)}
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
                     >
@@ -375,6 +421,11 @@ export function InquiryCartProvider({
                                 >
                                   {item.name}
                                 </Link>
+                                {item.sku && (
+                                  <span className="mt-0.5 block font-mono text-[10px] font-semibold text-slate-500">
+                                    SKU: {item.sku}
+                                  </span>
+                                )}
                                 <div className="mt-1 text-xs font-semibold text-slate-900">
                                   {formatIDR(item.price)}
                                 </div>

@@ -4,11 +4,22 @@ test.describe("Admin Panel - Autentikasi & Proteksi Rute", () => {
   test("rute admin terproteksi mengarahkan ke /admin/login jika belum login", async ({
     page,
   }) => {
-    await page.goto("/admin/products");
-    await expect(page).toHaveURL(/\/admin\/login/);
-    await expect(
-      page.getByRole("heading", { name: "Admin Panel Katalog" })
-    ).toBeVisible();
+    for (const route of [
+      "/admin",
+      "/admin/products",
+      "/admin/products/new",
+      "/admin/categories",
+      "/admin/yuan-rates",
+      "/admin/ads",
+      "/admin/ads/new",
+      "/admin/users",
+    ]) {
+      await page.goto(route);
+      await expect(page).toHaveURL(/\/admin\/login/);
+      await expect(
+        page.getByRole("heading", { name: "Admin Panel Katalog" })
+      ).toBeVisible();
+    }
   });
 
   test("form login admin memvalidasi kredensial yang salah", async ({
@@ -50,7 +61,54 @@ test.describe("Admin Panel - Autentikasi & Proteksi Rute", () => {
       },
     ]);
 
-    await page.goto("/admin/users");
+    for (const route of [
+      "/admin",
+      "/admin/categories",
+      "/admin/yuan-rates",
+      "/admin/ads",
+      "/admin/users",
+    ]) {
+      await page.goto(route);
+      await expect(page).toHaveURL(/\/admin\/login/);
+    }
+  });
+
+  test("rute order management dan status order terproteksi saat belum login atau JWT palsu", async ({
+    context,
+    page,
+  }) => {
+    for (const route of [
+      "/admin/orders",
+      "/admin/orders/new",
+      "/admin/order-statuses",
+    ]) {
+      await page.goto(route);
+      await expect(page).toHaveURL(/\/admin\/login/);
+    }
+
+    const header = Buffer.from(
+      JSON.stringify({ alg: "none", typ: "JWT" })
+    ).toString("base64url");
+    const payload = Buffer.from(
+      JSON.stringify({
+        email: "attacker@evil.com",
+        role: "superadmin",
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      })
+    ).toString("base64url");
+
+    await context.addCookies([
+      {
+        name: "fp_admin_session",
+        value: `${header}.${payload}.forgedsignature`,
+        domain: "127.0.0.1",
+        path: "/",
+      },
+    ]);
+
+    await page.goto("/admin/orders");
+    await expect(page).toHaveURL(/\/admin\/login/);
+    await page.goto("/admin/order-statuses");
     await expect(page).toHaveURL(/\/admin\/login/);
   });
 

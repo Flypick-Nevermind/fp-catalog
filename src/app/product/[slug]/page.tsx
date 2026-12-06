@@ -19,15 +19,15 @@ import {
   fetchPublicProductBySlug,
   fetchPublicProductsPage,
 } from "@/lib/public-api";
-import ProductGallery from "@/components/ProductGallery";
-import ProductDetailActions from "@/components/ProductDetailActions";
-import ShareProductButton from "@/components/ShareProductButton";
-import BackToCatalogButton from "@/components/BackToCatalogButton";
-import ThemeToggleButton from "@/components/ThemeToggleButton";
-import WishlistButton from "@/components/WishlistButton";
-import RecentlyViewedTracker from "@/components/RecentlyViewedTracker";
-import RecentlyViewedSection from "@/components/RecentlyViewedSection";
-import ProductAdBannerSlider from "@/components/ProductAdBannerSlider";
+import ProductGallery from "@/components/molecules/ProductGallery";
+import ProductDetailActions from "@/components/molecules/ProductDetailActions";
+import ShareProductButton from "@/components/atoms/ShareProductButton";
+import BackToCatalogButton from "@/components/atoms/BackToCatalogButton";
+import ThemeToggleButton from "@/components/atoms/ThemeToggleButton";
+import WishlistButton from "@/components/atoms/WishlistButton";
+import RecentlyViewedTracker from "@/components/atoms/RecentlyViewedTracker";
+import RecentlyViewedSection from "@/components/molecules/RecentlyViewedSection";
+import ProductAdBannerSlider from "@/components/molecules/ProductAdBannerSlider";
 import { Category, Product, ProductAttribute } from "@/types/database";
 import { getPublicAttributes } from "@/lib/jastip-calc";
 import { formatIDR } from "@/lib/utils";
@@ -317,6 +317,11 @@ export default async function ProductDetailPage({
                     {product.categories.name}
                   </span>
                 )}
+                {product.sku && (
+                  <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    SKU: {product.sku}
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-2">
@@ -325,6 +330,7 @@ export default async function ProductDetailPage({
                   productName={product.name}
                   productSlug={product.slug}
                   productPrice={Number(product.price)}
+                  productSku={product.sku}
                 />
               </div>
             </div>
@@ -354,6 +360,7 @@ export default async function ProductDetailPage({
                 id: product.id,
                 slug: product.slug,
                 name: product.name,
+                sku: product.sku,
                 price: Number(product.price),
                 coverUrl: getPrimaryImageUrl(product),
                 categoryName: product.categories?.name,

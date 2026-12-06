@@ -10,7 +10,8 @@ import {
 } from "@/app/actions/categories";
 import { Category, Product, ProductAttribute, ProductStatus } from "@/types/database";
 import { getPublicAttributes } from "@/lib/jastip-calc";
-import { slugify } from "@/lib/utils";
+import { PRODUCT_SKU_MAX_LENGTH } from "@/constants/product";
+import { isValidProductSku, slugify } from "@/lib/utils";
 
 const productAttributeSchema = z.object({
   key: z.string().trim().min(1, "Nama spesifikasi tidak boleh kosong"),
@@ -26,6 +27,16 @@ const productImageSchema = z.object({
 const productSchema = z.object({
   id: z.string().uuid().optional(),
   name: z.string().trim().min(2, "Nama produk minimal 2 karakter"),
+  sku: z
+    .string()
+    .trim()
+    .max(PRODUCT_SKU_MAX_LENGTH, `SKU maksimal ${PRODUCT_SKU_MAX_LENGTH} karakter`)
+    .refine(
+      (val) => isValidProductSku(val),
+      `SKU hanya boleh berisi huruf dan angka saja (maks ${PRODUCT_SKU_MAX_LENGTH} karakter)`
+    )
+    .optional()
+    .default(""),
   slug: z.string().trim().optional().default(""),
   description: z.string().trim().optional().default(""),
   source_url: z
@@ -74,6 +85,7 @@ interface BackendProductImageOut {
 interface BackendProductOut {
   id: string;
   name: string;
+  sku?: string | null;
   slug: string;
   description?: string;
   source_url?: string;
@@ -148,6 +160,7 @@ function mapBackendProduct(
   return {
     id: item.id,
     name: item.name,
+    sku: item.sku || null,
     slug: item.slug,
     description: item.description || "",
     source_url: item.source_url || "",
@@ -171,6 +184,7 @@ export async function listAdminProductsPagedAction(options?: {
   status?: "published" | "draft";
   categoryId?: string;
   q?: string;
+  sku?: string;
   categories?: Category[];
 }): Promise<
   ActionResponse<{
@@ -198,6 +212,7 @@ export async function listAdminProductsPagedAction(options?: {
   if (options?.status) params.set("status", options.status);
   if (options?.categoryId) params.set("category_id", options.categoryId);
   if (options?.q) params.set("q", options.q);
+  if (options?.sku) params.set("sku", options.sku);
 
   try {
     const res = await fetch(
@@ -219,12 +234,28 @@ export async function listAdminProductsPagedAction(options?: {
       };
     }
 
+    const mappedItems = (parsed.data.items || []).map((item) =>
+      mapBackendProduct(item, categoriesMap)
+    );
+
+    if (
+      mappedItems.length === 0 &&
+      options?.q &&
+      !options?.sku &&
+      page === 1 &&
+      isValidProductSku(options.q.trim())
+    ) {
+      return listAdminProductsPagedAction({
+        ...options,
+        q: undefined,
+        sku: options.q.trim(),
+      });
+    }
+
     return {
       success: true,
       data: {
-        items: (parsed.data.items || []).map((item) =>
-          mapBackendProduct(item, categoriesMap)
-        ),
+        items: mappedItems,
         total: parsed.data.total ?? 0,
         page: parsed.data.page ?? page,
         perPage: parsed.data.per_page ?? perPage,
@@ -474,6 +505,13 @@ export async function saveProductAction(
   const normalizedSlug = data.slug ? slugify(data.slug) : "";
   if (normalizedSlug) {
     body.slug = normalizedSlug;
+  }
+
+  const trimmedSku = data.sku ? data.sku.trim() : "";
+  if (trimmedSku) {
+    body.sku = trimmedSku;
+  } else if (data.id) {
+    body.sku = "";
   }
 
   if (data.source_url) {
@@ -853,6 +891,7 @@ export async function bulkSetProductWeightAction(
 
 export interface BulkImportProductItem {
   sourceUrl?: string;
+  sku?: string;
   slug?: string;
   name: string;
   categoryName?: string;
@@ -958,6 +997,17 @@ export async function bulkImportProductsAction(
         : "draft",
     };
 
+    if (row.sku && row.sku.trim()) {
+      const cleanSku = row.sku.trim();
+      if (!isValidProductSku(cleanSku)) {
+        skippedCount++;
+        errors.push(
+          `Baris ${rowNum} (${trimmedName}): SKU hanya boleh huruf/angka saja (maks ${PRODUCT_SKU_MAX_LENGTH} karakter).`
+        );
+        continue;
+      }
+      body.sku = cleanSku;
+    }
     if (row.sourceUrl && /^https?:\/\/.+/i.test(row.sourceUrl.trim())) {
       body.source_url = row.sourceUrl.trim();
     }

@@ -1,4 +1,5 @@
 import { getApiBaseUrl, parseApiResponse } from "@/lib/api-client";
+import { isValidProductSku } from "@/lib/utils";
 import { Category, Product, ProductAttribute } from "@/types/database";
 
 interface PublicCategoryOut {
@@ -24,6 +25,7 @@ interface PublicAttrItem {
 interface PublicProductOut {
   id: string;
   name: string;
+  sku?: string | null;
   slug: string;
   description?: string;
   source_url?: string;
@@ -99,6 +101,7 @@ function mapPublicProduct(
   return {
     id: item.id,
     name: item.name,
+    sku: item.sku || null,
     slug: item.slug,
     description: item.description || "",
     source_url: item.source_url || "",
@@ -204,6 +207,7 @@ export async function fetchPublicProductsTotal(): Promise<number> {
 
 export async function fetchPublicProductsPaged(options: {
   q?: string;
+  sku?: string;
   categoryId?: string;
   page?: number;
   perPage?: number;
@@ -215,6 +219,7 @@ export async function fetchPublicProductsPaged(options: {
 
   const params = new URLSearchParams();
   if (options.q) params.set("q", options.q);
+  if (options.sku) params.set("sku", options.sku);
   if (options.categoryId) params.set("category_id", options.categoryId);
   params.set("page", String(options.page ?? 1));
   params.set("per_page", String(options.perPage ?? 20));
@@ -240,10 +245,26 @@ export async function fetchPublicProductsPaged(options: {
       };
     }
 
+    const mappedItems = (parsed.data.items || []).map((item) =>
+      mapPublicProduct(item, categoriesMap)
+    );
+
+    if (
+      mappedItems.length === 0 &&
+      options.q &&
+      !options.sku &&
+      (options.page ?? 1) === 1 &&
+      isValidProductSku(options.q.trim())
+    ) {
+      return fetchPublicProductsPaged({
+        ...options,
+        q: undefined,
+        sku: options.q.trim(),
+      });
+    }
+
     return {
-      items: (parsed.data.items || []).map((item) =>
-        mapPublicProduct(item, categoriesMap)
-      ),
+      items: mappedItems,
       total: parsed.data.total ?? 0,
       page: parsed.data.page ?? (options.page ?? 1),
       perPage: parsed.data.per_page ?? (options.perPage ?? 20),
