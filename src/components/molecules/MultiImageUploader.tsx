@@ -75,7 +75,7 @@ export default function MultiImageUploader({
 
   /**
    * Memproses array File gambar (dari pilih file, drag & drop, maupun Paste Clipboard):
-   * Kompresi ke WebP < 200KB lalu unggah ke Supabase Storage `product-media`.
+   * Kompresi ke WebP < 200KB lalu unggah ke media storage via API backend.
    */
   const processAndUploadFiles = useCallback(
     async (fileArray: File[], sourceLabel?: string) => {

@@ -34,7 +34,7 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
 - **Kelola Produk (`/admin`):**
   - Kartu filter status interaktif (**Total Produk**, **Produk Aktif / Published**, **Produk Draft**) dengan pagination, pencarian, dan filter kategori.
   - Aksi satuan & massal (*bulk*): ubah status `published`/`draft`, duplikasi produk, dan hapus produk.
-  - Ekspor & impor Excel (`AdminExcelMenu.tsx`, `AdminExcelExportMenu.tsx`, `AdminExcelImportModal.tsx`).
+  - Ekspor & impor Excel (`AdminExcelMenu.tsx`, `AdminExcelImportModal.tsx`).
 - **Form Produk (`/admin/products/new` & `/admin/products/[id]`):**
   - Input **Harga Jual Final (CNY)** dan **Harga Jual Final (IDR)** yang saling mengunci (*mutually exclusive*): mengisi CNY otomatis menghitung estimasi IDR menggunakan kurs aktif dari `GET /public/yuan-rates/active`, dan sebaliknya.
   - Auto-slug generator, pembuatan kategori cepat, dan **Dynamic Specification Builder** (`Key` – `Value`).
@@ -72,7 +72,7 @@ fp-catalog/
 ├── .github/workflows/ci.yml                # GitHub Actions CI (Lint, Typecheck, Unit Test, Build & Playwright E2E)
 ├── next.config.mjs                         # Konfigurasi Next.js (remotePatterns *.supabase.co & security headers)
 ├── playwright.config.ts                    # Konfigurasi E2E test Playwright
-├── vitest.config.ts                        # Konfigurasi Unit Test Vitest
+├── vitest.config.mjs                       # Konfigurasi Unit Test Vitest
 ├── tests/
 │   ├── unit/                               # Unit test helper & kalkulasi (Vitest)
 │   └── e2e/                                # Pengujian E2E (katalog, detail produk, ads, security & admin auth)
@@ -158,11 +158,6 @@ Buat file `.env` di root proyek dan sesuaikan nilai variabel berikut:
 ```env
 # BACKEND API CONFIGURATION
 NEXT_PUBLIC_API_BASE_URL="https://fp-catalog-service-production.up.railway.app"
-
-# SUPABASE CONFIGURATION (Legacy - akan dihapus bertahap)
-NEXT_PUBLIC_SUPABASE_URL="https://your-project-id.supabase.co"
-NEXT_PUBLIC_SUPABASE_ANON_KEY="your-anon-public-key"
-SUPABASE_SERVICE_ROLE_KEY="your-service-role-secret-key"
 
 # STORE & WHATSAPP CONFIGURATION
 NEXT_PUBLIC_STORE_NAME="FLYPICK"
