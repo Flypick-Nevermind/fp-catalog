@@ -10,6 +10,7 @@ import {
   X,
   ArrowUpRight,
   PackageOpen,
+  PackageSearch,
   Sparkles,
   ArrowUpDown,
   ChevronDown,
@@ -1146,6 +1147,15 @@ export default function CatalogClient({
                 )}
               </button>
             )}
+
+            <Link
+              href="/track"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+              title="Lacak Status Order"
+            >
+              <PackageSearch className="h-3.5 w-3.5 text-[#2323FF] dark:text-[#00F0FF]" />
+              <span className="hidden sm:inline">Lacak Order</span>
+            </Link>
 
             <ThemeToggleButton />
 
