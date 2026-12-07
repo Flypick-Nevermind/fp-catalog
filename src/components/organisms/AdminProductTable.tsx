@@ -1500,7 +1500,7 @@ export default function AdminProductTable({
                   <span className="font-semibold text-slate-900">
                     &ldquo;{confirmDeleteProduct.name}&rdquo;
                   </span>
-                  ? Seluruh foto terkait di Supabase Storage juga akan dihapus
+                  ? Seluruh foto produk terkait juga akan dihapus secara
                   permanen.
                 </p>
               </div>
@@ -1552,8 +1552,8 @@ export default function AdminProductTable({
                   <span className="font-bold text-slate-900">
                     {selectedIds.length} produk yang dipilih
                   </span>{" "}
-                  secara permanen? Seluruh foto produk terkait di Supabase
-                  Storage juga akan dihapus.
+                  secara permanen? Seluruh foto produk terkait juga akan ikut
+                  dihapus.
                 </p>
               </div>
             </div>

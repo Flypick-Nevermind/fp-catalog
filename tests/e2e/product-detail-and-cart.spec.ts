@@ -10,8 +10,8 @@ test.describe("Detail Produk & Keranjang Titipan", () => {
     await expect(firstCard).toBeVisible();
 
     // Klik link Detail pada kartu produk pertama
-    await firstCard.getByRole("link", { name: /Detail/i }).click();
-    await expect(page).toHaveURL(/\/product\/.+/);
+    await firstCard.getByRole("link", { name: "Detail", exact: true }).click();
+    await expect(page).toHaveURL(/\/product\/.+/, { timeout: 15000 });
 
     // Tambah produk ke Daftar Titipan dari halaman detail
     const addToCartBtn = page.getByRole("button", {

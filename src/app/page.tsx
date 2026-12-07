@@ -520,7 +520,7 @@ export default async function HomePage() {
         </Reveal>
       </section>
 
-      {/* Kategori Katalog (Live dari Supabase) */}
+      {/* Kategori Katalog (Live dari API) */}
       {parentCategories.length > 0 && (
         <section className="border-y border-[#2323FF]/10 bg-white py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
