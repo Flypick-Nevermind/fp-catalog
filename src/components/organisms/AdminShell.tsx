@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  CalendarClock,
   ClipboardList,
   Coins,
   ExternalLink,
@@ -36,6 +37,7 @@ function getPageTitle(pathname: string): string {
   if (pathname === "/admin/orders/new") return "Buat Order Baru";
   if (pathname.startsWith("/admin/orders/")) return "Detail Order";
   if (pathname.startsWith("/admin/orders")) return "Kelola Order";
+  if (pathname.startsWith("/admin/po-batches")) return "Jadwal PO";
   if (pathname.startsWith("/admin/order-statuses")) return "Status Order";
   if (pathname.startsWith("/admin/users")) return "Kelola Admin";
   if (pathname === "/admin/products/new") return "Tambah Produk";
@@ -113,6 +115,13 @@ export default function AdminShell({ user, children }: AdminShellProps) {
       href: "/admin/orders",
       icon: ClipboardList,
       active: pathname.startsWith("/admin/orders"),
+      visible: true,
+    },
+    {
+      label: "Jadwal PO",
+      href: "/admin/po-batches",
+      icon: CalendarClock,
+      active: pathname.startsWith("/admin/po-batches"),
       visible: true,
     },
     {
