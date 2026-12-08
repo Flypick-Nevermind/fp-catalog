@@ -162,6 +162,9 @@ export default async function HomePage() {
             <a href="#keunggulan" className="transition hover:text-[#2323FF] dark:hover:text-[#00F0FF]">
               Kenapa Kami
             </a>
+            <Link href="/track" className="transition hover:text-[#2323FF] dark:hover:text-[#00F0FF]">
+              Lacak Order
+            </Link>
           </nav>
 
           <div className="flex items-center gap-2.5">
@@ -675,6 +678,9 @@ export default async function HomePage() {
             </Link>
             <Link href="/catalog" className="hover:text-[#2323FF]">
               Katalog
+            </Link>
+            <Link href="/track" className="hover:text-[#2323FF]">
+              Lacak Order
             </Link>
             <a
               href={waConsultUrl}

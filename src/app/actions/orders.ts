@@ -53,6 +53,8 @@ export interface OrderOut {
   pic_name?: string | null;
   pic_email?: string | null;
   current_status_id?: string | null;
+  current_status_code?: string | null;
+  current_status_name?: string | null;
   current_status?: string | null;
   status?: string | null;
   status_code?: string | null;

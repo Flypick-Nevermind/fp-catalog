@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   Ban,
   Check,
+  Link2,
   Loader2,
   Pencil,
   RefreshCw,
@@ -29,6 +30,7 @@ import {
   resolveOrderStatusCode,
   resolveOrderStatusLabel,
 } from "@/lib/order-utils";
+import { buildTrackOrderUrl } from "@/lib/public-orders";
 import { formatDateWIB, formatIDR } from "@/lib/utils";
 
 interface AdminOrderDetailProps {
@@ -44,6 +46,7 @@ export default function AdminOrderDetail({
 }: AdminOrderDetailProps) {
   const [order, setOrder] = useState<OrderOut>(initialOrder);
   const [isReloading, setIsReloading] = useState(false);
+  const [copiedTrackLink, setCopiedTrackLink] = useState(false);
 
   // Edit non-keuangan
   const [isEditingInfo, setIsEditingInfo] = useState(false);
@@ -177,6 +180,33 @@ export default function AdminOrderDetail({
     }
   };
 
+  const handleCopyTrackLink = async () => {
+    const url = buildTrackOrderUrl(
+      order.code,
+      typeof window !== "undefined" ? window.location.origin : ""
+    );
+
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const textarea = document.createElement("textarea");
+        textarea.value = url;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textarea);
+      }
+      setCopiedTrackLink(true);
+      toast.success("Link tracking berhasil disalin.");
+      window.setTimeout(() => setCopiedTrackLink(false), 2000);
+    } catch {
+      toast.error("Gagal menyalin link tracking.");
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -188,7 +218,22 @@ export default function AdminOrderDetail({
           <span>Kembali ke Daftar Order</span>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleCopyTrackLink}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            {copiedTrackLink ? (
+              <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <Link2 className="h-3.5 w-3.5 text-[#2323FF] dark:text-[#00F0FF]" />
+            )}
+            <span>
+              {copiedTrackLink ? "Link Disalin" : "Salin Link Tracking"}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={reloadDetail}

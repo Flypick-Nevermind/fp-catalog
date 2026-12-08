@@ -17,7 +17,13 @@ const STATUSES: OrderStatusItem[] = [
 
 describe("order-utils", () => {
   describe("resolveOrderStatusLabel", () => {
-    it("prefers explicit status_name when available", () => {
+    it("prefers explicit current_status_name or status_name when available", () => {
+      expect(
+        resolveOrderStatusLabel(
+          { current_status_name: "Menunggu", current_status_code: "pending" },
+          STATUSES
+        )
+      ).toBe("Menunggu");
       expect(
         resolveOrderStatusLabel(
           { status_name: "Custom Label", status_code: "pending" },
@@ -26,7 +32,10 @@ describe("order-utils", () => {
       ).toBe("Custom Label");
     });
 
-    it("resolves label via status_code, current_status, status, or current_status_id", () => {
+    it("resolves label via current_status_code, status_code, current_status, status, or current_status_id", () => {
+      expect(
+        resolveOrderStatusLabel({ current_status_code: "shipped" }, STATUSES)
+      ).toBe("Dikirim");
       expect(resolveOrderStatusLabel({ status_code: "dp_paid" }, STATUSES)).toBe(
         "DP Terbayar"
       );
@@ -44,7 +53,10 @@ describe("order-utils", () => {
   });
 
   describe("resolveOrderStatusCode", () => {
-    it("resolves matching code from status_code or current_status_id", () => {
+    it("resolves matching code from current_status_code, status_code, or current_status_id", () => {
+      expect(
+        resolveOrderStatusCode({ current_status_code: "shipped" }, STATUSES)
+      ).toBe("shipped");
       expect(resolveOrderStatusCode({ status_code: "dp_paid" }, STATUSES)).toBe(
         "dp_paid"
       );
