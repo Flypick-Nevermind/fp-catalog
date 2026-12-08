@@ -6,6 +6,7 @@ import {
   isValidPhoneLast4,
   normalizeOrderCode,
   sanitizePhoneLast4,
+  sanitizePublicOrderTrackData,
   type PublicOrderTrackData,
 } from "@/lib/public-orders";
 
@@ -102,5 +103,60 @@ describe("public-orders helpers", () => {
     expect(
       buildTrackOrderUrl("  OM-20261204-7a94fa53 ", "https://flypick.id/")
     ).toBe("https://flypick.id/track?code=OM-20261204-7a94fa53");
+  });
+
+  it("strips internal admin/UUID fields when sanitizing public order response", () => {
+    const raw = {
+      id: "aef60bbc-4fbe-4400-93c1-e76ae9f85f6c",
+      code: "OM-20261204-7a94fa53",
+      customer_name: "Fajar Nugroho",
+      customer_phone: "081234566780",
+      pic_id: "3a1ce236-c99d-4a89-ba67-006a9c76f4c7",
+      pic_name: "Alila",
+      current_status_code: "pending",
+      current_status_name: "Menunggu",
+      total_amount: 165000,
+      is_voided: false,
+      created_at: "2026-12-04T08:34:41Z",
+      items: [
+        {
+          id: "i1",
+          name: "Kemeja",
+          qty: 1,
+          unit_price: 165000,
+          line_type: "item",
+        },
+      ],
+      external_costs: [],
+      status_events: [
+        {
+          id: 9,
+          status_name: "Menunggu",
+          actor_id: "abfeb4be-b8ed-4d48-b66d-be9598ad15f0",
+          actor_name: "Aldi",
+          actor_email: "aldi@flypick.id",
+          at: "2026-12-04T08:34:42Z",
+        },
+      ],
+    } as PublicOrderTrackData;
+
+    const clean = sanitizePublicOrderTrackData(raw) as unknown as Record<
+      string,
+      unknown
+    >;
+
+    expect(clean.code).toBe("OM-20261204-7a94fa53");
+    expect(clean.pic_name).toBe("Alila");
+    expect(clean.id).toBeUndefined();
+    expect(clean.pic_id).toBeUndefined();
+    expect(clean.customer_phone).toBeUndefined();
+
+    const firstEvent = (
+      clean.status_events as Array<Record<string, unknown>>
+    )[0];
+    expect(firstEvent.status_name).toBe("Menunggu");
+    expect(firstEvent.actor_id).toBeUndefined();
+    expect(firstEvent.actor_name).toBeUndefined();
+    expect(firstEvent.actor_email).toBeUndefined();
   });
 });

@@ -6,6 +6,7 @@ import {
   normalizeOrderCode,
   PublicOrderTrackData,
   sanitizePhoneLast4,
+  sanitizePublicOrderTrackData,
 } from "@/lib/public-orders";
 
 export const dynamic = "force-dynamic";
@@ -79,8 +80,13 @@ async function handleTrackLookup(
     }
 
     return NextResponse.json(
-      { success: true, data: parsed.data },
-      { status: 200 }
+      { success: true, data: sanitizePublicOrderTrackData(parsed.data) },
+      {
+        status: 200,
+        headers: {
+          "Cache-Control": "no-store, private",
+        },
+      }
     );
   } catch {
     return NextResponse.json(

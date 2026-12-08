@@ -127,6 +127,67 @@ export function buildTrackOrderUrl(code: string, origin?: string): string {
 }
 
 /**
+ * Menyaring response order publik agar field internal (pic_id, actor_id, actor_email,
+ * customer_phone, dll.) tidak pernah diteruskan ke browser customer.
+ */
+export function sanitizePublicOrderTrackData(
+  raw: PublicOrderTrackData
+): PublicOrderTrackData {
+  return {
+    code: raw.code,
+    ...(raw.customer_name_masked != null
+      ? { customer_name_masked: raw.customer_name_masked }
+      : {}),
+    ...(raw.customer_name != null ? { customer_name: raw.customer_name } : {}),
+    ...(raw.pic_name != null ? { pic_name: raw.pic_name } : {}),
+    ...(raw.current_status_code != null
+      ? { current_status_code: raw.current_status_code }
+      : {}),
+    ...(raw.current_status_name != null
+      ? { current_status_name: raw.current_status_name }
+      : {}),
+    ...(raw.status_code != null ? { status_code: raw.status_code } : {}),
+    ...(raw.status_name != null ? { status_name: raw.status_name } : {}),
+    total_amount: Number(raw.total_amount) || 0,
+    is_voided: Boolean(raw.is_voided),
+    created_at: raw.created_at,
+    ...(raw.updated_at != null ? { updated_at: raw.updated_at } : {}),
+    items: Array.isArray(raw.items)
+      ? raw.items.map((item) => ({
+          id: item.id,
+          name: item.name,
+          qty: item.qty,
+          unit_price: item.unit_price,
+          ...(item.subtotal != null ? { subtotal: item.subtotal } : {}),
+          ...(item.line_type != null ? { line_type: item.line_type } : {}),
+          ...(item.line_notes != null ? { line_notes: item.line_notes } : {}),
+        }))
+      : [],
+    external_costs: Array.isArray(raw.external_costs)
+      ? raw.external_costs.map((ext) => ({
+          id: ext.id,
+          deskripsi: ext.deskripsi,
+          price: ext.price,
+          ...(ext.line_type != null ? { line_type: ext.line_type } : {}),
+        }))
+      : [],
+    status_events: Array.isArray(raw.status_events)
+      ? raw.status_events.map((ev) => ({
+          id: ev.id,
+          ...(ev.status_code != null ? { status_code: ev.status_code } : {}),
+          ...(ev.status_name_snapshot != null
+            ? { status_name_snapshot: ev.status_name_snapshot }
+            : {}),
+          ...(ev.status_name != null ? { status_name: ev.status_name } : {}),
+          ...(ev.note != null ? { note: ev.note } : {}),
+          ...(ev.at != null ? { at: ev.at } : {}),
+          ...(ev.created_at != null ? { created_at: ev.created_at } : {}),
+        }))
+      : [],
+  };
+}
+
+/**
  * Memanggil same-origin proxy `/api/public/orders/track` untuk melacak order customer.
  */
 export async function trackPublicOrder(
