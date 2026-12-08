@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { MessageCircle, ShoppingBag, Plus, Check } from "lucide-react";
 import { useInquiryCart } from "@/context/InquiryCartContext";
+import PoBatchBanner from "@/components/molecules/PoBatchBanner";
 import { cn } from "@/lib/utils";
 
 interface ProductDetailActionsProps {
@@ -82,6 +83,9 @@ export default function ProductDetailActions({
     <>
       {/* Tombol Aksi di Kolom Detail Produk (Inline Desktop & Tablet/Mobile) */}
       <div className="space-y-3 pt-2">
+        {/* Pengingat Jadwal Tutup PO Batch */}
+        <PoBatchBanner variant="compact" />
+
         {/* Tombol Utama: Pesan Langsung via WhatsApp (1 Produk) */}
         <a
           href={singleWhatsAppUrl}
