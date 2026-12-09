@@ -109,6 +109,8 @@ describe("public-orders helpers", () => {
     const raw = {
       id: "aef60bbc-4fbe-4400-93c1-e76ae9f85f6c",
       code: "OM-20261204-7a94fa53",
+      batch_id: "15adcea4-f162-4e79-a11d-ecca2170c4c4",
+      batch_title: "PO Batch #14",
       customer_name: "Fajar Nugroho",
       customer_phone: "081234566780",
       pic_id: "3a1ce236-c99d-4a89-ba67-006a9c76f4c7",
@@ -146,8 +148,10 @@ describe("public-orders helpers", () => {
     >;
 
     expect(clean.code).toBe("OM-20261204-7a94fa53");
+    expect(clean.batch_title).toBe("PO Batch #14");
     expect(clean.pic_name).toBe("Alila");
     expect(clean.id).toBeUndefined();
+    expect(clean.batch_id).toBeUndefined();
     expect(clean.pic_id).toBeUndefined();
     expect(clean.customer_phone).toBeUndefined();
 

@@ -47,6 +47,8 @@ export interface OrderStatusEventOut {
 export interface OrderOut {
   id: string;
   code: string;
+  batch_id?: string | null;
+  batch_title?: string | null;
   customer_name: string;
   customer_phone: string;
   pic_id?: string | null;
@@ -80,6 +82,7 @@ export interface OrderListResponse {
 }
 
 export interface CreateOrderInput {
+  batch_id?: string;
   customer_name: string;
   customer_phone: string;
   pic_id?: string;
@@ -364,6 +367,9 @@ export async function createOrderAction(
   if (input.initial_status?.trim()) {
     payload.initial_status = input.initial_status.trim();
   }
+  if (input.batch_id?.trim()) {
+    payload.batch_id = input.batch_id.trim();
+  }
   if (session.user.role === "superadmin" && input.pic_id?.trim()) {
     payload.pic_id = input.pic_id.trim();
   }
@@ -388,6 +394,7 @@ export async function createOrderAction(
     }
 
     revalidatePath("/admin/orders");
+    revalidatePath("/admin/po-batches");
     return { success: true, data: parsed.data };
   } catch {
     return {
@@ -403,6 +410,7 @@ export async function updateOrderInfoAction(
     customer_name: string;
     customer_phone: string;
     notes?: string;
+    batch_id?: string;
   }
 ): Promise<OrderActionResult> {
   const session = await getAdminSession();
@@ -435,6 +443,9 @@ export async function updateOrderInfoAction(
           customer_name: customerName,
           customer_phone: customerPhone,
           notes: input.notes?.trim() ?? "",
+          ...(input.batch_id !== undefined
+            ? { batch_id: input.batch_id.trim() }
+            : {}),
         }),
         cache: "no-store",
       }
@@ -450,6 +461,7 @@ export async function updateOrderInfoAction(
 
     revalidatePath("/admin/orders");
     revalidatePath(`/admin/orders/${id}`);
+    revalidatePath("/admin/po-batches");
     return { success: true };
   } catch {
     return {
@@ -827,6 +839,7 @@ export async function voidOrderAction(
 
     revalidatePath("/admin/orders");
     revalidatePath(`/admin/orders/${id}`);
+    revalidatePath("/admin/po-batches");
     return { success: true };
   } catch {
     return {
