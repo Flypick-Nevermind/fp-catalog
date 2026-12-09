@@ -346,6 +346,13 @@ export default function AdminOrdersManager({
                           </Badge>
                         )}
                       </div>
+                      {order.batch_title && (
+                        <div className="mt-1">
+                          <Badge variant="info" className="font-sans text-[10px]">
+                            {order.batch_title}
+                          </Badge>
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-semibold text-slate-900 dark:text-slate-100">

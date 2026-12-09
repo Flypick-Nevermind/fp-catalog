@@ -8,6 +8,7 @@ import { toast } from "react-toastify";
 import { createOrderAction } from "@/app/actions/orders";
 import { OrderStatusItem } from "@/app/actions/order-statuses";
 import { AdminUserItem } from "@/app/actions/users";
+import { formatBatchEndDateID, type PoBatchOut } from "@/lib/po-batch";
 import { formatIDR } from "@/lib/utils";
 
 interface DraftItemRow {
@@ -28,6 +29,7 @@ interface DraftExternalRow {
 interface AdminOrderCreateFormProps {
   statuses: OrderStatusItem[];
   adminUsers: AdminUserItem[];
+  poBatches?: PoBatchOut[];
   isSuperAdmin: boolean;
   currentUserLabel: string;
 }
@@ -35,6 +37,7 @@ interface AdminOrderCreateFormProps {
 export default function AdminOrderCreateForm({
   statuses,
   adminUsers,
+  poBatches = [],
   isSuperAdmin,
   currentUserLabel,
 }: AdminOrderCreateFormProps) {
@@ -42,6 +45,7 @@ export default function AdminOrderCreateForm({
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [picId, setPicId] = useState("");
+  const [batchId, setBatchId] = useState("");
   const [initialStatus, setInitialStatus] = useState("");
   const [notes, setNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -144,6 +148,7 @@ export default function AdminOrderCreateForm({
 
     try {
       const res = await createOrderAction({
+        batch_id: batchId || undefined,
         customer_name: customerName,
         customer_phone: customerPhone,
         pic_id: isSuperAdmin ? picId || undefined : undefined,
@@ -270,6 +275,28 @@ export default function AdminOrderCreateForm({
                   {s.name} ({s.code}){s.is_default ? " — Default" : ""}
                 </option>
               ))}
+            </select>
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              PO Batch (Opsional)
+            </label>
+            <select
+              value={batchId}
+              onChange={(e) => setBatchId(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option value="">Tanpa PO Batch</option>
+              {poBatches.map((b) => {
+                const closeLabel = formatBatchEndDateID(b.end_date);
+                return (
+                  <option key={b.id} value={b.id}>
+                    {b.title}
+                    {closeLabel ? ` — Tutup ${closeLabel}` : ""}
+                  </option>
+                );
+              })}
             </select>
           </div>
 

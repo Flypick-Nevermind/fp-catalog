@@ -53,6 +53,7 @@ test.describe("Tracking Order Publik (/track)", () => {
           data: {
             id: "aef60bbc-4fbe-4400-93c1-e76ae9f85f6c",
             code: "OM-20261204-7a94fa53",
+            batch_title: "PO Batch #14",
             customer_name: "Fajar Nugroho",
             pic_name: "Alila",
             current_status_code: "shipped",
@@ -105,6 +106,7 @@ test.describe("Tracking Order Publik (/track)", () => {
     await expect(
       page.getByRole("heading", { name: "OM-20261204-7a94fa53" })
     ).toBeVisible();
+    await expect(page.getByText("PO Batch #14")).toBeVisible();
     await expect(page.getByText("Fajar Nugroho")).toBeVisible();
     await expect(page.getByText("Alila")).toBeVisible();
     await expect(page.getByText("Matcha Uji Ceremonial")).toBeVisible();

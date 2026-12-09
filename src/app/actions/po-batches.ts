@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getApiBaseUrl, parseApiResponse } from "@/lib/api-client";
 import { getAdminSession } from "@/app/actions/auth";
 import type { PoBatchOut } from "@/lib/po-batch";
+import type { OrderListResponse } from "@/app/actions/orders";
 
 export interface PoBatchListData {
   items: PoBatchOut[];
@@ -235,6 +236,66 @@ export async function deletePoBatchAction(
     revalidatePath("/admin/po-batches");
     revalidatePath("/catalog");
     return { success: true };
+  } catch {
+    return {
+      success: false,
+      error: "Gagal terhubung ke server.",
+    };
+  }
+}
+
+export async function listPoBatchOrdersAction(
+  batchId: string,
+  params?: { page?: number; per_page?: number }
+): Promise<PoBatchActionResult<OrderListResponse>> {
+  const session = await getAdminSession();
+  if (!session) {
+    return {
+      success: false,
+      error: "Sesi login telah berakhir. Silakan login kembali.",
+    };
+  }
+
+  if (!batchId) {
+    return { success: false, error: "ID PO batch tidak valid." };
+  }
+
+  const sp = new URLSearchParams();
+  if (params?.page) sp.set("page", String(params.page));
+  if (params?.per_page) sp.set("per_page", String(params.per_page));
+  const query = sp.toString();
+
+  try {
+    const res = await fetch(
+      `${getApiBaseUrl()}/admin/po-batches/${encodeURIComponent(batchId)}/orders${
+        query ? `?${query}` : ""
+      }`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${session.accessToken}`,
+        },
+        cache: "no-store",
+      }
+    );
+
+    const parsed = await parseApiResponse<OrderListResponse>(res);
+    if (!parsed.ok || !parsed.data) {
+      return {
+        success: false,
+        error: parsed.errorMessage || "Gagal memuat daftar order pada batch ini.",
+      };
+    }
+
+    return {
+      success: true,
+      data: {
+        items: Array.isArray(parsed.data.items) ? parsed.data.items : [],
+        total: Number(parsed.data.total ?? 0),
+        page: Number(parsed.data.page ?? params?.page ?? 1),
+        per_page: Number(parsed.data.per_page ?? params?.per_page ?? 20),
+      },
+    };
   } catch {
     return {
       success: false,

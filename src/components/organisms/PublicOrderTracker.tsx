@@ -320,6 +320,11 @@ export default function PublicOrderTracker({
                         result.status_code ||
                         "Diproses"}
                     </Badge>
+                    {result.batch_title && (
+                      <Badge variant="info" className="px-3 text-xs">
+                        {result.batch_title}
+                      </Badge>
+                    )}
                     {result.is_voided && (
                       <Badge variant="danger" className="px-3 text-xs font-bold">
                         DIBATALKAN

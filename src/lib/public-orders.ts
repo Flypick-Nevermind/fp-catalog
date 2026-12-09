@@ -20,6 +20,8 @@ export interface PublicOrderTrackExternal {
 export interface PublicOrderTrackData {
   id?: string;
   code: string;
+  batch_id?: string | null;
+  batch_title?: string | null;
   customer_name_masked?: string | null;
   customer_name?: string | null;
   pic_name?: string | null;
@@ -135,6 +137,9 @@ export function sanitizePublicOrderTrackData(
 ): PublicOrderTrackData {
   return {
     code: raw.code,
+    ...(raw.batch_title != null && raw.batch_title !== ""
+      ? { batch_title: raw.batch_title }
+      : {}),
     ...(raw.customer_name_masked != null
       ? { customer_name_masked: raw.customer_name_masked }
       : {}),
