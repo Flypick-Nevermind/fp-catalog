@@ -57,7 +57,7 @@ export default async function PublicAdDetailPage({
               <img
                 src={ad.image_url.trim()}
                 alt={ad.name}
-                className="max-h-[420px] w-full object-cover"
+                className="aspect-[4/1] w-full object-cover"
               />
               <span className="absolute top-4 right-4 rounded-full bg-slate-900/75 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-white backdrop-blur-xs">
                 Sponsored

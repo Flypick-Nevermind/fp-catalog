@@ -321,13 +321,19 @@ export default function AdminAdForm({ initialAd }: AdminAdFormProps) {
               className="flex-1 rounded-xl border border-slate-200 px-3.5 py-2 text-xs text-slate-700 focus:border-slate-900 focus:outline-none"
             />
           </div>
+          <p className="mt-1.5 text-[11px] text-slate-500">
+            Ukuran fix:{" "}
+            <strong className="text-slate-700">1600 × 400 px</strong> (rasio{" "}
+            <strong className="text-slate-700">4:1</strong>, min. 1200 × 300 px)
+            agar tampil utuh 100% tanpa terpotong di web &amp; mobile.
+          </p>
           {form.image_url && isSafeHttpUrl(form.image_url) && (
             <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={form.image_url.trim()}
                 alt="Preview Banner"
-                className="max-h-48 w-full rounded-lg object-contain"
+                className="aspect-[4/1] w-full rounded-lg object-cover"
               />
             </div>
           )}

@@ -110,7 +110,7 @@ export default function AdBannerSlider({
             type="button"
             onClick={() => handleSlideClick(ad.id)}
             aria-label={`Lihat promo iklan ${idx + 1}`}
-            className="relative aspect-[21/7] max-h-64 w-full shrink-0 cursor-pointer overflow-hidden text-left sm:aspect-[24/6]"
+            className="relative aspect-[4/1] w-full shrink-0 cursor-pointer overflow-hidden text-left"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
