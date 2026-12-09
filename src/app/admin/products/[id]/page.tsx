@@ -43,7 +43,7 @@ export default async function EditProductPage({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link
-            href="/admin"
+            href="/admin/products"
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 hover:text-slate-900"
           >
             <ArrowLeft className="h-3.5 w-3.5" />

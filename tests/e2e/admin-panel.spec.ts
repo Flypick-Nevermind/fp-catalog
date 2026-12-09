@@ -80,6 +80,7 @@ test.describe("Admin Panel - Autentikasi & Proteksi Rute", () => {
     for (const route of [
       "/admin/orders",
       "/admin/orders/new",
+      "/admin/po-batches",
       "/admin/order-statuses",
     ]) {
       await page.goto(route);
