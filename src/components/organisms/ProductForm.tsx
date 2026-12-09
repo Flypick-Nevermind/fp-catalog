@@ -368,7 +368,7 @@ export default function ProductForm({
           ? `Produk "${values.name}" berhasil diperbarui.`
           : `Produk "${values.name}" berhasil ditambahkan.`
       );
-      router.push("/admin");
+      router.push("/admin/products");
       router.refresh();
     } catch {
       const msg = "Terjadi kesalahan saat menyimpan produk. Silakan coba lagi.";
@@ -893,7 +893,7 @@ export default function ProductForm({
               </button>
 
               <Link
-                href="/admin"
+                href="/admin/products"
                 prefetch={false}
                 className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
               >

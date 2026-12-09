@@ -1,14 +1,9 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import Link from "next/link";
 import {
   AlertCircle,
   CalendarClock,
-  ChevronLeft,
-  ChevronRight,
-  ClipboardList,
-  ExternalLink,
   Loader2,
   Pencil,
   Plus,
@@ -20,11 +15,9 @@ import { toast } from "react-toastify";
 import {
   createPoBatchAction,
   deletePoBatchAction,
-  listPoBatchOrdersAction,
   listPoBatchesAction,
   updatePoBatchAction,
 } from "@/app/actions/po-batches";
-import type { OrderListResponse } from "@/app/actions/orders";
 import Badge from "@/components/atoms/Badge";
 import Skeleton from "@/components/atoms/Skeleton";
 import PoBatchBanner from "@/components/molecules/PoBatchBanner";
@@ -35,7 +28,7 @@ import {
   toWibDatetimeLocalValue,
   type PoBatchOut,
 } from "@/lib/po-batch";
-import { formatDateWIB, formatIDR } from "@/lib/utils";
+import { formatDateWIB } from "@/lib/utils";
 
 interface AdminPoBatchesManagerProps {
   initialItems: PoBatchOut[];
@@ -69,38 +62,6 @@ export default function AdminPoBatchesManager({
   // Konfirmasi Hapus
   const [deletingTarget, setDeletingTarget] = useState<PoBatchOut | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  // Modal Daftar Order per Batch
-  const [viewingOrdersBatch, setViewingOrdersBatch] =
-    useState<PoBatchOut | null>(null);
-  const [batchOrders, setBatchOrders] = useState<OrderListResponse | null>(
-    null
-  );
-  const [isLoadingBatchOrders, setIsLoadingBatchOrders] = useState(false);
-  const [batchOrdersError, setBatchOrdersError] = useState<string | null>(null);
-
-  const loadBatchOrders = async (batch: PoBatchOut, page: number = 1) => {
-    setViewingOrdersBatch(batch);
-    setIsLoadingBatchOrders(true);
-    setBatchOrdersError(null);
-    try {
-      const res = await listPoBatchOrdersAction(batch.id, {
-        page,
-        per_page: 20,
-      });
-      if (!res.success || !res.data) {
-        setBatchOrdersError(res.error || "Gagal memuat order pada batch ini.");
-        setBatchOrders(null);
-        return;
-      }
-      setBatchOrders(res.data);
-    } catch {
-      setBatchOrdersError("Gagal terhubung ke server.");
-      setBatchOrders(null);
-    } finally {
-      setIsLoadingBatchOrders(false);
-    }
-  };
 
   const nextActiveBatch = useMemo(() => {
     const now = Date.now();
@@ -365,7 +326,6 @@ export default function AdminPoBatchesManager({
                         </td>
                         <td className="px-5 py-3.5">
                           <div className="flex justify-end gap-1.5">
-                            <Skeleton className="h-7 w-16 rounded-lg" />
                             <Skeleton className="h-7 w-14 rounded-lg" />
                             <Skeleton className="h-7 w-16 rounded-lg" />
                           </div>
@@ -401,14 +361,6 @@ export default function AdminPoBatchesManager({
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => loadBatchOrders(batch, 1)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/30 dark:text-indigo-300 dark:hover:bg-indigo-950/60"
-                          >
-                            <ClipboardList className="h-3 w-3" />
-                            <span>Order</span>
-                          </button>
                           <button
                             type="button"
                             onClick={() => openEditModal(batch)}
@@ -530,200 +482,6 @@ export default function AdminPoBatchesManager({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal Daftar Order per Batch */}
-      {viewingOrdersBatch && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs">
-          <div className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-4 dark:border-slate-800">
-              <div>
-                <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                  Order di {viewingOrdersBatch.title}
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  Tutup PO: {formatDateWIB(viewingOrdersBatch.end_date)}
-                  {batchOrders ? ` • Total ${batchOrders.total} order` : ""}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setViewingOrdersBatch(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-6">
-              {isLoadingBatchOrders ? (
-                <div
-                  aria-busy="true"
-                  className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800"
-                >
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
-                      <tr>
-                        <th className="px-4 py-2.5">Kode</th>
-                        <th className="px-4 py-2.5">Customer</th>
-                        <th className="px-4 py-2.5">Status</th>
-                        <th className="px-4 py-2.5 text-right">Total</th>
-                        <th className="px-4 py-2.5 text-right">Detail</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {Array.from({ length: 5 }).map((_, idx) => (
-                        <tr key={`modal-skeleton-${idx}`}>
-                          <td className="px-4 py-3">
-                            <Skeleton className="h-4 w-32" />
-                          </td>
-                          <td className="space-y-1.5 px-4 py-3">
-                            <Skeleton className="h-4 w-28" />
-                            <Skeleton className="h-3 w-20 opacity-75" />
-                          </td>
-                          <td className="px-4 py-3">
-                            <Skeleton className="h-5 w-20 rounded-full" />
-                          </td>
-                          <td className="px-4 py-3">
-                            <Skeleton className="ml-auto h-4 w-24" />
-                          </td>
-                          <td className="px-4 py-3">
-                            <Skeleton className="ml-auto h-7 w-16 rounded-lg" />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : batchOrdersError ? (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300"
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{batchOrdersError}</span>
-                </div>
-              ) : !batchOrders || batchOrders.items.length === 0 ? (
-                <div className="py-12 text-center">
-                  <ClipboardList className="mx-auto mb-2.5 h-8 w-8 text-slate-300 dark:text-slate-600" />
-                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                    Belum ada order pada batch ini
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Order yang dibuat atau diedit dengan batch ini akan muncul di
-                    sini.
-                  </p>
-                </div>
-              ) : (
-                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
-                      <tr>
-                        <th className="px-4 py-2.5">Kode</th>
-                        <th className="px-4 py-2.5">Customer</th>
-                        <th className="px-4 py-2.5">Status</th>
-                        <th className="px-4 py-2.5 text-right">Total</th>
-                        <th className="px-4 py-2.5 text-right">Detail</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {batchOrders.items.map((ord) => (
-                        <tr
-                          key={ord.id}
-                          className={ord.is_voided ? "opacity-60" : ""}
-                        >
-                          <td className="px-4 py-3 font-mono font-semibold text-slate-900 dark:text-slate-100">
-                            <div className="flex items-center gap-1.5">
-                              <span>{ord.code}</span>
-                              {ord.is_voided && (
-                                <Badge
-                                  variant="danger"
-                                  className="font-sans text-[10px] font-bold"
-                                >
-                                  VOID
-                                </Badge>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="font-semibold text-slate-900 dark:text-slate-100">
-                              {ord.customer_name}
-                            </div>
-                            <div className="text-[11px] text-slate-500">
-                              {ord.customer_phone}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3">
-                            <Badge variant="neutral">
-                              {ord.current_status_name ||
-                                ord.status_name ||
-                                ord.current_status_code ||
-                                ord.status_code ||
-                                "-"}
-                            </Badge>
-                          </td>
-                          <td className="px-4 py-3 text-right font-semibold text-slate-900 dark:text-slate-100">
-                            {formatIDR(Number(ord.total_amount) || 0)}
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            <Link
-                              href={`/admin/orders/${ord.id}`}
-                              onClick={() => setViewingOrdersBatch(null)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                            >
-                              <span>Buka</span>
-                              <ExternalLink className="h-3 w-3" />
-                            </Link>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-
-            {batchOrders && batchOrders.total > batchOrders.per_page && (
-              <div className="flex items-center justify-between border-t border-slate-200 px-6 py-3 text-xs dark:border-slate-800">
-                <span className="text-slate-500 dark:text-slate-400">
-                  Halaman {batchOrders.page} dari{" "}
-                  {Math.max(
-                    1,
-                    Math.ceil(batchOrders.total / batchOrders.per_page)
-                  )}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isLoadingBatchOrders || batchOrders.page <= 1}
-                    onClick={() =>
-                      loadBatchOrders(viewingOrdersBatch, batchOrders.page - 1)
-                    }
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-200"
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                    <span>Sebelumnya</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={
-                      isLoadingBatchOrders ||
-                      batchOrders.page * batchOrders.per_page >=
-                        batchOrders.total
-                    }
-                    onClick={() =>
-                      loadBatchOrders(viewingOrdersBatch, batchOrders.page + 1)
-                    }
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:text-slate-200"
-                  >
-                    <span>Berikutnya</span>
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         </div>
       )}

@@ -3,23 +3,39 @@ import { unstable_noStore as noStore } from "next/cache";
 import { getAdminSession } from "@/app/actions/auth";
 import { listOrdersAction } from "@/app/actions/orders";
 import { listOrderStatusesAction } from "@/app/actions/order-statuses";
+import {
+  listPoBatchOrdersAction,
+  listPoBatchesAction,
+} from "@/app/actions/po-batches";
 import { listAdminUsersAction } from "@/app/actions/users";
 import AdminOrdersManager from "@/components/organisms/AdminOrdersManager";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export default async function AdminOrdersPage() {
+interface AdminOrdersPageProps {
+  searchParams?: {
+    batch_id?: string;
+  };
+}
+
+export default async function AdminOrdersPage({
+  searchParams,
+}: AdminOrdersPageProps) {
   noStore();
   const session = await getAdminSession();
   const isSuperAdmin = session?.user?.role === "superadmin";
+  const initialBatchId = searchParams?.batch_id?.trim() || "";
 
-  const [ordersRes, statusesRes, usersRes] = await Promise.all([
-    listOrdersAction({ voided: "false", page: 1, per_page: 20 }),
+  const [ordersRes, statusesRes, usersRes, batchesRes] = await Promise.all([
+    initialBatchId
+      ? listPoBatchOrdersAction(initialBatchId, { page: 1, per_page: 20 })
+      : listOrdersAction({ voided: "false", page: 1, per_page: 20 }),
     listOrderStatusesAction(),
     isSuperAdmin
       ? listAdminUsersAction()
       : Promise.resolve({ success: true, data: [] }),
+    listPoBatchesAction({ page: 1, per_page: 100 }),
   ]);
 
   return (
@@ -30,6 +46,8 @@ export default async function AdminOrdersPage() {
       initialError={ordersRes.success ? null : ordersRes.error}
       statuses={statusesRes.data || []}
       adminUsers={usersRes.data || []}
+      poBatches={batchesRes.data?.items || []}
+      initialBatchId={initialBatchId}
       isSuperAdmin={isSuperAdmin}
     />
   );

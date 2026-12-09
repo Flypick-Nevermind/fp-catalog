@@ -3,12 +3,14 @@
 import React, { useRef, useState } from "react";
 import Link from "next/link";
 import {
+  CalendarClock,
   ChevronLeft,
   ChevronRight,
   Eye,
   Plus,
   RefreshCw,
   Search,
+  X,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import {
@@ -17,10 +19,12 @@ import {
   listOrdersAction,
 } from "@/app/actions/orders";
 import { OrderStatusItem } from "@/app/actions/order-statuses";
+import { listPoBatchOrdersAction } from "@/app/actions/po-batches";
 import { AdminUserItem } from "@/app/actions/users";
 import Badge from "@/components/atoms/Badge";
 import Skeleton from "@/components/atoms/Skeleton";
 import { resolveOrderStatusLabel } from "@/lib/order-utils";
+import { formatBatchEndDateID, type PoBatchOut } from "@/lib/po-batch";
 import { formatDateWIB, formatIDR } from "@/lib/utils";
 
 interface AdminOrdersManagerProps {
@@ -28,6 +32,8 @@ interface AdminOrdersManagerProps {
   initialError?: string | null;
   statuses: OrderStatusItem[];
   adminUsers: AdminUserItem[];
+  poBatches?: PoBatchOut[];
+  initialBatchId?: string;
   isSuperAdmin: boolean;
 }
 
@@ -36,6 +42,8 @@ export default function AdminOrdersManager({
   initialError = null,
   statuses,
   adminUsers,
+  poBatches = [],
+  initialBatchId = "",
   isSuperAdmin,
 }: AdminOrdersManagerProps) {
   const [data, setData] = useState<OrderListResponse>(initialData);
@@ -44,8 +52,12 @@ export default function AdminOrdersManager({
   const [statusFilter, setStatusFilter] = useState("");
   const [picFilter, setPicFilter] = useState("");
   const [voidedFilter, setVoidedFilter] = useState("false");
+  const [batchFilter, setBatchFilter] = useState(initialBatchId);
   const [isLoading, setIsLoading] = useState(false);
   const requestIdRef = useRef(0);
+
+  const selectedBatch =
+    poBatches.find((b) => b.id === batchFilter) || null;
 
   const fetchPage = async (
     nextPage: number,
@@ -54,6 +66,7 @@ export default function AdminOrdersManager({
       status?: string;
       pic_id?: string;
       voided?: string;
+      batch_id?: string;
     }
   ) => {
     const q = overrides?.q !== undefined ? overrides.q : searchQuery;
@@ -63,6 +76,8 @@ export default function AdminOrdersManager({
       overrides?.pic_id !== undefined ? overrides.pic_id : picFilter;
     const voided =
       overrides?.voided !== undefined ? overrides.voided : voidedFilter;
+    const batch_id =
+      overrides?.batch_id !== undefined ? overrides.batch_id : batchFilter;
 
     const reqId = ++requestIdRef.current;
     setIsLoading(true);
@@ -70,33 +85,39 @@ export default function AdminOrdersManager({
     try {
       const targetPage = Math.max(1, Math.trunc(nextPage));
       const perPage = data.per_page || 20;
-      let res = await listOrdersAction({
-        q,
-        status: status || undefined,
-        pic_id: pic_id || undefined,
-        voided: voided === "all" ? undefined : voided,
-        page: targetPage,
-        per_page: perPage,
-      });
+      const runFetch = (pageNum: number) =>
+        batch_id
+          ? listPoBatchOrdersAction(batch_id, {
+              page: pageNum,
+              per_page: perPage,
+            })
+          : listOrdersAction({
+              q,
+              status: status || undefined,
+              pic_id: pic_id || undefined,
+              voided: voided === "all" ? undefined : voided,
+              page: pageNum,
+              per_page: perPage,
+            });
+
+      let res = await runFetch(targetPage);
 
       if (reqId !== requestIdRef.current) return;
 
       // Jika halaman aktif menjadi kosong karena total berkurang (mis. order di-void),
       // otomatis muat ulang halaman terakhir yang masih berisi data.
-      if (res.success && res.data && res.data.items.length === 0 && res.data.total > 0) {
+      if (
+        res.success &&
+        res.data &&
+        res.data.items.length === 0 &&
+        res.data.total > 0
+      ) {
         const lastValidPage = Math.max(
           1,
           Math.ceil(res.data.total / (res.data.per_page || perPage))
         );
         if (targetPage > lastValidPage) {
-          res = await listOrdersAction({
-            q,
-            status: status || undefined,
-            pic_id: pic_id || undefined,
-            voided: voided === "all" ? undefined : voided,
-            page: lastValidPage,
-            per_page: perPage,
-          });
+          res = await runFetch(lastValidPage);
           if (reqId !== requestIdRef.current) return;
         }
       }
@@ -185,7 +206,61 @@ export default function AdminOrdersManager({
       )}
 
       {/* Filter Bar */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+        {/* Filter PO Batch */}
+        {poBatches.length > 0 && (
+          <div className="flex flex-col gap-2 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
+            <div className="flex flex-1 flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <CalendarClock className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                <span>Filter PO Batch:</span>
+              </span>
+              <select
+                value={batchFilter}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setBatchFilter(val);
+                  void fetchPage(1, { batch_id: val });
+                }}
+                aria-label="Filter PO Batch"
+                className="min-w-[220px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-slate-900 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <option value="">Semua PO Batch</option>
+                {poBatches.map((b) => {
+                  const closeLabel = formatBatchEndDateID(b.end_date);
+                  return (
+                    <option key={b.id} value={b.id}>
+                      {b.title}
+                      {closeLabel ? ` — Tutup ${closeLabel}` : ""}
+                    </option>
+                  );
+                })}
+              </select>
+
+              {batchFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBatchFilter("");
+                    void fetchPage(1, { batch_id: "" });
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  <X className="h-3 w-3" />
+                  <span>Reset Batch</span>
+                </button>
+              )}
+            </div>
+
+            {batchFilter && (
+              <p className="text-[11px] text-indigo-700 dark:text-indigo-300">
+                Menampilkan semua order di{" "}
+                <strong>{selectedBatch?.title || "batch terpilih"}</strong>
+              </p>
+            )}
+          </div>
+        )}
+
         <form
           onSubmit={handleSearchSubmit}
           className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12"
@@ -194,15 +269,21 @@ export default function AdminOrdersManager({
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
             <input
               type="text"
+              disabled={Boolean(batchFilter)}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari kode order, nama, atau telepon..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              placeholder={
+                batchFilter
+                  ? "Reset PO Batch untuk cari manual..."
+                  : "Cari kode order, nama, atau telepon..."
+              }
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
           </div>
 
           <div className="lg:col-span-3">
             <select
+              disabled={Boolean(batchFilter)}
               value={statusFilter}
               onChange={(e) => {
                 const val = e.target.value;
@@ -210,7 +291,7 @@ export default function AdminOrdersManager({
                 fetchPage(1, { status: val });
               }}
               aria-label="Filter status order"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:border-slate-900 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:border-slate-900 focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
               <option value="">Semua Status</option>
               {statuses.map((s) => (
@@ -224,6 +305,7 @@ export default function AdminOrdersManager({
           {isSuperAdmin && (
             <div className="lg:col-span-2">
               <select
+                disabled={Boolean(batchFilter)}
                 value={picFilter}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -231,7 +313,7 @@ export default function AdminOrdersManager({
                   fetchPage(1, { pic_id: val });
                 }}
                 aria-label="Filter PIC"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:border-slate-900 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:border-slate-900 focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
                 <option value="">Semua PIC</option>
                 {adminUsers.map((u) => (
@@ -245,6 +327,7 @@ export default function AdminOrdersManager({
 
           <div className={isSuperAdmin ? "lg:col-span-2" : "lg:col-span-3"}>
             <select
+              disabled={Boolean(batchFilter)}
               value={voidedFilter}
               onChange={(e) => {
                 const val = e.target.value;
@@ -252,7 +335,7 @@ export default function AdminOrdersManager({
                 fetchPage(1, { voided: val });
               }}
               aria-label="Filter status void"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:border-slate-900 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:border-slate-900 focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
               <option value="false">Hanya Aktif</option>
               <option value="true">Hanya Voided</option>
@@ -263,7 +346,7 @@ export default function AdminOrdersManager({
           <div className={isSuperAdmin ? "lg:col-span-1" : "lg:col-span-2"}>
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || Boolean(batchFilter)}
               className="w-full rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50 dark:bg-white dark:text-slate-900"
             >
               Cari
