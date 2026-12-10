@@ -182,7 +182,7 @@ export default function ProductGallery({
       {/* Modal Fullscreen Lightbox & Zoom */}
       {isLightboxOpen && (
         <div
-          className="fixed inset-0 z-50 flex flex-col bg-black/95 backdrop-blur-md"
+          className="fixed inset-0 z-50 !mt-0 flex flex-col bg-black/95 backdrop-blur-md"
           onClick={() => {
             setIsLightboxOpen(false);
             setIsZoomed(false);
