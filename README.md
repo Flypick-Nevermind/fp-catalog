@@ -11,17 +11,22 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
 ### 1. Halaman Publik
 - **Landing Page (`/`):** Ringkasan layanan katalog, metrik jumlah produk & kategori secara live, alur pemesanan, daftar kategori pilihan, serta CTA menuju `/catalog` dan WhatsApp.
 - **Katalog Interaktif (`/catalog`):**
+  - Banner **PO Batch Schedule & Countdown** (`PoBatchBanner.tsx`) di atas katalog yang menampilkan nama batch aktif, tanggal tutup PO (WIB), dan countdown live (otomatis berubah ke mode urgensi saat sisa `<= 24 jam`).
   - Pencarian produk (berdasarkan nama, SKU, kategori, atau deskripsi), filter kategori & subkategori 2-level, filter rentang harga, dan pengurutan (*sorting*).
   - Infinite scroll untuk memuat produk bertahap.
-  - **Favorit (Wishlist)** dan **Keranjang Titipan (Inquiry Cart)** berbasis context/local storage untuk mengumpulkan produk sebelum dikirim ke WhatsApp admin.
+  - **Favorit (Wishlist)** dan **Keranjang Titipan (Inquiry Cart)** berbasis context/local storage lengkap dengan strip pengingat tutup PO di footer drawer sebelum dikirim ke WhatsApp admin.
   - Mode terang & gelap (*Theme Toggle*).
 - **Detail Produk (`/product/[slug]`):**
   - Galeri multi-foto interaktif (`ProductGallery.tsx`).
   - Informasi harga (IDR), estimasi berat, status, dan tabel spesifikasi dinamis.
-  - Tombol **Simpan Favorit**, **Tambah ke Keranjang Titipan**, **Bagikan**, dan **Pesan via WhatsApp**.
+  - Strip pengingat **PO Batch** tepat di atas tombol **Pesan via WhatsApp**, serta tombol **Simpan Favorit**, **Tambah ke Keranjang Titipan**, dan **Bagikan**.
   - Banner iklan slider (`ProductAdBannerSlider.tsx`) dan riwayat produk yang baru dilihat (*Recently Viewed*).
+- **Tracking Order Publik (`/track`):**
+  - Customer dapat melacak status order tanpa login menggunakan **Kode Order** (atau UUID, mendukung pre-fill `?code=...`) + **4 digit terakhir nomor HP/WA**.
+  - Menampilkan ringkasan tagihan, badge status & **PO Batch**, nama PIC, `OrderTimeline` (riwayat status snapshot), daftar item (termasuk baris reversal), daftar biaya external, serta tombol bantuan WhatsApp.
+  - Proxy same-origin `/api/public/orders/track` menyaring field internal (`id`, `batch_id`, `pic_id`, `customer_phone`, `actor_id/name/email`) dan mengirim `Cache-Control: no-store, private`.
 - **Sistem Iklan Banner & Detail Iklan (`/ads/[id]`):**
-  - Hero banner slider otomatis di `/catalog` dan `/product/[slug]` (`AdBannerSlider.tsx`) menampilkan hingga 3 slot iklan aktif dengan rotasi berbobot berdasarkan `daily_budget`.
+  - Hero banner slider otomatis di `/catalog` dan `/product/[slug]` (`AdBannerSlider.tsx`) dengan rasio konsisten **4:1** (`1600 × 400 px`) menampilkan hingga 3 slot iklan aktif dengan rotasi berbobot berdasarkan `daily_budget`.
   - Tracking event otomatis: `impression` via `IntersectionObserver` (1× saat terlihat), `click` sebelum navigasi ke detail, dan `share` pada halaman detail `/ads/[id]` (`AdDetailShareButton.tsx`) menggunakan first-party cookie `fp_visitor`.
   - Halaman detail iklan (`/ads/[id]`) merender konten HTML WYSIWYG yang telah disanitasi (`SanitizedHtml.tsx` + `DOMPurify`), dan otomatis mengembalikan `404` jika iklan berstatus `draft` atau di luar periode tayang.
 - **PWA (Progressive Web App):**
@@ -31,7 +36,9 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
 
 ### 2. Admin Panel (`/admin`)
 - **Autentikasi Multi-Role (`/admin/login`):** Login menggunakan email & password via backend `/admin/auth/login` dengan access token, refresh token cookie, dan ganti password (`AdminChangePasswordModal.tsx`). Proteksi rute melalui `src/middleware.ts`.
-- **Kelola Produk (`/admin`):**
+- **Dashboard (`/admin`):** Ringkasan KPI live (**Total Produk** tayang/draft, **Order Aktif**, **PO Batch Aktif**, **Kurs Yuan Aktif**), preview banner PO batch terdekat, tombol aksi cepat (**Buat Order**, **Tambah Produk**), dan tabel **5 Order Aktif Terbaru**.
+- **Sidebar Terstruktur & Loading Skeleton:** Navigasi dikelompokkan berdasarkan alur kerja (**Utama**, **Katalog**, **Transaksi & PO**, **Pengaturan**), serta seluruh rute `/admin/*` dilengkapi `loading.tsx` skeleton sesuai layout halaman.
+- **Kelola Produk (`/admin/products`):**
   - Kartu filter status interaktif (**Total Produk**, **Produk Aktif / Published**, **Produk Draft**) dengan pagination, pencarian, dan filter kategori.
   - Aksi satuan & massal (*bulk*): ubah status `published`/`draft`, duplikasi produk, dan hapus produk.
   - Ekspor & impor Excel (`AdminExcelMenu.tsx`, `AdminExcelImportModal.tsx`).
@@ -43,12 +50,13 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
 - **Kelola Kurs Yuan (`/admin/yuan-rates`):** Atur kurs aktif `1 CNY → IDR` beserta riwayat perubahan kurs.
 - **Kelola Iklan (`/admin/ads`):**
   - Daftar iklan banner dengan filter status (`Semua`, `Published`, `Draft`), informasi periode tayang, estimasi total billing, porsi rotasi harian, dan modal statistik 31 hari (`Impressions`, `Clicks`, `Shares`, `CTR`, serta breakdown harian).
-  - Form **Buat Iklan** (`/admin/ads/new`) dan **Edit Iklan** (`/admin/ads/[id]`) terbuka di tab baru, lengkap dengan upload gambar banner (kompresi WebP), pengaturan jadwal tayang, `daily_budget`, editor WYSIWYG (`react-draft-wysiwyg`) dengan upload gambar inline, serta toggle **Preview HTML**.
+  - Form **Buat Iklan** (`/admin/ads/new`) dan **Edit Iklan** (`/admin/ads/[id]`) terbuka di tab baru, lengkap dengan upload gambar banner (kompresi WebP, rekomendasi `1600 × 400 px` rasio `4:1`), pengaturan jadwal tayang, `daily_budget`, editor WYSIWYG (`react-draft-wysiwyg`) dengan upload gambar inline, serta toggle **Preview HTML**.
 - **Kelola Akun Admin (`/admin/users`):** Tambah, edit profil/role/status, dan hapus akun admin.
 - **Kelola Order (`/admin/orders`, `/admin/orders/new`, `/admin/orders/[id]`):**
-  - Daftar order dengan filter status, PIC (`superadmin`), status aktif/voided, pencarian, dan pagination.
-  - Form buat order manual: data customer, PIC (otomatis untuk `admin`, pilihan untuk `superadmin`), multi-item, multi-biaya external, notes, dan live total IDR.
-  - Detail & siklus hidup order: edit info non-keuangan, tambah item/biaya external baru, **Reversal** (koreksi pengurangan append-only), update status dengan timeline snapshot, dan **Void Order** (`superadmin`).
+  - Daftar order dengan filter **PO Batch** (`GET /admin/po-batches/{id}/orders`), status, PIC (`superadmin`), status aktif/voided, pencarian, dan pagination.
+  - Form buat order manual: data customer, PIC (otomatis untuk `admin`, pilihan untuk `superadmin`), pilihan **PO Batch** opsional, multi-item, multi-biaya external, notes, dan live total IDR.
+  - Detail & siklus hidup order: tombol **Salin Link Tracking** (`/track?code=...`), edit info non-keuangan (termasuk ubah/lepas **PO Batch**), tambah item/biaya external baru, **Reversal** (koreksi pengurangan append-only), update status dengan timeline snapshot, dan **Void Order** (`superadmin`).
+- **Jadwal PO (`/admin/po-batches`):** Kelola daftar jadwal PO batch (Tambah, Edit dengan timestamp WIB eksplisit `+07:00`, Hapus), filter tab `Semua` / `Aktif` / `Selesai` dengan skeleton refetch, dan preview langsung banner publik.
 - **Status Order (`/admin/order-statuses`, khusus `superadmin`):** Tambah status baru ke pool (`code` + `name`), atur urutan via drag & drop, inline rename label, dan tetapkan status default awal.
 
 ---
@@ -90,6 +98,8 @@ fp-catalog/
     │   ├── auth-token.ts                   # Verifikasi & refresh token admin
     │   ├── public-api.ts                   # Fetch data publik (produk, kategori, kurs yuan aktif)
     │   ├── public-ads.ts                   # Fetch slot/detail iklan & tracking event publik
+    │   ├── public-orders.ts                # Helper validasi, sanitasi & fetch tracking order publik
+    │   ├── po-batch.ts                     # Helper countdown, fase, format WIB & fetch PO batch publik
     │   ├── visitor-id.ts                   # Pengelola first-party cookie `fp_visitor` (UUID v4)
     │   ├── category-utils.ts               # Utilitas tree kategori 2-level
     │   ├── admin-product-utils.ts          # Utilitas filter produk admin konsisten
@@ -99,25 +109,29 @@ fp-catalog/
     │   └── utils.ts                        # formatIDR, formatDateWIB, slugify, cn
     ├── components/                         # Struktur Atomic Design
     │   ├── atoms/                          # Badge, Skeleton, ThemeToggleButton, WishlistButton, SanitizedHtml, dll.
-    │   ├── molecules/                      # OrderTimeline, MultiImageUploader, WysiwygEditor, ProductGallery, dll.
-    │   └── organisms/                      # AdminShell, CatalogClient, AdminOrderDetail, AdminOrdersManager, ProductForm, dll.
+    │   ├── molecules/                      # PoBatchBanner, OrderTimeline, MultiImageUploader, WysiwygEditor, ProductGallery, dll.
+    │   └── organisms/                      # AdminShell, CatalogClient, PublicOrderTracker, AdminPoBatchesManager, AdminOrderDetail, dll.
     └── app/
         ├── page.tsx                        # Landing page (/)
         ├── catalog/page.tsx                # Katalog publik (/catalog)
+        ├── track/page.tsx                  # Tracking order publik (/track)
         ├── offline/page.tsx                # Halaman fallback offline PWA (/offline)
         ├── product/[slug]/page.tsx         # Detail produk (/product/[slug])
         ├── ads/[id]/page.tsx               # Halaman detail iklan publik (/ads/[id])
         ├── api/public/
         │   ├── ads/                        # Proxy same-origin untuk /public/ads & tracking
+        │   ├── orders/track/               # Proxy same-origin & sanitasi untuk /public/orders/track
+        │   ├── po-batches/next/            # Proxy same-origin untuk /public/po-batches/next
         │   └── products/                   # Proxy same-origin untuk /public/products
-        ├── actions/                        # Server Actions (auth, product, ads, categories, users, yuan-rates, orders, order-statuses)
+        ├── actions/                        # Server Actions (auth, product, ads, categories, users, yuan-rates, orders, order-statuses, po-batches)
         └── admin/
-            ├── page.tsx                    # Kelola Produk (/admin)
+            ├── page.tsx                    # Dashboard Admin (/admin)
             ├── login/page.tsx              # Login Admin (/admin/login)
             ├── orders/
-            │   ├── page.tsx                # Daftar Order (/admin/orders)
+            │   ├── page.tsx                # Daftar Order & Filter PO Batch (/admin/orders)
             │   ├── new/page.tsx            # Buat Order Baru (/admin/orders/new)
             │   └── [id]/page.tsx           # Detail, Reversal, Status & Void Order (/admin/orders/[id])
+            ├── po-batches/page.tsx         # Kelola Jadwal PO Batch (/admin/po-batches)
             ├── order-statuses/page.tsx     # Kelola Status Order Pool (/admin/order-statuses)
             ├── ads/
             │   ├── page.tsx                # Kelola Iklan (/admin/ads)
@@ -127,6 +141,7 @@ fp-catalog/
             ├── yuan-rates/page.tsx         # Kelola Kurs Yuan (/admin/yuan-rates)
             ├── users/page.tsx              # Kelola Admin (/admin/users)
             └── products/
+                ├── page.tsx                # Kelola Produk (/admin/products)
                 ├── new/page.tsx            # Tambah Produk (/admin/products/new)
                 └── [id]/page.tsx           # Edit Produk (/admin/products/[id])
 ```
@@ -136,7 +151,7 @@ fp-catalog/
 ## Keamanan & CI/CD
 
 - **Autentikasi Admin:** Cookie `httpOnly` (`sameSite: lax`, `secure` di production) dengan verifikasi JWT ke backend (`/admin/auth/verify`) baik pada `middleware.ts` (termasuk Server Actions) maupun `resolveAdminSession()`, serta validasi path internal untuk parameter `from` di `/admin/login`.
-- **HTTP Security Headers & Image Proxy:** `next.config.mjs` membatasi `images.remotePatterns` hanya ke `*.supabase.co` (dan `localhost` saat dev) serta menambahkan header `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, dan `Permissions-Policy`.
+- **HTTP Security Headers & Image Proxy:** `next.config.mjs` membatasi `images.remotePatterns` hanya ke `*.supabase.co` (dan `localhost` saat dev) serta menambahkan header `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, dan `Strict-Transport-Security`.
 - **CI (GitHub Actions):** Setiap Pull Request ke `develop` dan `production` otomatis menjalankan `Lint, Typecheck, Unit Test & Build` serta `Playwright E2E` (`.github/workflows/ci.yml`).
 
 ---
@@ -173,6 +188,7 @@ npm run dev
 
 - **Landing Page:** [http://localhost:3000](http://localhost:3000)
 - **Katalog Publik:** [http://localhost:3000/catalog](http://localhost:3000/catalog)
+- **Tracking Order Publik:** [http://localhost:3000/track](http://localhost:3000/track)
 - **Admin Panel:** [http://localhost:3000/admin](http://localhost:3000/admin)
 
 ### 4. Script Lainnya
