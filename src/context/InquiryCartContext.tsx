@@ -22,6 +22,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { formatIDR } from "@/lib/utils";
+import PoBatchBanner from "@/components/molecules/PoBatchBanner";
 
 export interface InquiryItem {
   id: string;
@@ -484,6 +485,8 @@ export function InquiryCartProvider({
                   {/* Footer Drawer (Estimasi & Tombol Kirim ke WhatsApp) */}
                   {items.length > 0 && (
                     <div className="border-t border-slate-200 bg-white p-5 space-y-3 shadow-lg">
+                      <PoBatchBanner variant="compact" />
+
                       <div className="flex items-center justify-between text-xs text-slate-600">
                         <span>Total Titipan ({totalCount} pcs)</span>
                         <span className="text-base font-extrabold text-slate-900">

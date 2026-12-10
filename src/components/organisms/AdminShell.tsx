@@ -4,10 +4,12 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  CalendarClock,
   ClipboardList,
   Coins,
   ExternalLink,
   FolderKanban,
+  LayoutDashboard,
   ListOrdered,
   Megaphone,
   Menu,
@@ -36,11 +38,13 @@ function getPageTitle(pathname: string): string {
   if (pathname === "/admin/orders/new") return "Buat Order Baru";
   if (pathname.startsWith("/admin/orders/")) return "Detail Order";
   if (pathname.startsWith("/admin/orders")) return "Kelola Order";
+  if (pathname.startsWith("/admin/po-batches")) return "Jadwal PO";
   if (pathname.startsWith("/admin/order-statuses")) return "Status Order";
   if (pathname.startsWith("/admin/users")) return "Kelola Admin";
   if (pathname === "/admin/products/new") return "Tambah Produk";
   if (pathname.startsWith("/admin/products/")) return "Edit Produk";
-  return "Dashboard Produk";
+  if (pathname.startsWith("/admin/products")) return "Kelola Produk";
+  return "Dashboard";
 }
 
 export default function AdminShell({ user, children }: AdminShellProps) {
@@ -78,58 +82,96 @@ export default function AdminShell({ user, children }: AdminShellProps) {
   const isSuperAdmin = user?.role === "superadmin";
   const pageTitle = getPageTitle(pathname);
 
-  const navItems = [
+  const navGroups = [
     {
-      label: "Kelola Produk",
-      href: "/admin",
-      icon: Package,
-      active:
-        pathname === "/admin" || pathname.startsWith("/admin/products"),
-      visible: true,
+      label: "Utama",
+      items: [
+        {
+          label: "Dashboard",
+          href: "/admin",
+          icon: LayoutDashboard,
+          active: pathname === "/admin",
+          visible: true,
+        },
+      ],
     },
     {
-      label: "Kelola Kategori",
-      href: "/admin/categories",
-      icon: FolderKanban,
-      active: pathname.startsWith("/admin/categories"),
-      visible: true,
+      label: "Katalog",
+      items: [
+        {
+          label: "Kelola Produk",
+          href: "/admin/products",
+          icon: Package,
+          active: pathname.startsWith("/admin/products"),
+          visible: true,
+        },
+        {
+          label: "Kelola Kategori",
+          href: "/admin/categories",
+          icon: FolderKanban,
+          active: pathname.startsWith("/admin/categories"),
+          visible: true,
+        },
+        {
+          label: "Kelola Iklan",
+          href: "/admin/ads",
+          icon: Megaphone,
+          active: pathname.startsWith("/admin/ads"),
+          visible: true,
+        },
+      ],
     },
     {
-      label: "Kurs Yuan",
-      href: "/admin/yuan-rates",
-      icon: Coins,
-      active: pathname.startsWith("/admin/yuan-rates"),
-      visible: true,
+      label: "Transaksi & PO",
+      items: [
+        {
+          label: "Kelola Order",
+          href: "/admin/orders",
+          icon: ClipboardList,
+          active: pathname.startsWith("/admin/orders"),
+          visible: true,
+        },
+        {
+          label: "Jadwal PO",
+          href: "/admin/po-batches",
+          icon: CalendarClock,
+          active: pathname.startsWith("/admin/po-batches"),
+          visible: true,
+        },
+      ],
     },
     {
-      label: "Kelola Iklan",
-      href: "/admin/ads",
-      icon: Megaphone,
-      active: pathname.startsWith("/admin/ads"),
-      visible: true,
+      label: "Pengaturan",
+      items: [
+        {
+          label: "Kurs Yuan",
+          href: "/admin/yuan-rates",
+          icon: Coins,
+          active: pathname.startsWith("/admin/yuan-rates"),
+          visible: true,
+        },
+        {
+          label: "Status Order",
+          href: "/admin/order-statuses",
+          icon: ListOrdered,
+          active: pathname.startsWith("/admin/order-statuses"),
+          visible: isSuperAdmin,
+        },
+        {
+          label: "Kelola Admin",
+          href: "/admin/users",
+          icon: Users,
+          active: pathname.startsWith("/admin/users"),
+          visible: isSuperAdmin,
+        },
+      ],
     },
-    {
-      label: "Kelola Order",
-      href: "/admin/orders",
-      icon: ClipboardList,
-      active: pathname.startsWith("/admin/orders"),
-      visible: true,
-    },
-    {
-      label: "Status Order",
-      href: "/admin/order-statuses",
-      icon: ListOrdered,
-      active: pathname.startsWith("/admin/order-statuses"),
-      visible: isSuperAdmin,
-    },
-    {
-      label: "Kelola Admin",
-      href: "/admin/users",
-      icon: Users,
-      active: pathname.startsWith("/admin/users"),
-      visible: isSuperAdmin,
-    },
-  ].filter((item) => item.visible);
+  ]
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => item.visible),
+    }))
+    .filter((group) => group.items.length > 0);
 
   const renderSidebarContent = (isCollapsed: boolean, isMobile = false) => (
     <div className="flex h-full flex-col">
@@ -174,33 +216,43 @@ export default function AdminShell({ user, children }: AdminShellProps) {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 space-y-1 px-3 py-4">
-        {!isCollapsed && (
-          <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            Menu Utama
-          </p>
-        )}
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMobileOpen(false)}
-              title={isCollapsed ? item.label : undefined}
-              className={`flex items-center rounded-xl py-2.5 text-xs font-semibold transition ${
-                isCollapsed ? "justify-center px-2" : "gap-3 px-3"
-              } ${
-                item.active
-                  ? "bg-slate-900 text-white shadow-2xs dark:bg-white dark:text-slate-950"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-              }`}
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              {!isCollapsed && <span className="truncate">{item.label}</span>}
-            </Link>
-          );
-        })}
+      <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-4">
+        {navGroups.map((group, groupIdx) => (
+          <div key={group.label} className="space-y-1">
+            {isCollapsed ? (
+              groupIdx > 0 && (
+                <div className="mx-2 mb-2 border-t border-slate-200 dark:border-slate-800" />
+              )
+            ) : (
+              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                {group.label}
+              </p>
+            )}
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  title={isCollapsed ? item.label : undefined}
+                  className={`flex items-center rounded-xl py-2.5 text-xs font-semibold transition ${
+                    isCollapsed ? "justify-center px-2" : "gap-3 px-3"
+                  } ${
+                    item.active
+                      ? "bg-slate-900 text-white shadow-2xs dark:bg-white dark:text-slate-950"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  {!isCollapsed && (
+                    <span className="truncate">{item.label}</span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
       {/* Footer link */}

@@ -5,6 +5,7 @@ import { AlertCircle } from "lucide-react";
 import { getAdminSession } from "@/app/actions/auth";
 import { getOrderDetailAction } from "@/app/actions/orders";
 import { listOrderStatusesAction } from "@/app/actions/order-statuses";
+import { listPoBatchesAction } from "@/app/actions/po-batches";
 import AdminOrderDetail from "@/components/organisms/AdminOrderDetail";
 
 export const dynamic = "force-dynamic";
@@ -16,10 +17,11 @@ export default async function AdminOrderDetailPage({
   params: { id: string };
 }) {
   noStore();
-  const [session, orderRes, statusesRes] = await Promise.all([
+  const [session, orderRes, statusesRes, batchesRes] = await Promise.all([
     getAdminSession(),
     getOrderDetailAction(params.id),
     listOrderStatusesAction(),
+    listPoBatchesAction({ page: 1, per_page: 100 }),
   ]);
 
   if (!orderRes.success || !orderRes.data) {
@@ -49,6 +51,7 @@ export default async function AdminOrderDetailPage({
       key={orderRes.data.id}
       order={orderRes.data}
       statuses={statusesRes.data || []}
+      poBatches={batchesRes.data?.items || []}
       isSuperAdmin={session?.user?.role === "superadmin"}
     />
   );

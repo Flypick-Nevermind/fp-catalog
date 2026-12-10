@@ -10,6 +10,7 @@ import {
   X,
   ArrowUpRight,
   PackageOpen,
+  PackageSearch,
   Sparkles,
   ArrowUpDown,
   ChevronDown,
@@ -22,7 +23,6 @@ import {
   RotateCcw,
   ShieldCheck,
   MessageCircle,
-  Layers,
   Camera,
   Heart,
   ChevronRight,
@@ -43,6 +43,7 @@ import { fetchPublicProductsPaged } from "@/lib/public-api";
 import ThemeToggleButton from "@/components/atoms/ThemeToggleButton";
 import WishlistButton from "@/components/atoms/WishlistButton";
 import RecentlyViewedSection from "@/components/molecules/RecentlyViewedSection";
+import PoBatchBanner from "@/components/molecules/PoBatchBanner";
 import AdBannerSlider from "@/components/organisms/AdBannerSlider";
 import { fetchPublicAdSlots } from "@/lib/public-ads";
 
@@ -1147,6 +1148,15 @@ export default function CatalogClient({
               </button>
             )}
 
+            <Link
+              href="/track"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+              title="Lacak Status Order"
+            >
+              <PackageSearch className="h-3.5 w-3.5 text-[#2323FF] dark:text-[#00F0FF]" />
+              <span className="hidden sm:inline">Lacak Order</span>
+            </Link>
+
             <ThemeToggleButton />
 
             {totalCount > 0 && (
@@ -1171,72 +1181,11 @@ export default function CatalogClient({
 
       {/* Main Content */}
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        {/* Banner Jadwal & Countdown PO Batch */}
+        <PoBatchBanner variant="banner" className="mb-5" />
+
         {/* Hero Slider Iklan (3 Slot Berbobot) */}
         <AdBannerSlider slots={adSlots} className="mb-6" />
-
-        {/* Hero Banner Editorial Modern */}
-        <div className="relative mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 p-6 text-white shadow-lg shadow-slate-900/10 sm:mb-8 sm:p-9">
-          {/* Dekorasi Ambient Glow */}
-          <div className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-emerald-500/15 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 -left-16 h-56 w-56 rounded-full bg-amber-400/10 blur-3xl" />
-
-          <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div className="max-w-xl space-y-3">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-amber-200 backdrop-blur-md">
-                <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-                <span>Koleksi Pilihan Terbaik</span>
-              </div>
-              <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-4xl sm:leading-tight">
-                Temukan Produk Favorit,{" "}
-                <span className="bg-gradient-to-r from-emerald-300 to-teal-200 bg-clip-text text-transparent">
-                  Titip Lebih Praktis.
-                </span>
-              </h1>
-              <p className="text-sm leading-relaxed text-slate-300">
-                Jelajahi koleksi produk pilihan di berbagai kategori. Tambahkan ke Daftar Titipan dan tanyakan ketersediaan langsung ke admin via WhatsApp.
-              </p>
-            </div>
-
-            {/* Kartu Highlight Keunggulan (Desktop & Tablet) */}
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:w-[440px] lg:shrink-0 lg:grid-cols-1">
-              <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur-md">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300">
-                  <ShieldCheck className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-white">Produk Terkurasi</p>
-                  <p className="text-[11px] text-slate-400">
-                    Detail foto &amp; spesifikasi lengkap
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur-md">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-300">
-                  <Layers className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-white">Multi-Titip Sekaligus</p>
-                  <p className="text-[11px] text-slate-400">
-                    Kumpulkan barang lalu kirim 1 pesan
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur-md">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/20 text-sky-300">
-                  <MessageCircle className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-white">Respon Cepat Admin</p>
-                  <p className="text-[11px] text-slate-400">
-                    Estimasi ongkir &amp; cek stok via WA
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
 
         {/* Mobile & Tablet Filter Bar (< lg) */}
         <div className="mb-6 space-y-3 lg:hidden">

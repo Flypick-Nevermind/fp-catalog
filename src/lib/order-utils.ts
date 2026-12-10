@@ -12,13 +12,21 @@ import type { OrderStatusItem } from "@/app/actions/order-statuses";
 export function resolveOrderStatusLabel(
   order: Pick<
     OrderOut,
-    "status_name" | "status_code" | "current_status" | "status" | "current_status_id"
+    | "current_status_name"
+    | "current_status_code"
+    | "status_name"
+    | "status_code"
+    | "current_status"
+    | "status"
+    | "current_status_id"
   >,
   statuses: OrderStatusItem[]
 ): string {
+  if (order.current_status_name) return order.current_status_name;
   if (order.status_name) return order.status_name;
 
   const candidates = [
+    order.current_status_code,
     order.status_code,
     order.current_status,
     order.status,
@@ -32,7 +40,13 @@ export function resolveOrderStatusLabel(
     if (found) return found.name;
   }
 
-  return order.status_code || order.current_status || order.status || "-";
+  return (
+    order.current_status_code ||
+    order.status_code ||
+    order.current_status ||
+    order.status ||
+    "-"
+  );
 }
 
 /**
@@ -42,11 +56,16 @@ export function resolveOrderStatusLabel(
 export function resolveOrderStatusCode(
   order: Pick<
     OrderOut,
-    "status_code" | "current_status" | "status" | "current_status_id"
+    | "current_status_code"
+    | "status_code"
+    | "current_status"
+    | "status"
+    | "current_status_id"
   >,
   statuses: OrderStatusItem[]
 ): string {
   const candidates = [
+    order.current_status_code,
     order.status_code,
     order.current_status,
     order.status,

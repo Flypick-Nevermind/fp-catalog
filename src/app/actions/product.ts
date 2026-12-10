@@ -737,28 +737,6 @@ export async function duplicateProductAction(
   }
 }
 
-export interface BulkKursUpdatePayload {
-  newYuanMultiplier: number;
-  newRatePerKg?: number | null;
-  newWeightGrams?: number | null;
-  categoryId?: string | null;
-}
-
-export async function bulkUpdateKursAction(
-  _payload: BulkKursUpdatePayload
-): Promise<
-  ActionResponse<{
-    updatedCount: number;
-    skippedCount: number;
-  }>
-> {
-  return {
-    success: false,
-    error:
-      "Update kurs massal belum tersedia pada API backend terbaru karena field kalkulator Yuan belum disimpan di server.",
-  };
-}
-
 /**
  * Mengubah status publikasi banyak produk sekaligus.
  */
@@ -876,17 +854,6 @@ export async function bulkDeleteProductsAction(
   }
 
   return { success: true, data: { deletedCount } };
-}
-
-export async function bulkSetProductWeightAction(
-  _productIds: string[],
-  _weightGrams: number
-): Promise<ActionResponse<{ updatedCount: number }>> {
-  return {
-    success: false,
-    error:
-      "Update berat kalkulator massal belum tersedia pada API backend terbaru.",
-  };
 }
 
 export interface BulkImportProductItem {

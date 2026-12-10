@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   Ban,
   Check,
+  Link2,
   Loader2,
   Pencil,
   RefreshCw,
@@ -29,26 +30,32 @@ import {
   resolveOrderStatusCode,
   resolveOrderStatusLabel,
 } from "@/lib/order-utils";
+import { buildTrackOrderUrl } from "@/lib/public-orders";
+import { formatBatchEndDateID, type PoBatchOut } from "@/lib/po-batch";
 import { formatDateWIB, formatIDR } from "@/lib/utils";
 
 interface AdminOrderDetailProps {
   order: OrderOut;
   statuses: OrderStatusItem[];
+  poBatches?: PoBatchOut[];
   isSuperAdmin: boolean;
 }
 
 export default function AdminOrderDetail({
   order: initialOrder,
   statuses,
+  poBatches = [],
   isSuperAdmin,
 }: AdminOrderDetailProps) {
   const [order, setOrder] = useState<OrderOut>(initialOrder);
   const [isReloading, setIsReloading] = useState(false);
+  const [copiedTrackLink, setCopiedTrackLink] = useState(false);
 
   // Edit non-keuangan
   const [isEditingInfo, setIsEditingInfo] = useState(false);
   const [editCustomerName, setEditCustomerName] = useState(order.customer_name);
   const [editCustomerPhone, setEditCustomerPhone] = useState(order.customer_phone);
+  const [editBatchId, setEditBatchId] = useState(order.batch_id || "");
   const [editNotes, setEditNotes] = useState(order.notes || "");
   const [isSavingInfo, setIsSavingInfo] = useState(false);
 
@@ -109,6 +116,7 @@ export default function AdminOrderDetail({
         customer_name: editCustomerName,
         customer_phone: editCustomerPhone,
         notes: editNotes,
+        batch_id: editBatchId,
       });
 
       if (!res.success) {
@@ -177,6 +185,33 @@ export default function AdminOrderDetail({
     }
   };
 
+  const handleCopyTrackLink = async () => {
+    const url = buildTrackOrderUrl(
+      order.code,
+      typeof window !== "undefined" ? window.location.origin : ""
+    );
+
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const textarea = document.createElement("textarea");
+        textarea.value = url;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textarea);
+      }
+      setCopiedTrackLink(true);
+      toast.success("Link tracking berhasil disalin.");
+      window.setTimeout(() => setCopiedTrackLink(false), 2000);
+    } catch {
+      toast.error("Gagal menyalin link tracking.");
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -188,7 +223,22 @@ export default function AdminOrderDetail({
           <span>Kembali ke Daftar Order</span>
         </Link>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleCopyTrackLink}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            {copiedTrackLink ? (
+              <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <Link2 className="h-3.5 w-3.5 text-[#2323FF] dark:text-[#00F0FF]" />
+            )}
+            <span>
+              {copiedTrackLink ? "Link Disalin" : "Salin Link Tracking"}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={reloadDetail}
@@ -279,6 +329,11 @@ export default function AdminOrderDetail({
                   <Badge variant="neutral" className="px-3 text-xs">
                     {resolveOrderStatusLabel(order, statuses)}
                   </Badge>
+                  {order.batch_title && (
+                    <Badge variant="info" className="px-3 text-xs">
+                      {order.batch_title}
+                    </Badge>
+                  )}
                   {order.is_voided && (
                     <Badge variant="danger" className="px-3 text-xs font-bold">
                       VOIDED
@@ -341,6 +396,27 @@ export default function AdminOrderDetail({
                   </div>
                   <div className="sm:col-span-2">
                     <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
+                      PO Batch
+                    </label>
+                    <select
+                      value={editBatchId}
+                      onChange={(e) => setEditBatchId(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    >
+                      <option value="">Tanpa PO Batch (Lepas Batch)</option>
+                      {poBatches.map((b) => {
+                        const closeLabel = formatBatchEndDateID(b.end_date);
+                        return (
+                          <option key={b.id} value={b.id}>
+                            {b.title}
+                            {closeLabel ? ` — Tutup ${closeLabel}` : ""}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block font-semibold text-slate-600 dark:text-slate-300">
                       Catatan Order
                     </label>
                     <textarea
@@ -377,7 +453,7 @@ export default function AdminOrderDetail({
               </form>
             ) : (
               <div className="mt-4 flex flex-col justify-between gap-4 border-t border-slate-100 pt-4 text-xs sm:flex-row sm:items-start dark:border-slate-800">
-                <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-4">
                   <div>
                     <p className="text-[11px] text-slate-500">Customer</p>
                     <p className="font-semibold text-slate-900 dark:text-slate-100">
@@ -390,6 +466,12 @@ export default function AdminOrderDetail({
                     </p>
                     <p className="font-semibold text-slate-900 dark:text-slate-100">
                       {order.customer_phone}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-slate-500">PO Batch</p>
+                    <p className="font-semibold text-slate-900 dark:text-slate-100">
+                      {order.batch_title || "-"}
                     </p>
                   </div>
                   <div>
@@ -406,6 +488,7 @@ export default function AdminOrderDetail({
                     onClick={() => {
                       setEditCustomerName(order.customer_name);
                       setEditCustomerPhone(order.customer_phone);
+                      setEditBatchId(order.batch_id || "");
                       setEditNotes(order.notes || "");
                       setIsEditingInfo(true);
                     }}
