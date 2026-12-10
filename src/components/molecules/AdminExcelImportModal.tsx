@@ -194,7 +194,7 @@ export default function AdminExcelImportModal({
 
       {/* Modal Dialog */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs overflow-y-auto">
+        <div className="fixed inset-0 z-50 !mt-0 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs overflow-y-auto">
           <div className="relative my-8 flex max-h-[92vh] w-full max-w-4xl flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
             {/* Header Modal */}
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 bg-slate-50/60">
