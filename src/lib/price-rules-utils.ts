@@ -221,6 +221,22 @@ export interface ProductMarkupResolution {
 }
 
 /**
+ * Mengelompokkan rule aktif (`enabled === true`) berdasarkan `class_id`.
+ */
+export function buildActiveRulesByClassMap(
+  rules: PriceRule[]
+): Map<string, PriceRule[]> {
+  const map = new Map<string, PriceRule[]>();
+  for (const rule of rules) {
+    if (!rule.enabled) continue;
+    const list = map.get(rule.class_id);
+    if (list) list.push(rule);
+    else map.set(rule.class_id, [rule]);
+  }
+  return map;
+}
+
+/**
  * Menentukan harga jual hasil markup (`display_price`) untuk tampilan tabel produk admin.
  * Memprioritaskan `product.display_price` dari backend bila tersedia, lalu fallback ke
  * simulasi lokal berdasarkan `product.class_id` dan daftar rule aktif.

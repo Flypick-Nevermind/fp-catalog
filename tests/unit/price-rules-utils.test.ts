@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildActiveRulesByClassMap,
   extractPriceRuleList,
   findBandOverlap,
   normalizePriceRule,
@@ -330,5 +331,14 @@ describe("price-rules-utils: resolveProductMarkupPrice", () => {
     expect(res.delta).toBe(0);
     expect(res.matchedRule).toBeNull();
     expect(res.source).toBe("base");
+  });
+
+  it("buildActiveRulesByClassMap groups only enabled rules by class_id", () => {
+    const grouped = buildActiveRulesByClassMap(SAMPLE_RULES);
+    expect(grouped.get("cls-1")?.map((r) => r.id)).toEqual([
+      "r-floor",
+      "r-flat",
+      "r-pct",
+    ]);
   });
 });

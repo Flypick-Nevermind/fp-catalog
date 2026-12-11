@@ -23,6 +23,7 @@ const PRODUCTS: Product[] = [
     description: "",
     price: 55000,
     category_id: "cat-2",
+    class_id: "cls-snack",
     attributes: [],
     status: "published",
     created_at: "",
@@ -35,6 +36,7 @@ const PRODUCTS: Product[] = [
     description: "",
     price: 120000,
     category_id: "cat-3",
+    class_id: "cls-branded",
     attributes: [],
     status: "draft",
     created_at: "",
@@ -47,6 +49,7 @@ const PRODUCTS: Product[] = [
     description: "",
     price: 75000,
     category_id: null,
+    class_id: null,
     attributes: [],
     status: "published",
     created_at: "",
@@ -88,5 +91,25 @@ describe("admin-product-utils", () => {
         searchQuery: "snack > cokelat",
       }).map((p) => p.id)
     ).toEqual(["p-1"]);
+  });
+
+  it("filters by product class_id and unclassified products", () => {
+    expect(
+      filterAdminProducts(PRODUCTS, CATEGORIES, {
+        statusFilter: "all",
+        categoryFilter: "all",
+        classFilter: "cls-branded",
+        searchQuery: "",
+      }).map((p) => p.id)
+    ).toEqual(["p-2"]);
+
+    expect(
+      filterAdminProducts(PRODUCTS, CATEGORIES, {
+        statusFilter: "all",
+        categoryFilter: "all",
+        classFilter: "unclassified",
+        searchQuery: "",
+      }).map((p) => p.id)
+    ).toEqual(["p-3"]);
   });
 });

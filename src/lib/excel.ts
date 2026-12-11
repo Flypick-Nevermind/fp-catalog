@@ -1,4 +1,4 @@
-import { Category, Product } from "@/types/database";
+import { Category, PriceRule, Product, ProductClass } from "@/types/database";
 import {
   DEFAULT_CALC_WEIGHT_GRAMS,
   DEFAULT_RATE_PER_KG,
@@ -8,6 +8,10 @@ import {
   computeJastipFinalPrice,
   isSub200gCategory,
 } from "@/lib/jastip-calc";
+import {
+  buildActiveRulesByClassMap,
+  resolveProductMarkupPrice,
+} from "@/lib/price-rules-utils";
 import { getCategoryPathLabel } from "@/lib/category-utils";
 
 export interface ExcelCell {
@@ -424,9 +428,17 @@ export function generateXlsxBytes(sheets: ExcelWorksheet[]): Uint8Array {
 export function buildProductCatalogWorksheets(
   products: Product[],
   categories: Category[],
-  options?: { isTemplateOnly?: boolean }
+  options?: {
+    isTemplateOnly?: boolean;
+    productClasses?: ProductClass[];
+    priceRules?: PriceRule[];
+  }
 ): ExcelWorksheet[] {
   const isTemplate = Boolean(options?.isTemplateOnly);
+  const productClasses = options?.productClasses || [];
+  const priceRules = options?.priceRules || [];
+  const classesById = new Map(productClasses.map((pc) => [pc.id, pc]));
+  const rulesByClass = buildActiveRulesByClassMap(priceRules);
 
   const columns: { header: string; width: number }[] = [
     { header: "Link Produk", width: 38 },
@@ -434,6 +446,7 @@ export function buildProductCatalogWorksheets(
     { header: "Slug URL", width: 30 },
     { header: "Nama Produk *", width: 38 },
     { header: "Kategori", width: 18 },
+    { header: "Klasifikasi (Class)", width: 20 },
     { header: "Status (published/draft)", width: 22 },
     { header: "Harga Yuan (¥)", width: 16 },
     { header: "Pengali Kurs (Rp/¥)", width: 20 },
@@ -441,6 +454,7 @@ export function buildProductCatalogWorksheets(
     { header: "Berat Tagihan Jastip (Gram)", width: 26 },
     { header: "Tarif Ongkir/KG (Rp)", width: 20 },
     { header: "Harga Jual Final (Rp)", width: 22 },
+    { header: "Harga Markup (Rp)", width: 22 },
     { header: "Deskripsi Produk", width: 45 },
   ];
 
@@ -449,12 +463,14 @@ export function buildProductCatalogWorksheets(
   if (isTemplate) {
     // Contoh baris 1: Produk Tas / Umum (Hitungan rumus otomatis dengan Yuan & Berat)
     const sampleCategory = categories[0]?.name || "Bag";
+    const sampleClass = productClasses[0]?.name || "";
     rows.push([
       { value: "https://item.taobao.com/item.htm?id=...", style: "muted" },
       { value: "FLYK100", style: "muted" },
       { value: "", style: "muted" }, // Kosongkan slug untuk produk baru
       { value: "CONTOH: Songmont Small Yore Hobo Bag", style: "data" },
       { value: sampleCategory, style: "data" },
+      { value: sampleClass, style: "data" },
       { value: "draft", style: "data" },
       { value: 1580, type: "number", style: "number" },
       { value: DEFAULT_YUAN_MULTIPLIER, type: "number", style: "number" },
@@ -466,6 +482,7 @@ export function buildProductCatalogWorksheets(
         type: "number",
         style: "currency",
       },
+      { value: "", style: "muted" },
       {
         value: "Tas bahu kulit asli dengan desain minimalis dan elegan.",
         style: "data",
@@ -479,6 +496,7 @@ export function buildProductCatalogWorksheets(
       { value: "", style: "muted" }, // Kosongkan slug untuk produk baru
       { value: "CONTOH: Lays Stax Crisps China Edition (Food)", style: "data" },
       { value: "Food", style: "data" },
+      { value: "", style: "muted" },
       { value: "draft", style: "data" },
       { value: "", style: "muted" }, // Kolom Yuan dikosongkan
       { value: "", style: "muted" }, // Kolom Kurs dikosongkan
@@ -490,6 +508,7 @@ export function buildProductCatalogWorksheets(
         type: "number",
         style: "currency",
       },
+      { value: "", style: "muted" },
       {
         value: "Keripik kentang tabung import China rasa original. Harga all-in.",
         style: "data",
@@ -498,6 +517,15 @@ export function buildProductCatalogWorksheets(
   } else {
     products.forEach((product) => {
       const calcMeta = extractJastipCalcMeta(product);
+      const markup = resolveProductMarkupPrice(
+        product,
+        rulesByClass,
+        classesById
+      );
+      const classLabel =
+        markup.className ||
+        (product.class_id ? classesById.get(product.class_id)?.name ?? "" : "");
+      const hasMarkupValue = markup.hasClass || markup.source === "backend";
 
       rows.push([
         { value: calcMeta.sourceUrl || "", style: "muted" },
@@ -512,6 +540,7 @@ export function buildProductCatalogWorksheets(
           ),
           style: "data",
         },
+        { value: classLabel || "", style: "data" },
         { value: product.status, style: "data" },
         {
           value: calcMeta.yuanPrice > 0 ? calcMeta.yuanPrice : "",
@@ -543,6 +572,11 @@ export function buildProductCatalogWorksheets(
           value: Number(product.price) || 0,
           type: "number",
           style: "currency",
+        },
+        {
+          value: hasMarkupValue ? markup.displayPrice : "",
+          type: hasMarkupValue ? "number" : "string",
+          style: hasMarkupValue ? "currency" : "muted",
         },
         { value: product.description || "", style: "data" },
       ]);
@@ -594,6 +628,20 @@ export function buildProductCatalogWorksheets(
               .map((c) => getCategoryPathLabel(categories, c.id, c.name))
               .join(", ") || "Bag"
           }.`,
+          style: "data",
+        },
+      ],
+      [
+        { value: "Klasifikasi (Class)", style: "data" },
+        { value: "Opsional", style: "data" },
+        {
+          value: `Isi nama atau kode klasifikasi harga untuk Pricing Rules.${
+            productClasses.length > 0
+              ? ` Class tersedia: ${productClasses
+                  .map((pc) => `${pc.name} (${pc.code})`)
+                  .join(", ")}.`
+              : ""
+          }`,
           style: "data",
         },
       ],
@@ -658,6 +706,15 @@ export function buildProductCatalogWorksheets(
         },
       ],
       [
+        { value: "Harga Markup (Rp)", style: "data" },
+        { value: "Informatif / Otomatis", style: "muted" },
+        {
+          value:
+            "Estimasi harga tampil di katalog setelah Pricing Rules berdasarkan Klasifikasi (Class). Kolom ini hanya untuk referensi ekspor dan diabaikan saat import.",
+          style: "data",
+        },
+      ],
+      [
         { value: "Deskripsi Produk", style: "data" },
         { value: "Opsional", style: "data" },
         {
@@ -684,10 +741,17 @@ export function buildProductCatalogWorksheets(
 export function downloadProductsExcel(
   products: Product[],
   categories: Category[],
-  options?: { filenamePrefix?: string; isTemplateOnly?: boolean }
+  options?: {
+    filenamePrefix?: string;
+    isTemplateOnly?: boolean;
+    productClasses?: ProductClass[];
+    priceRules?: PriceRule[];
+  }
 ): void {
   const sheets = buildProductCatalogWorksheets(products, categories, {
     isTemplateOnly: options?.isTemplateOnly,
+    productClasses: options?.productClasses,
+    priceRules: options?.priceRules,
   });
   const bytes = generateXlsxBytes(sheets);
 
@@ -723,6 +787,7 @@ export interface ParsedProductImportRow {
   slug: string;
   name: string;
   categoryName: string;
+  className: string;
   status: "published" | "draft";
   yuanPrice: number;
   yuanMultiplier: number;
@@ -1156,6 +1221,7 @@ export async function parseProductImportFile(
   let slugIdx = -1;
   let nameIdx = -1;
   let categoryIdx = -1;
+  let classIdx = -1;
   let statusIdx = -1;
   let yuanIdx = -1;
   let kursIdx = -1;
@@ -1179,11 +1245,15 @@ export async function parseProductImportFile(
       nameIdx === -1 &&
       (h.includes("nama") || h.includes("name") || h.includes("produk") || h.includes("product")) &&
       !h.includes("link") &&
-      !h.includes("id")
+      !h.includes("id") &&
+      !h.includes("class") &&
+      !h.includes("klasifikasi")
     ) {
       nameIdx = idx;
     } else if (categoryIdx === -1 && (h.includes("kategori") || h.includes("category"))) {
       categoryIdx = idx;
+    } else if (classIdx === -1 && (h.includes("klasifikasi") || h.includes("class"))) {
+      classIdx = idx;
     } else if (statusIdx === -1 && h.includes("status")) {
       statusIdx = idx;
     } else if (yuanIdx === -1 && (h.includes("yuan") || h.includes("¥") || h.includes("rmb"))) {
@@ -1205,7 +1275,8 @@ export async function parseProductImportFile(
       priceIdx === -1 &&
       (h.includes("harga jual") || h.includes("harga final") || h.includes("final") || h.includes("price") || h.includes("harga")) &&
       !h.includes("yuan") &&
-      !h.includes("dasar")
+      !h.includes("dasar") &&
+      !h.includes("markup")
     ) {
       priceIdx = idx;
     } else if (descIdx === -1 && (h.includes("deskripsi") || h.includes("desc") || h.includes("keterangan"))) {
@@ -1240,6 +1311,7 @@ export async function parseProductImportFile(
         slug: "",
         name: "",
         categoryName: "",
+        className: "",
         status: "draft",
         yuanPrice: 0,
         yuanMultiplier: DEFAULT_YUAN_MULTIPLIER,
@@ -1259,6 +1331,7 @@ export async function parseProductImportFile(
     const slug = (slugIdx >= 0 ? row[slugIdx] : "")?.trim() || "";
     const categoryName =
       (categoryIdx >= 0 ? row[categoryIdx] : "")?.trim() || "";
+    const className = (classIdx >= 0 ? row[classIdx] : "")?.trim() || "";
 
     const rawStatus = (
       statusIdx >= 0 ? row[statusIdx] : ""
@@ -1320,6 +1393,7 @@ export async function parseProductImportFile(
       slug,
       name,
       categoryName,
+      className,
       status,
       yuanPrice,
       yuanMultiplier,

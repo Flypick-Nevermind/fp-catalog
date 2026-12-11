@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
 import { useForm, useFieldArray, Controller } from "react-hook-form";
@@ -33,7 +33,11 @@ import {
   sanitizeProductSkuInput,
   slugify,
 } from "@/lib/utils";
-import { Category, Product, ProductClass } from "@/types/database";
+import { Category, PriceRule, Product, ProductClass } from "@/types/database";
+import {
+  buildActiveRulesByClassMap,
+  resolveProductMarkupPrice,
+} from "@/lib/price-rules-utils";
 import {
   DEFAULT_CALC_WEIGHT_GRAMS,
   getPublicAttributes,
@@ -98,6 +102,7 @@ interface ProductFormProps {
   initialData?: Product | null;
   categories: Category[];
   productClasses?: ProductClass[];
+  priceRules?: PriceRule[];
 }
 
 function mapProductToFormValues(product: Product): ProductFormValues {
@@ -134,6 +139,7 @@ export default function ProductForm({
   initialData,
   categories: initialCategories,
   productClasses = [],
+  priceRules = [],
 }: ProductFormProps) {
   const router = useRouter();
   const [categories, setCategories] = useState<Category[]>(initialCategories);
@@ -268,6 +274,42 @@ export default function ProductForm({
 
   const watchedName = watch("name");
   const watchedPrice = watch("price");
+  const watchedClassId = watch("class_id");
+
+  const classesByIdMap = useMemo(
+    () => new Map(productClasses.map((pc) => [pc.id, pc])),
+    [productClasses]
+  );
+
+  const rulesByClassMap = useMemo(
+    () => buildActiveRulesByClassMap(priceRules),
+    [priceRules]
+  );
+
+  const numericBasePrice = Number(watchedPrice);
+  const safeBasePrice =
+    Number.isFinite(numericBasePrice) && numericBasePrice >= 0
+      ? numericBasePrice
+      : 0;
+
+  const markupPreview = useMemo(
+    () =>
+      resolveProductMarkupPrice(
+        {
+          price: safeBasePrice,
+          display_price: null,
+          class_id: watchedClassId || null,
+          class_name: null,
+        },
+        rulesByClassMap,
+        classesByIdMap
+      ),
+    [safeBasePrice, watchedClassId, rulesByClassMap, classesByIdMap]
+  );
+
+  const selectedClassRulesCount = watchedClassId
+    ? (rulesByClassMap.get(watchedClassId)?.length ?? 0)
+    : 0;
 
   const isCnyFilled = !isEmptyOrZero(cnyInput);
   const isIdrFilled = !isCnyFilled && !isEmptyOrZero(watchedPrice);
@@ -894,6 +936,57 @@ export default function ProductForm({
                   </option>
                 ))}
               </select>
+
+              {watchedClassId ? (
+                <div className="mt-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900/60">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      Estimasi Harga Tampil
+                    </span>
+                    <Link
+                      href={`/admin/price-rules?class_id=${encodeURIComponent(
+                        watchedClassId
+                      )}`}
+                      className="text-[11px] font-medium text-slate-600 hover:text-slate-900 underline underline-offset-2"
+                    >
+                      Atur Rules
+                    </Link>
+                  </div>
+                  <div
+                    className={`mt-1 text-base font-bold ${
+                      markupPreview.delta > 0
+                        ? "text-emerald-700 dark:text-emerald-400"
+                        : "text-slate-900 dark:text-slate-100"
+                    }`}
+                  >
+                    {formatIDR(markupPreview.displayPrice)}
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    {markupPreview.matchedRule ? (
+                      <>
+                        Rule: <strong className="text-slate-700">&ldquo;{markupPreview.matchedRule.name}&rdquo;</strong>
+                        {markupPreview.delta !== 0 && (
+                          <span>
+                            {" "}
+                            ({markupPreview.delta > 0
+                              ? `+${formatIDR(markupPreview.delta)}`
+                              : formatIDR(markupPreview.delta)}
+                            )
+                          </span>
+                        )}
+                      </>
+                    ) : selectedClassRulesCount === 0 ? (
+                      "Belum ada rule aktif di class ini — tampil sesuai harga dasar."
+                    ) : (
+                      "Harga dasar di luar band rule aktif — tampil apa adanya."
+                    )}
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-1.5 text-[11px] text-slate-500">
+                  Tanpa klasifikasi — harga katalog tampil sesuai harga dasar.
+                </p>
+              )}
             </div>
 
             <hr className="border-slate-200" />
