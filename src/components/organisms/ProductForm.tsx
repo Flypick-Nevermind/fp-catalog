@@ -33,7 +33,7 @@ import {
   sanitizeProductSkuInput,
   slugify,
 } from "@/lib/utils";
-import { Category, Product } from "@/types/database";
+import { Category, Product, ProductClass } from "@/types/database";
 import {
   DEFAULT_CALC_WEIGHT_GRAMS,
   getPublicAttributes,
@@ -71,6 +71,7 @@ const formSchema = z.object({
     .optional()
     .default(""),
   category_id: z.string().nullable().optional(),
+  class_id: z.string().nullable().optional(),
   price: z.coerce.number().min(0, "Harga tidak boleh negatif"),
   status: z.enum(["published", "draft"]),
   description: z.string().default(""),
@@ -96,6 +97,7 @@ type ProductFormValues = z.infer<typeof formSchema>;
 interface ProductFormProps {
   initialData?: Product | null;
   categories: Category[];
+  productClasses?: ProductClass[];
 }
 
 function mapProductToFormValues(product: Product): ProductFormValues {
@@ -119,6 +121,7 @@ function mapProductToFormValues(product: Product): ProductFormValues {
     slug: product.slug || "",
     source_url: product.source_url || calcMeta.sourceUrl || "",
     category_id: product.category_id || "",
+    class_id: product.class_id || "",
     price: Number(product.price ?? 44000),
     status: product.status || "published",
     description: product.description || "",
@@ -130,6 +133,7 @@ function mapProductToFormValues(product: Product): ProductFormValues {
 export default function ProductForm({
   initialData,
   categories: initialCategories,
+  productClasses = [],
 }: ProductFormProps) {
   const router = useRouter();
   const [categories, setCategories] = useState<Category[]>(initialCategories);
@@ -168,6 +172,7 @@ export default function ProductForm({
         slug: "",
         source_url: "",
         category_id: "",
+        class_id: "",
         price: 0,
         status: "published",
         description: "",
@@ -347,6 +352,7 @@ export default function ProductForm({
         use_auto_calc: useAutoCalc,
         attributes: getPublicAttributes(values.attributes),
         category_id: values.category_id || null,
+        class_id: values.class_id || null,
       });
 
       if (!response.success) {
@@ -862,6 +868,32 @@ export default function ProductForm({
                   </div>
                 </div>
               )}
+            </div>
+
+            {/* Klasifikasi Produk (Pricing Rules) */}
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label className="block text-sm font-medium text-slate-700">
+                  Klasifikasi Harga (Class)
+                </label>
+                <Link
+                  href="/admin/product-classes"
+                  className="text-xs font-medium text-slate-600 hover:text-slate-900"
+                >
+                  Kelola Class
+                </Link>
+              </div>
+              <select
+                {...register("class_id")}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+              >
+                <option value="">-- Tanpa Klasifikasi (Base apa adanya) --</option>
+                {productClasses.map((pc) => (
+                  <option key={pc.id} value={pc.id}>
+                    {pc.name} ({pc.code})
+                  </option>
+                ))}
+              </select>
             </div>
 
             <hr className="border-slate-200" />

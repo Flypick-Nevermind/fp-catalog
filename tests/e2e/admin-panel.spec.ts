@@ -9,6 +9,8 @@ test.describe("Admin Panel - Autentikasi & Proteksi Rute", () => {
       "/admin/products",
       "/admin/products/new",
       "/admin/categories",
+      "/admin/product-classes",
+      "/admin/price-rules",
       "/admin/yuan-rates",
       "/admin/ads",
       "/admin/ads/new",
@@ -64,6 +66,8 @@ test.describe("Admin Panel - Autentikasi & Proteksi Rute", () => {
     for (const route of [
       "/admin",
       "/admin/categories",
+      "/admin/product-classes",
+      "/admin/price-rules",
       "/admin/yuan-rates",
       "/admin/ads",
       "/admin/users",

@@ -2,9 +2,11 @@ import React from "react";
 import { unstable_noStore as noStore } from "next/cache";
 import { AlertCircle } from "lucide-react";
 import { listAdminCategoriesAction } from "@/app/actions/categories";
+import { listAdminPriceRulesAction } from "@/app/actions/price-rules";
+import { listAdminProductClassesAction } from "@/app/actions/product-classes";
 import { listAdminProductsPagedAction } from "@/app/actions/product";
 import AdminProductTable from "@/components/organisms/AdminProductTable";
-import { Category, Product } from "@/types/database";
+import { Category, PriceRule, Product, ProductClass } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -13,29 +15,41 @@ export default async function AdminProductsPage() {
   noStore();
   let products: Product[] = [];
   let categories: Category[] = [];
+  let priceRules: PriceRule[] = [];
+  let productClasses: ProductClass[] = [];
   let totalProducts = 0;
   let publishedTotal = 0;
   let draftTotal = 0;
   let apiError: string | null = null;
 
   try {
-    const [categoriesRes, firstPageRes, publishedRes, draftRes] =
-      await Promise.all([
-        listAdminCategoriesAction(),
-        listAdminProductsPagedAction({ page: 1, perPage: 10 }),
-        listAdminProductsPagedAction({
-          page: 1,
-          perPage: 1,
-          status: "published",
-        }),
-        listAdminProductsPagedAction({
-          page: 1,
-          perPage: 1,
-          status: "draft",
-        }),
-      ]);
+    const [
+      categoriesRes,
+      classesRes,
+      rulesRes,
+      firstPageRes,
+      publishedRes,
+      draftRes,
+    ] = await Promise.all([
+      listAdminCategoriesAction(),
+      listAdminProductClassesAction(),
+      listAdminPriceRulesAction({ enabled: true }),
+      listAdminProductsPagedAction({ page: 1, perPage: 10 }),
+      listAdminProductsPagedAction({
+        page: 1,
+        perPage: 1,
+        status: "published",
+      }),
+      listAdminProductsPagedAction({
+        page: 1,
+        perPage: 1,
+        status: "draft",
+      }),
+    ]);
 
     categories = categoriesRes.data || [];
+    productClasses = classesRes.data || [];
+    priceRules = rulesRes.data || [];
     const categoriesMap = new Map(categories.map((c) => [c.id, c]));
 
     if (!firstPageRes.success || !firstPageRes.data) {
@@ -73,6 +87,8 @@ export default async function AdminProductsPage() {
       <AdminProductTable
         products={products}
         categories={categories}
+        priceRules={priceRules}
+        productClasses={productClasses}
         totalProductsCount={totalProducts}
         publishedProductsCount={publishedTotal}
         draftProductsCount={draftTotal}
