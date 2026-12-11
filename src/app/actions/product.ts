@@ -56,6 +56,7 @@ const productSchema = z.object({
   rate_per_kg: z.coerce.number().min(0).optional(),
   use_auto_calc: z.boolean().optional(),
   category_id: z.string().nullable().optional(),
+  class_id: z.string().nullable().optional(),
   status: z.enum(["published", "draft"]),
   attributes: z.array(productAttributeSchema).default([]),
   images: z
@@ -90,9 +91,12 @@ interface BackendProductOut {
   description?: string;
   source_url?: string;
   price: number;
+  display_price?: number | null;
   yuan_price?: number | null;
   category_id?: string | null;
   category_name?: string | null;
+  class_id?: string | null;
+  class_name?: string | null;
   attributes?: BackendAttrItem[];
   status: ProductStatus;
   images?: BackendProductImageOut[];
@@ -165,8 +169,14 @@ function mapBackendProduct(
     description: item.description || "",
     source_url: item.source_url || "",
     price: Number(item.price) || 0,
+    display_price:
+      item.display_price !== undefined && item.display_price !== null
+        ? Number(item.display_price)
+        : null,
     yuan_price: item.yuan_price != null ? Number(item.yuan_price) : null,
     category_id: item.category_id ?? null,
+    class_id: item.class_id ?? null,
+    class_name: item.class_name ?? null,
     attributes,
     status: item.status === "published" ? "published" : "draft",
     created_at: item.created_at || new Date().toISOString(),
@@ -524,6 +534,12 @@ export async function saveProductAction(
     body.category_id = data.category_id;
   } else if (data.id) {
     body.category_id = "";
+  }
+
+  if (data.class_id) {
+    body.class_id = data.class_id;
+  } else if (data.id) {
+    body.class_id = "";
   }
 
   try {

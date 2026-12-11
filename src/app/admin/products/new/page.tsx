@@ -3,8 +3,9 @@ import Link from "next/link";
 import { unstable_noStore as noStore } from "next/cache";
 import { ArrowLeft } from "lucide-react";
 import { listAdminCategoriesAction } from "@/app/actions/categories";
+import { listAdminProductClassesAction } from "@/app/actions/product-classes";
 import ProductForm from "@/components/organisms/ProductForm";
-import { Category } from "@/types/database";
+import { Category, ProductClass } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -12,12 +13,18 @@ export const revalidate = 0;
 export default async function NewProductPage() {
   noStore();
   let categories: Category[] = [];
+  let productClasses: ProductClass[] = [];
 
   try {
-    const categoriesRes = await listAdminCategoriesAction();
+    const [categoriesRes, classesRes] = await Promise.all([
+      listAdminCategoriesAction(),
+      listAdminProductClassesAction(),
+    ]);
     categories = categoriesRes.data || [];
+    productClasses = classesRes.data || [];
   } catch {
     categories = [];
+    productClasses = [];
   }
 
   return (
@@ -37,7 +44,7 @@ export default async function NewProductPage() {
         </div>
       </div>
 
-      <ProductForm categories={categories} />
+      <ProductForm categories={categories} productClasses={productClasses} />
     </div>
   );
 }

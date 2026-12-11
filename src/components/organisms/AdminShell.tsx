@@ -9,6 +9,7 @@ import {
   Coins,
   ExternalLink,
   FolderKanban,
+  Layers,
   LayoutDashboard,
   ListOrdered,
   Megaphone,
@@ -16,6 +17,7 @@ import {
   Package,
   PanelLeftClose,
   PanelLeftOpen,
+  SlidersHorizontal,
   Users,
   X,
 } from "lucide-react";
@@ -34,6 +36,8 @@ function getPageTitle(pathname: string): string {
   if (pathname.startsWith("/admin/ads/")) return "Edit Iklan";
   if (pathname.startsWith("/admin/ads")) return "Kelola Iklan";
   if (pathname.startsWith("/admin/categories")) return "Kelola Kategori";
+  if (pathname.startsWith("/admin/product-classes")) return "Klasifikasi Produk";
+  if (pathname.startsWith("/admin/price-rules")) return "Pricing Rules";
   if (pathname.startsWith("/admin/yuan-rates")) return "Kurs Yuan";
   if (pathname === "/admin/orders/new") return "Buat Order Baru";
   if (pathname.startsWith("/admin/orders/")) return "Detail Order";
@@ -148,6 +152,20 @@ export default function AdminShell({ user, children }: AdminShellProps) {
           href: "/admin/yuan-rates",
           icon: Coins,
           active: pathname.startsWith("/admin/yuan-rates"),
+          visible: true,
+        },
+        {
+          label: "Klasifikasi Produk",
+          href: "/admin/product-classes",
+          icon: Layers,
+          active: pathname.startsWith("/admin/product-classes"),
+          visible: true,
+        },
+        {
+          label: "Pricing Rules",
+          href: "/admin/price-rules",
+          icon: SlidersHorizontal,
+          active: pathname.startsWith("/admin/price-rules"),
           visible: true,
         },
         {

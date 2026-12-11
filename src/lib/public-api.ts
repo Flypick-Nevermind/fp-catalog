@@ -30,8 +30,11 @@ interface PublicProductOut {
   description?: string;
   source_url?: string;
   price: number;
+  display_price?: number | null;
   category_id?: string | null;
   category_name?: string | null;
+  class_id?: string | null;
+  class_name?: string | null;
   attributes?: PublicAttrItem[];
   status?: "published" | "draft";
   images?: PublicProductImageOut[];
@@ -46,7 +49,7 @@ interface PublicProductListResponse {
   per_page: number;
 }
 
-function mapPublicProduct(
+export function mapPublicProduct(
   item: PublicProductOut,
   categoriesMap?: Map<string, Category>
 ): Product {
@@ -105,8 +108,14 @@ function mapPublicProduct(
     slug: item.slug,
     description: item.description || "",
     source_url: item.source_url || "",
-    price: Number(item.price) || 0,
+    price: Number(item.display_price ?? item.price) || 0,
+    display_price:
+      item.display_price !== undefined && item.display_price !== null
+        ? Number(item.display_price)
+        : null,
     category_id: item.category_id ?? null,
+    class_id: item.class_id ?? null,
+    class_name: item.class_name ?? null,
     attributes,
     status: "published",
     created_at: item.created_at || new Date().toISOString(),
