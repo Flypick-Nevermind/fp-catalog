@@ -30,6 +30,7 @@ import {
   CheckSquare,
   FileSpreadsheet,
   Filter,
+  Layers,
 } from "lucide-react";
 import { Category, PriceRule, Product, ProductClass } from "@/types/database";
 import {
@@ -40,6 +41,7 @@ import {
   duplicateProductAction,
   bulkUpdateProductStatusAction,
   bulkUpdateProductCategoryAction,
+  bulkUpdateProductClassAction,
   bulkDeleteProductsAction,
 } from "@/app/actions/product";
 import AdminExcelMenu from "@/components/molecules/AdminExcelMenu";
@@ -102,6 +104,7 @@ export default function AdminProductTable({
     Record<string, Product>
   >({});
   const [bulkCategoryId, setBulkCategoryId] = useState<string>("");
+  const [bulkClassId, setBulkClassId] = useState<string>("");
   const [isBulkProcessing, setIsBulkProcessing] = useState(false);
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
   const [bulkNotice, setBulkNotice] = useState<string | null>(null);
@@ -727,6 +730,54 @@ export default function AdminProductTable({
     }
   };
 
+  const handleBulkAssignClass = async () => {
+    if (selectedIds.length === 0 || !bulkClassId || isBulkProcessing) return;
+    const targetClassId = bulkClassId === "__NONE__" ? null : bulkClassId;
+    const className =
+      bulkClassId === "__NONE__"
+        ? "Tanpa Class"
+        : classesByIdMap.get(bulkClassId)?.name || "Class baru";
+
+    setIsBulkProcessing(true);
+    try {
+      const res = await bulkUpdateProductClassAction(selectedIds, targetClassId);
+
+      if (!res.success) {
+        toast.error(
+          res.error || "Gagal mengubah klasifikasi produk secara massal."
+        );
+        return;
+      }
+
+      const idSet = new Set(selectedIds);
+      setPageProducts((prev) =>
+        prev.map((p) =>
+          idSet.has(p.id)
+            ? {
+                ...p,
+                class_id: targetClassId,
+                class_name: targetClassId ? className : null,
+                display_price: null,
+              }
+            : p
+        )
+      );
+
+      const msg = `Berhasil menetapkan ${
+        res.data?.updatedCount || selectedIds.length
+      } produk ke klasifikasi "${className}".`;
+      toast.success(msg);
+      showNotice(msg);
+      setBulkClassId("");
+      handleClearSelection();
+      refreshAfterMutation();
+    } catch {
+      toast.error("Gagal terhubung ke server.");
+    } finally {
+      setIsBulkProcessing(false);
+    }
+  };
+
   const handleConfirmBulkDelete = async () => {
     if (selectedIds.length === 0 || isBulkProcessing) return;
     setIsBulkProcessing(true);
@@ -1054,6 +1105,33 @@ export default function AdminProductTable({
                     className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Pindahkan
+                  </button>
+                </div>
+
+                {/* Bulk Assign Class */}
+                <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1">
+                  <Layers className="ml-1.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  <select
+                    value={bulkClassId}
+                    disabled={isBulkProcessing}
+                    onChange={(e) => setBulkClassId(e.target.value)}
+                    className="bg-transparent py-0.5 pr-2 text-xs font-medium text-slate-800 focus:outline-none"
+                  >
+                    <option value="">Atur Class...</option>
+                    {productClasses.map((pc) => (
+                      <option key={pc.id} value={pc.id}>
+                        {pc.name} ({pc.code})
+                      </option>
+                    ))}
+                    <option value="__NONE__">— Tanpa Class —</option>
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!bulkClassId || isBulkProcessing}
+                    onClick={handleBulkAssignClass}
+                    className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Terapkan
                   </button>
                 </div>
 

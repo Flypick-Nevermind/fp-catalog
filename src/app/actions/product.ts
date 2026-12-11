@@ -785,12 +785,10 @@ export async function bulkUpdateProductStatusAction(
   return { success: true, data: { updatedCount } };
 }
 
-/**
- * Memindahkan kategori banyak produk sekaligus.
- */
-export async function bulkUpdateProductCategoryAction(
+async function bulkUpdateProductField(
   productIds: string[],
-  categoryId: string | null
+  payload: Record<string, unknown>,
+  fallbackError: string
 ): Promise<ActionResponse<{ updatedCount: number }>> {
   const session = await getAdminSession();
   if (!session) {
@@ -813,7 +811,7 @@ export async function bulkUpdateProductCategoryAction(
               "Content-Type": "application/json",
               Authorization: `Bearer ${session.accessToken}`,
             },
-            body: JSON.stringify({ category_id: categoryId || "" }),
+            body: JSON.stringify(payload),
             cache: "no-store",
           }
         );
@@ -828,7 +826,7 @@ export async function bulkUpdateProductCategoryAction(
   if (updatedCount === 0) {
     return {
       success: false,
-      error: results[0]?.errorMessage || "Gagal memperbarui kategori produk.",
+      error: results[0]?.errorMessage || fallbackError,
     };
   }
 
@@ -839,6 +837,34 @@ export async function bulkUpdateProductCategoryAction(
   revalidatePath("/catalog");
 
   return { success: true, data: { updatedCount } };
+}
+
+/**
+ * Memindahkan kategori banyak produk sekaligus.
+ */
+export async function bulkUpdateProductCategoryAction(
+  productIds: string[],
+  categoryId: string | null
+): Promise<ActionResponse<{ updatedCount: number }>> {
+  return bulkUpdateProductField(
+    productIds,
+    { category_id: categoryId || "" },
+    "Gagal memperbarui kategori produk."
+  );
+}
+
+/**
+ * Mengubah klasifikasi harga (class) banyak produk sekaligus.
+ */
+export async function bulkUpdateProductClassAction(
+  productIds: string[],
+  classId: string | null
+): Promise<ActionResponse<{ updatedCount: number }>> {
+  return bulkUpdateProductField(
+    productIds,
+    { class_id: classId || "" },
+    "Gagal memperbarui klasifikasi produk."
+  );
 }
 
 /**
