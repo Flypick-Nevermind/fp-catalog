@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { listAdminProductsAction } from "@/app/actions/product";
-import { Category, Product } from "@/types/database";
+import { Category, PriceRule, Product, ProductClass } from "@/types/database";
 import {
   AdminProductFilterOptions,
   filterAdminProducts,
@@ -27,6 +27,8 @@ interface AdminExcelMenuProps {
   filteredTotalCount: number;
   selectedProducts: Product[];
   categories: Category[];
+  productClasses?: ProductClass[];
+  priceRules?: PriceRule[];
   isFiltered: boolean;
   activeFilters: AdminProductFilterOptions;
 }
@@ -37,6 +39,8 @@ export default function AdminExcelMenu({
   filteredTotalCount,
   selectedProducts,
   categories,
+  productClasses = [],
+  priceRules = [],
   isFiltered,
   activeFilters,
 }: AdminExcelMenuProps) {
@@ -77,6 +81,8 @@ export default function AdminExcelMenu({
       if (!fullList) return;
       downloadProductsExcel(fullList, categories, {
         filenamePrefix: "Semua-Produk-Flypick-Catalog",
+        productClasses,
+        priceRules,
       });
       setIsDropdownOpen(false);
     } catch {
@@ -102,6 +108,8 @@ export default function AdminExcelMenu({
 
       downloadProductsExcel(matched, categories, {
         filenamePrefix: "Produk-Filter-Flypick-Catalog",
+        productClasses,
+        priceRules,
       });
       setIsDropdownOpen(false);
     } catch {
@@ -115,6 +123,8 @@ export default function AdminExcelMenu({
     if (selectedProducts.length === 0) return;
     downloadProductsExcel(selectedProducts, categories, {
       filenamePrefix: `Produk-Terpilih-${selectedProducts.length}-Flypick-Catalog`,
+      productClasses,
+      priceRules,
     });
     setIsDropdownOpen(false);
   };
@@ -123,6 +133,8 @@ export default function AdminExcelMenu({
     downloadProductsExcel([], categories, {
       isTemplateOnly: true,
       filenamePrefix: "Template-Upload-Flypick-Catalog",
+      productClasses,
+      priceRules,
     });
     setIsDropdownOpen(false);
   };
@@ -284,6 +296,7 @@ export default function AdminExcelMenu({
       <AdminExcelImportModal
         products={allProducts}
         categories={categories}
+        productClasses={productClasses}
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
         showTrigger={false}

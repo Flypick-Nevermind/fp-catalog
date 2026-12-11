@@ -15,7 +15,7 @@ import {
   Layers,
   ArrowRight,
 } from "lucide-react";
-import { Category, Product } from "@/types/database";
+import { Category, Product, ProductClass } from "@/types/database";
 import {
   parseProductImportFile,
   ParsedProductImportRow,
@@ -30,6 +30,7 @@ import { formatIDR, cn } from "@/lib/utils";
 interface AdminExcelImportModalProps {
   products: Product[];
   categories: Category[];
+  productClasses?: ProductClass[];
   isOpen?: boolean;
   onClose?: () => void;
   showTrigger?: boolean;
@@ -38,6 +39,7 @@ interface AdminExcelImportModalProps {
 export default function AdminExcelImportModal({
   products,
   categories,
+  productClasses = [],
   isOpen: controlledIsOpen,
   onClose: controlledOnClose,
   showTrigger = true,
@@ -147,9 +149,11 @@ export default function AdminExcelImportModal({
 
     const payload: BulkImportProductItem[] = validRows.map((r) => ({
       sourceUrl: r.sourceUrl,
+      sku: r.sku,
       slug: r.slug,
       name: r.name,
       categoryName: r.categoryName,
+      className: r.className,
       status: r.status,
       yuanPrice: r.yuanPrice,
       yuanMultiplier: r.yuanMultiplier,
@@ -298,6 +302,7 @@ export default function AdminExcelImportModal({
                         downloadProductsExcel([], categories, {
                           isTemplateOnly: true,
                           filenamePrefix: "Template-Upload-Flypick-Catalog",
+                          productClasses,
                         })
                       }
                       className="inline-flex items-center gap-1.5 font-bold text-sky-700 hover:text-sky-900 underline underline-offset-2 shrink-0"
@@ -381,6 +386,7 @@ export default function AdminExcelImportModal({
                             <th className="py-2.5 px-3 text-center">Tipe</th>
                             <th className="py-2.5 px-3">Nama Produk</th>
                             <th className="py-2.5 px-3">Kategori</th>
+                            <th className="py-2.5 px-3">Class</th>
                             <th className="py-2.5 px-3">Harga Jual (Rp)</th>
                             <th className="py-2.5 px-3">Status</th>
                           </tr>
@@ -439,6 +445,13 @@ export default function AdminExcelImportModal({
                                   {row.categoryName || (
                                     <span className="italic text-slate-400">
                                       Tanpa Kategori
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 px-3 whitespace-nowrap text-slate-600">
+                                  {row.className || (
+                                    <span className="italic text-slate-400">
+                                      —
                                     </span>
                                   )}
                                 </td>

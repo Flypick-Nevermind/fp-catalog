@@ -7,12 +7,13 @@ import {
 export interface AdminProductFilterOptions {
   statusFilter: "all" | "published" | "draft";
   categoryFilter: string;
+  classFilter?: string;
   searchQuery: string;
 }
 
 /**
  * Filter produk admin secara konsisten (status, kategori inklusif / tanpa kategori,
- * serta pencarian nama, slug, SKU, dan label kategori).
+ * klasifikasi harga / tanpa class, serta pencarian nama, slug, SKU, dan label kategori).
  */
 export function filterAdminProducts(
   products: Product[],
@@ -20,6 +21,7 @@ export function filterAdminProducts(
   options: AdminProductFilterOptions
 ): Product[] {
   const q = options.searchQuery.trim().toLowerCase();
+  const classFilter = options.classFilter ?? "all";
   const inclusiveIds =
     options.categoryFilter !== "all" &&
     options.categoryFilter !== "uncategorized"
@@ -35,6 +37,12 @@ export function filterAdminProducts(
       if (p.category_id) return false;
     } else if (options.categoryFilter !== "all") {
       if (!p.category_id || !inclusiveIds?.has(p.category_id)) return false;
+    }
+
+    if (classFilter === "unclassified") {
+      if (p.class_id) return false;
+    } else if (classFilter !== "all") {
+      if (p.class_id !== classFilter) return false;
     }
 
     if (!q) return true;

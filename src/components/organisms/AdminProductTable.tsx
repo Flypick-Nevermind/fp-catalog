@@ -62,6 +62,7 @@ interface SavedTableState {
   pageSize: number;
   statusFilter: StatusFilter;
   categoryFilter?: string;
+  classFilter?: string;
   searchQuery: string;
 }
 
@@ -115,6 +116,7 @@ export default function AdminProductTable({
   // State Filter Status, Kategori, Pencarian & Pagination (default statis agar cocok dengan SSR; dipulihkan di useEffect)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [classFilter, setClassFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [pageSize, setPageSize] = useState<number>(10);
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -150,6 +152,9 @@ export default function AdminProductTable({
         if (typeof parsed.categoryFilter === "string" && parsed.categoryFilter) {
           setCategoryFilter(parsed.categoryFilter);
         }
+        if (typeof parsed.classFilter === "string" && parsed.classFilter) {
+          setClassFilter(parsed.classFilter);
+        }
         if (typeof parsed.searchQuery === "string") {
           setSearchQuery(parsed.searchQuery);
         }
@@ -176,6 +181,7 @@ export default function AdminProductTable({
         pageSize,
         statusFilter,
         categoryFilter,
+        classFilter,
         searchQuery,
       };
       sessionStorage.setItem(
@@ -191,6 +197,7 @@ export default function AdminProductTable({
     pageSize,
     statusFilter,
     categoryFilter,
+    classFilter,
     searchQuery,
   ]);
 
@@ -206,6 +213,18 @@ export default function AdminProductTable({
     }
   }, [categoryFilter, categories]);
 
+  // Reset filter class jika class yang dipilih sudah dihapus
+  useEffect(() => {
+    if (
+      classFilter !== "all" &&
+      classFilter !== "unclassified" &&
+      productClasses.length > 0 &&
+      !productClasses.some((pc) => pc.id === classFilter)
+    ) {
+      setClassFilter("all");
+    }
+  }, [classFilter, productClasses]);
+
   const totalProducts = totalProductsCount ?? serverTotalItems;
   const publishedCount =
     publishedProductsCount ??
@@ -218,25 +237,22 @@ export default function AdminProductTable({
     const reqId = ++requestIdRef.current;
     setIsLoadingPage(true);
     try {
-      if (categoryFilter === "uncategorized") {
+      if (categoryFilter === "uncategorized" || classFilter !== "all") {
         const allRes = await listAdminProductsAction(categories);
         if (reqId !== requestIdRef.current) return;
         if (!allRes.success || !allRes.data) {
-          toast.error(allRes.error || "Gagal memuat produk tanpa kategori.");
+          toast.error(allRes.error || "Gagal memuat produk untuk filter aktif.");
           return;
         }
-        const uncategorizedList = filterAdminProducts(
-          allRes.data,
-          categories,
-          {
-            statusFilter,
-            categoryFilter: "uncategorized",
-            searchQuery,
-          }
-        );
+        const filteredList = filterAdminProducts(allRes.data, categories, {
+          statusFilter,
+          categoryFilter,
+          classFilter,
+          searchQuery,
+        });
         const offset = (currentPage - 1) * pageSize;
-        setPageProducts(uncategorizedList.slice(offset, offset + pageSize));
-        setServerTotalItems(uncategorizedList.length);
+        setPageProducts(filteredList.slice(offset, offset + pageSize));
+        setServerTotalItems(filteredList.length);
         return;
       }
 
@@ -268,6 +284,7 @@ export default function AdminProductTable({
     pageSize,
     statusFilter,
     categoryFilter,
+    classFilter,
     searchQuery,
     categories,
   ]);
@@ -281,6 +298,7 @@ export default function AdminProductTable({
         pageSize === 10 &&
         statusFilter === "all" &&
         categoryFilter === "all" &&
+        classFilter === "all" &&
         !searchQuery.trim()
       ) {
         return;
@@ -299,6 +317,7 @@ export default function AdminProductTable({
     pageSize,
     statusFilter,
     categoryFilter,
+    classFilter,
     searchQuery,
     fetchCurrentPage,
   ]);
@@ -309,6 +328,7 @@ export default function AdminProductTable({
       pageSize === 10 &&
       statusFilter === "all" &&
       categoryFilter === "all" &&
+      classFilter === "all" &&
       !searchQuery.trim()
     ) {
       setPageProducts(products);
@@ -323,6 +343,7 @@ export default function AdminProductTable({
     pageSize,
     statusFilter,
     categoryFilter,
+    classFilter,
     searchQuery,
   ]);
 
@@ -342,6 +363,12 @@ export default function AdminProductTable({
     if (categoryFilter === "uncategorized") return "Tanpa Kategori";
     return getCategoryPathLabel(categories, categoryFilter, "Kategori");
   }, [categoryFilter, categories]);
+
+  const selectedClassLabel = useMemo(() => {
+    if (classFilter === "all") return null;
+    if (classFilter === "unclassified") return "Tanpa Class";
+    return classesByIdMap.get(classFilter)?.name ?? "Class";
+  }, [classFilter, classesByIdMap]);
 
   // Hitung total halaman berdasarkan total dari backend (per-page)
   const totalItems = serverTotalItems;
@@ -419,6 +446,14 @@ export default function AdminProductTable({
     setCurrentPage(1);
   };
 
+  const handleClassFilterChange = (nextClass: string) => {
+    if (nextClass === classFilter) return;
+    setPageProducts([]);
+    setIsLoadingPage(true);
+    setClassFilter(nextClass);
+    setCurrentPage(1);
+  };
+
   const handlePageSizeChange = (nextSize: number) => {
     if (nextSize === pageSize) return;
     setPageProducts([]);
@@ -432,6 +467,7 @@ export default function AdminProductTable({
     setIsLoadingPage(true);
     setStatusFilter("all");
     setCategoryFilter("all");
+    setClassFilter("all");
     setSearchQuery("");
     setCurrentPage(1);
   };
@@ -476,6 +512,7 @@ export default function AdminProductTable({
       pageSize === 10 &&
       statusFilter === "all" &&
       categoryFilter === "all" &&
+      classFilter === "all" &&
       !searchQuery.trim();
     if (!isDefaultPageOne) {
       void fetchCurrentPage();
@@ -952,6 +989,19 @@ export default function AdminProductTable({
                 </button>
               </span>
             )}
+            {selectedClassLabel && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-200/80 px-2.5 py-0.5 text-xs font-semibold text-slate-800">
+                Class: {selectedClassLabel}
+                <button
+                  type="button"
+                  onClick={() => handleClassFilterChange("all")}
+                  className="ml-0.5 rounded-full p-0.5 hover:bg-black/10"
+                  title="Hapus filter class"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
           </div>
           <p className="text-xs text-slate-500">
             Kelola informasi produk, klik badge status untuk ubah cepat, atau
@@ -966,14 +1016,18 @@ export default function AdminProductTable({
             filteredTotalCount={totalItems}
             selectedProducts={selectedProducts}
             categories={categories}
+            productClasses={productClasses}
+            priceRules={priceRules}
             isFiltered={
               statusFilter !== "all" ||
               categoryFilter !== "all" ||
+              classFilter !== "all" ||
               Boolean(searchQuery.trim())
             }
             activeFilters={{
               statusFilter,
               categoryFilter,
+              classFilter,
               searchQuery,
             }}
           />
@@ -1139,6 +1193,8 @@ export default function AdminProductTable({
                   onClick={() => {
                     downloadProductsExcel(selectedProducts, categories, {
                       filenamePrefix: `Produk-Terpilih-${selectedProducts.length}-Flypick-Catalog`,
+                      productClasses,
+                      priceRules,
                     });
                   }}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 shadow-2xs transition hover:bg-emerald-50 disabled:opacity-50"
@@ -1163,8 +1219,8 @@ export default function AdminProductTable({
 
           {/* Toolbar Atas Tabel: Pencarian Cepat, Filter Kategori & Pilihan Jumlah Baris */}
           <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/50 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center flex-1">
-              <div className="relative w-full sm:max-w-xs">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center flex-1">
+              <div className="relative w-full sm:min-w-[200px] sm:max-w-xs">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
@@ -1211,11 +1267,31 @@ export default function AdminProductTable({
                   />
                 </select>
               </div>
+
+              {/* Filter Per Class */}
+              <div className="relative w-full sm:w-auto sm:min-w-[190px]">
+                <Layers className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                <select
+                  value={classFilter}
+                  onChange={(e) => handleClassFilterChange(e.target.value)}
+                  aria-label="Filter berdasarkan class"
+                  className="w-full cursor-pointer rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-8 text-xs font-semibold text-slate-800 transition hover:border-slate-300 focus:border-slate-900 focus:outline-none"
+                >
+                  <option value="all">Semua Class</option>
+                  <option value="unclassified">Tanpa Class</option>
+                  {productClasses.map((pc) => (
+                    <option key={pc.id} value={pc.id}>
+                      {pc.name} ({pc.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-600">
               {(statusFilter !== "all" ||
                 categoryFilter !== "all" ||
+                classFilter !== "all" ||
                 searchQuery.trim() !== "") && (
                 <span className="text-[11px] font-medium text-slate-500">
                   Hasil:{" "}
@@ -1297,12 +1373,16 @@ export default function AdminProductTable({
                             {selectedCategoryLabel
                               ? `dalam kategori "${selectedCategoryLabel}" `
                               : ""}
+                            {selectedClassLabel
+                              ? `pada class "${selectedClassLabel}" `
+                              : ""}
                             {searchQuery
                               ? `yang cocok dengan pencarian "${searchQuery}".`
                               : "yang sesuai filter saat ini."}
                           </span>
                           {(statusFilter !== "all" ||
                             categoryFilter !== "all" ||
+                            classFilter !== "all" ||
                             searchQuery) && (
                             <button
                               type="button"

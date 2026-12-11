@@ -8,6 +8,7 @@ import {
   createCategoryAction,
   listAdminCategoriesAction,
 } from "@/app/actions/categories";
+import { listAdminProductClassesAction } from "@/app/actions/product-classes";
 import { Category, Product, ProductAttribute, ProductStatus } from "@/types/database";
 import { getPublicAttributes } from "@/lib/jastip-calc";
 import { PRODUCT_SKU_MAX_LENGTH } from "@/constants/product";
@@ -904,6 +905,7 @@ export interface BulkImportProductItem {
   slug?: string;
   name: string;
   categoryName?: string;
+  className?: string;
   status?: "published" | "draft";
   yuanPrice?: number;
   yuanMultiplier?: number;
@@ -937,8 +939,9 @@ export async function bulkImportProductsAction(
     return { success: false, error: "Tidak ada baris produk untuk diimpor." };
   }
 
-  const [categoriesRes, productsRes] = await Promise.all([
+  const [categoriesRes, classesRes, productsRes] = await Promise.all([
     listAdminCategoriesAction(),
+    listAdminProductClassesAction(),
     listAdminProductsAction(),
   ]);
 
@@ -946,6 +949,12 @@ export async function bulkImportProductsAction(
   const categoryMap = new Map<string, string>();
   for (const cat of categoriesList) {
     categoryMap.set(cat.name.trim().toLowerCase(), cat.id);
+  }
+
+  const classMap = new Map<string, string>();
+  for (const pc of classesRes.data || []) {
+    classMap.set(pc.code.trim().toLowerCase(), pc.id);
+    classMap.set(pc.name.trim().toLowerCase(), pc.id);
   }
 
   const existingBySlug = new Map<string, Product>();
@@ -1022,6 +1031,19 @@ export async function bulkImportProductsAction(
     }
     if (categoryId) {
       body.category_id = categoryId;
+    }
+
+    const rawClassName = (row.className || "").trim();
+    if (rawClassName) {
+      const matchedClassId = classMap.get(rawClassName.toLowerCase());
+      if (!matchedClassId) {
+        skippedCount++;
+        errors.push(
+          `Baris ${rowNum} (${trimmedName}): Klasifikasi "${rawClassName}" tidak ditemukan.`
+        );
+        continue;
+      }
+      body.class_id = matchedClassId;
     }
 
     try {
