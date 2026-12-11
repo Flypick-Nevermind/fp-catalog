@@ -38,6 +38,14 @@ const storeName = process.env.NEXT_PUBLIC_STORE_NAME || "FLYPICK";
 const whatsappNumber = (
   process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "6281234567890"
 ).replace(/\D/g, "");
+const instagramUrl =
+  process.env.NEXT_PUBLIC_INSTAGRAM_URL ||
+  "https://www.instagram.com/flypick.id/";
+const tiktokUrl =
+  process.env.NEXT_PUBLIC_TIKTOK_URL || "https://www.tiktok.com/@flypick.id";
+const shopeeUrl =
+  process.env.NEXT_PUBLIC_SHOPEE_URL ||
+  "https://s.shopee.co.id/9KkISgH23q?share_channel_code=1";
 
 export const metadata: Metadata = {
   title: `${storeName} — WE FLY. YOU PICK.`,
@@ -167,24 +175,74 @@ export default async function HomePage() {
             </Link>
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <ThemeToggleButton />
             <a
-              href={waConsultUrl}
+              href={instagramUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden items-center gap-1.5 rounded-xl border border-[#2323FF]/25 bg-white px-3.5 py-2 text-xs font-bold text-[#2323FF] transition hover:border-[#2323FF] hover:bg-[#2323FF]/5 dark:border-[#00F0FF]/30 dark:bg-slate-900 dark:text-[#00F0FF] dark:hover:border-[#00F0FF] sm:inline-flex"
+              aria-label="Instagram"
+              title="Instagram"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 transition hover:border-pink-400 hover:bg-pink-50 hover:text-pink-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-pink-500/60 dark:hover:bg-pink-950/30 dark:hover:text-pink-400 sm:px-3"
             >
-              <MessageCircle className="h-3.5 w-3.5" />
-              <span>WhatsApp</span>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-3.5 w-3.5 shrink-0"
+                aria-hidden="true"
+              >
+                <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+              </svg>
+              <span className="hidden sm:inline">Instagram</span>
             </a>
-            <Link
-              href="/catalog"
-              className="group inline-flex items-center gap-1.5 rounded-xl bg-[#2323FF] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#1919CC]"
+            <a
+              href={tiktokUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="TikTok"
+              title="TikTok"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 transition hover:border-slate-900 hover:bg-slate-100 hover:text-slate-950 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-[#00F0FF]/60 dark:hover:bg-slate-800 dark:hover:text-[#00F0FF] sm:px-3"
             >
-              <span>Buka Katalog</span>
-              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
-            </Link>
+              <svg
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                className="h-3.5 w-3.5 shrink-0"
+                aria-hidden="true"
+              >
+                <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+              </svg>
+              <span className="hidden sm:inline">TikTok</span>
+            </a>
+            <a
+              href={shopeeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Shopee"
+              title="Shopee"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 transition hover:border-[#EE4D2D] hover:bg-[#EE4D2D]/10 hover:text-[#EE4D2D] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-[#EE4D2D]/70 dark:hover:bg-[#EE4D2D]/15 dark:hover:text-[#FF6A4C] sm:px-3"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-3.5 w-3.5 shrink-0"
+                aria-hidden="true"
+              >
+                <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                <path d="M3 6h18" />
+                <path d="M16 10a4 4 0 0 1-8 0" />
+              </svg>
+              <span className="hidden sm:inline">Shopee</span>
+            </a>
           </div>
         </div>
       </header>
@@ -621,48 +679,6 @@ export default async function HomePage() {
             </SpotlightCard>
           </Reveal>
         </div>
-      </section>
-
-      {/* Final CTA Banner */}
-      <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
-        <Reveal direction="scale">
-          <div className="relative overflow-hidden rounded-3xl bg-[#2323FF] px-6 py-12 text-center text-white shadow-xl sm:px-12 sm:py-16">
-            <div
-              aria-hidden="true"
-              className="animate-float-orb pointer-events-none absolute -bottom-24 right-0 h-72 w-72 rounded-full bg-[#00F0FF]/30 blur-3xl"
-            />
-            <div className="relative mx-auto max-w-2xl">
-              <span className="inline-block rounded-full bg-white/15 px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-[#00F0FF]">
-                WE FLY. YOU PICK.
-              </span>
-              <h2 className="mt-4 text-2xl font-black tracking-tight sm:text-4xl">
-                Siap Temukan Produk Pilihan Anda?
-              </h2>
-              <p className="mt-3 text-sm text-white/80">
-                Buka katalog lengkap {storeName} sekarang, simpan produk favorit
-                Anda, dan kirim daftar titipan langsung ke WhatsApp tim kami.
-              </p>
-              <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <Link
-                  href="/catalog"
-                  className="group inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#00F0FF] px-6 py-3.5 text-sm font-extrabold text-[#0E0F12] shadow-lg transition hover:-translate-y-0.5 hover:bg-[#4FF5FF] sm:w-auto"
-                >
-                  <span>Buka Katalog Produk</span>
-                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
-                </Link>
-                <a
-                  href={waConsultUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-white/30 bg-[#0E0F12] px-6 py-3.5 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-[#191B22] sm:w-auto"
-                >
-                  <MessageCircle className="h-4 w-4 text-[#00F0FF]" />
-                  <span>Chat Admin WhatsApp</span>
-                </a>
-              </div>
-            </div>
-          </div>
-        </Reveal>
       </section>
 
       {/* Footer */}
