@@ -48,7 +48,10 @@ import AdminExcelMenu from "@/components/molecules/AdminExcelMenu";
 import CategorySelectOptions from "@/components/atoms/CategorySelectOptions";
 import { getCategoryPathLabel } from "@/lib/category-utils";
 import { filterAdminProducts } from "@/lib/admin-product-utils";
-import { resolveProductMarkupPrice } from "@/lib/price-rules-utils";
+import {
+  buildActiveRulesByClassMap,
+  resolveProductMarkupPrice,
+} from "@/lib/price-rules-utils";
 import { downloadProductsExcel } from "@/lib/excel";
 import { formatIDR, cn } from "@/lib/utils";
 
@@ -126,16 +129,10 @@ export default function AdminProductTable({
     [productClasses]
   );
 
-  const rulesByClassMap = useMemo(() => {
-    const map = new Map<string, PriceRule[]>();
-    for (const rule of priceRules) {
-      if (!rule.enabled) continue;
-      const list = map.get(rule.class_id);
-      if (list) list.push(rule);
-      else map.set(rule.class_id, [rule]);
-    }
-    return map;
-  }, [priceRules]);
+  const rulesByClassMap = useMemo(
+    () => buildActiveRulesByClassMap(priceRules),
+    [priceRules]
+  );
 
   // Pulihkan state filter & pagination dari sessionStorage setelah hydration selesai
   useEffect(() => {

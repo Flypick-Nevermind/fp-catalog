@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { unstable_noStore as noStore } from "next/cache";
 import { ArrowLeft } from "lucide-react";
 import { listAdminCategoriesAction } from "@/app/actions/categories";
+import { listAdminPriceRulesAction } from "@/app/actions/price-rules";
 import { listAdminProductClassesAction } from "@/app/actions/product-classes";
 import { getAdminProductByIdAction } from "@/app/actions/product";
 import ProductForm from "@/components/organisms/ProductForm";
@@ -21,13 +22,15 @@ export default async function EditProductPage({
   params,
 }: EditProductPageProps) {
   noStore();
-  const [categoriesRes, classesRes, productRes] = await Promise.all([
+  const [categoriesRes, classesRes, rulesRes, productRes] = await Promise.all([
     listAdminCategoriesAction(),
     listAdminProductClassesAction(),
+    listAdminPriceRulesAction({ enabled: true }),
     getAdminProductByIdAction(params.id),
   ]);
   const categories = categoriesRes.data || [];
   const productClasses = classesRes.data || [];
+  const priceRules = rulesRes.data || [];
   if (!productRes.success || !productRes.data) {
     notFound();
   }
@@ -63,6 +66,7 @@ export default async function EditProductPage({
         initialData={product}
         categories={categories}
         productClasses={productClasses}
+        priceRules={priceRules}
       />
     </div>
   );

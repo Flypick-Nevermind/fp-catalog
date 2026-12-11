@@ -3,9 +3,10 @@ import Link from "next/link";
 import { unstable_noStore as noStore } from "next/cache";
 import { ArrowLeft } from "lucide-react";
 import { listAdminCategoriesAction } from "@/app/actions/categories";
+import { listAdminPriceRulesAction } from "@/app/actions/price-rules";
 import { listAdminProductClassesAction } from "@/app/actions/product-classes";
 import ProductForm from "@/components/organisms/ProductForm";
-import { Category, ProductClass } from "@/types/database";
+import { Category, PriceRule, ProductClass } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -14,17 +15,21 @@ export default async function NewProductPage() {
   noStore();
   let categories: Category[] = [];
   let productClasses: ProductClass[] = [];
+  let priceRules: PriceRule[] = [];
 
   try {
-    const [categoriesRes, classesRes] = await Promise.all([
+    const [categoriesRes, classesRes, rulesRes] = await Promise.all([
       listAdminCategoriesAction(),
       listAdminProductClassesAction(),
+      listAdminPriceRulesAction({ enabled: true }),
     ]);
     categories = categoriesRes.data || [];
     productClasses = classesRes.data || [];
+    priceRules = rulesRes.data || [];
   } catch {
     categories = [];
     productClasses = [];
+    priceRules = [];
   }
 
   return (
@@ -44,7 +49,11 @@ export default async function NewProductPage() {
         </div>
       </div>
 
-      <ProductForm categories={categories} productClasses={productClasses} />
+      <ProductForm
+        categories={categories}
+        productClasses={productClasses}
+        priceRules={priceRules}
+      />
     </div>
   );
 }
