@@ -23,6 +23,35 @@ export interface ProductImage {
 
 export type ProductStatus = "published" | "draft";
 
+export interface ProductClass {
+  id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  product_count?: number;
+  rule_count?: number;
+  created_at?: string;
+}
+
+export type PriceRuleFormulaType = "floor" | "add_flat" | "add_percent";
+
+export interface PriceRule {
+  id: string;
+  class_id: string;
+  name: string;
+  price_min: number | null;
+  price_max: number | null;
+  formula_type: PriceRuleFormulaType;
+  value: number;
+  enabled: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ProductClassDetail extends ProductClass {
+  rules?: PriceRule[];
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -31,12 +60,15 @@ export interface Product {
   description: string;
   source_url?: string | null;
   price: number;
+  display_price?: number | null;
   actual_weight_grams?: number | null;
   weight_grams?: number | null;
   yuan_price?: number | null;
   yuan_multiplier?: number | null;
   rate_per_kg?: number | null;
   category_id: string | null;
+  class_id?: string | null;
+  class_name?: string | null;
   attributes: ProductAttribute[];
   status: ProductStatus;
   created_at: string;

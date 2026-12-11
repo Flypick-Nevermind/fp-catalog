@@ -39,14 +39,18 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
 - **Dashboard (`/admin`):** Ringkasan KPI live (**Total Produk** tayang/draft, **Order Aktif**, **PO Batch Aktif**, **Kurs Yuan Aktif**), preview banner PO batch terdekat, tombol aksi cepat (**Buat Order**, **Tambah Produk**), dan tabel **5 Order Aktif Terbaru**.
 - **Sidebar Terstruktur & Loading Skeleton:** Navigasi dikelompokkan berdasarkan alur kerja (**Utama**, **Katalog**, **Transaksi & PO**, **Pengaturan**), serta seluruh rute `/admin/*` dilengkapi `loading.tsx` skeleton sesuai layout halaman.
 - **Kelola Produk (`/admin/products`):**
-  - Kartu filter status interaktif (**Total Produk**, **Produk Aktif / Published**, **Produk Draft**) dengan pagination, pencarian, dan filter kategori.
-  - Aksi satuan & massal (*bulk*): ubah status `published`/`draft`, duplikasi produk, dan hapus produk.
-  - Ekspor & impor Excel (`AdminExcelMenu.tsx`, `AdminExcelImportModal.tsx`).
+  - Kartu filter status interaktif (**Total Produk**, **Produk Aktif / Published**, **Produk Draft**) dengan pagination, pencarian, filter kategori, dan filter **Klasifikasi Harga (Class)** (termasuk opsi `Tanpa Class`).
+  - Kolom **Harga Base** & **Harga Markup** (hasil pricing rules atau simulasi rule aktif) tampil berdampingan.
+  - Aksi satuan & massal (*bulk*): ubah status `published`/`draft`, pindah kategori, **atur klasifikasi harga (`class_id`)**, duplikasi produk, dan hapus produk.
+  - Ekspor & impor Excel (`AdminExcelMenu.tsx`, `AdminExcelImportModal.tsx`) dengan dukungan kolom **Klasifikasi (Class)** dan **Harga Markup (Rp)**.
 - **Form Produk (`/admin/products/new` & `/admin/products/[id]`):**
   - Input **Harga Jual Final (CNY)** dan **Harga Jual Final (IDR)** yang saling mengunci (*mutually exclusive*): mengisi CNY otomatis menghitung estimasi IDR menggunakan kurs aktif dari `GET /public/yuan-rates/active`, dan sebaliknya.
+  - Pilihan **Klasifikasi Harga (Class)** dengan **Estimasi Harga Tampil (Markup)** secara live sebelum menyimpan.
   - Auto-slug generator, pembuatan kategori cepat, dan **Dynamic Specification Builder** (`Key` – `Value`).
   - Multi-upload foto dengan kompresi WebP di sisi client (`browser-image-compression`) dan pengaturan foto utama (`is_primary`).
 - **Kelola Kategori (`/admin/categories`):** Tambah, rename, dan hapus kategori maupun subkategori 2-level.
+- **Klasifikasi Produk (`/admin/product-classes`):** Kelola klasifikasi harga produk (`code`, `name`, `description`) serta jumlah produk & rule terkait.
+- **Pricing Rules (`/admin/price-rules`):** Atur aturan markup/harga minimum (`floor`, `add_flat`, `add_percent`) per klasifikasi berdasarkan band harga base IDR lengkap dengan deteksi overlap band dan panel **Live Simulation**.
 - **Kelola Kurs Yuan (`/admin/yuan-rates`):** Atur kurs aktif `1 CNY → IDR` beserta riwayat perubahan kurs.
 - **Kelola Iklan (`/admin/ads`):**
   - Daftar iklan banner dengan filter status (`Semua`, `Published`, `Draft`), informasi periode tayang, estimasi total billing, porsi rotasi harian, dan modal statistik 31 hari (`Impressions`, `Clicks`, `Shares`, `CTR`, serta breakdown harian).
@@ -103,6 +107,7 @@ fp-catalog/
     │   ├── visitor-id.ts                   # Pengelola first-party cookie `fp_visitor` (UUID v4)
     │   ├── category-utils.ts               # Utilitas tree kategori 2-level
     │   ├── admin-product-utils.ts          # Utilitas filter produk admin konsisten
+    │   ├── price-rules-utils.ts            # Simulasi, deteksi overlap, validasi & resolusi markup pricing rules
     │   ├── order-utils.ts                  # Utilitas status order, kalkulasi reversal & validasi URL
     │   ├── jastip-calc.ts                  # Utilitas kalkulasi harga & berat jastip
     │   ├── excel.ts                        # Utilitas ekspor/impor Excel
@@ -123,7 +128,7 @@ fp-catalog/
         │   ├── orders/track/               # Proxy same-origin & sanitasi untuk /public/orders/track
         │   ├── po-batches/next/            # Proxy same-origin untuk /public/po-batches/next
         │   └── products/                   # Proxy same-origin untuk /public/products
-        ├── actions/                        # Server Actions (auth, product, ads, categories, users, yuan-rates, orders, order-statuses, po-batches)
+        ├── actions/                        # Server Actions (auth, product, product-classes, price-rules, ads, categories, users, yuan-rates, orders, order-statuses, po-batches)
         └── admin/
             ├── page.tsx                    # Dashboard Admin (/admin)
             ├── login/page.tsx              # Login Admin (/admin/login)
@@ -138,6 +143,8 @@ fp-catalog/
             │   ├── new/page.tsx            # Buat Iklan (/admin/ads/new)
             │   └── [id]/page.tsx           # Edit Iklan (/admin/ads/[id])
             ├── categories/page.tsx         # Kelola Kategori (/admin/categories)
+            ├── product-classes/page.tsx    # Kelola Klasifikasi Produk (/admin/product-classes)
+            ├── price-rules/page.tsx        # Kelola Pricing Rules & Live Simulation (/admin/price-rules)
             ├── yuan-rates/page.tsx         # Kelola Kurs Yuan (/admin/yuan-rates)
             ├── users/page.tsx              # Kelola Admin (/admin/users)
             └── products/
