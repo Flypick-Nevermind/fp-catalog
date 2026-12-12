@@ -604,6 +604,15 @@ export default function PublicOrderTracker({
             </div>
           </div>
         )}
+
+        <div className="pt-2 text-center text-xs text-slate-400 dark:text-slate-500">
+          <Link
+            href="/tnc"
+            className="font-medium underline underline-offset-4 hover:text-slate-700 dark:hover:text-slate-300"
+          >
+            Lihat Syarat &amp; Ketentuan Layanan
+          </Link>
+        </div>
       </main>
     </div>
   );

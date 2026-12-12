@@ -1,13 +1,29 @@
 import React from "react";
 import CatalogClient from "@/components/organisms/CatalogClient";
+import CatalogComingSoon from "@/components/organisms/CatalogComingSoon";
+import {
+  getCatalogLaunchEnv,
+  isCatalogPreLaunch,
+  resolveCatalogLaunchConfig,
+} from "@/lib/catalog-launch";
 import {
   fetchPublicCategories,
   fetchPublicProductsPaged,
 } from "@/lib/public-api";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export default async function CatalogPage() {
+  const launchEnv = getCatalogLaunchEnv();
+  const launchConfig = resolveCatalogLaunchConfig(launchEnv);
+
+  if (
+    isCatalogPreLaunch(Date.now(), launchEnv) &&
+    launchConfig.launchAtMs !== null
+  ) {
+    return <CatalogComingSoon launchAtMs={launchConfig.launchAtMs} />;
+  }
+
   const [categories, firstPage] = await Promise.all([
     fetchPublicCategories(),
     fetchPublicProductsPaged({ page: 1, perPage: 20 }),

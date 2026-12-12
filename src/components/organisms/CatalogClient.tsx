@@ -2073,6 +2073,12 @@ export default function CatalogClient({
                 Konsultasi Cepat via WA
               </span>
               <Link
+                href="/tnc"
+                className="font-semibold text-slate-700 underline-offset-4 hover:text-slate-900 hover:underline"
+              >
+                Syarat &amp; Ketentuan
+              </Link>
+              <Link
                 href="/"
                 className="font-semibold text-slate-700 underline-offset-4 hover:text-slate-900 hover:underline"
               >

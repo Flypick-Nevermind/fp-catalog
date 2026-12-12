@@ -25,6 +25,8 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
   - Customer dapat melacak status order tanpa login menggunakan **Kode Order** (atau UUID, mendukung pre-fill `?code=...`) + **4 digit terakhir nomor HP/WA**.
   - Menampilkan ringkasan tagihan, badge status & **PO Batch**, nama PIC, `OrderTimeline` (riwayat status snapshot), daftar item (termasuk baris reversal), daftar biaya external, serta tombol bantuan WhatsApp.
   - Proxy same-origin `/api/public/orders/track` menyaring field internal (`id`, `batch_id`, `pic_id`, `customer_phone`, `actor_id/name/email`) dan mengirim `Cache-Control: no-store, private`.
+- **Halaman Syarat & Ketentuan (`/tnc`):**
+  - Menampilkan kategori kebijakan aktif (`Kebijakan Refund`, `Kebijakan Pengiriman`, dll.) beserta poin-poin ketentuannya secara terstruktur dari `GET /public/tnc` lengkap dengan tautan dari footer landing, katalog, pelacakan order, dan detail produk.
 - **Sistem Iklan Banner & Detail Iklan (`/ads/[id]`):**
   - Hero banner slider otomatis di `/catalog` dan `/product/[slug]` (`AdBannerSlider.tsx`) dengan rasio konsisten **4:1** (`1600 × 400 px`) menampilkan hingga 3 slot iklan aktif dengan rotasi berbobot berdasarkan `daily_budget`.
   - Tracking event otomatis: `impression` via `IntersectionObserver` (1× saat terlihat), `click` sebelum navigasi ke detail, dan `share` pada halaman detail `/ads/[id]` (`AdDetailShareButton.tsx`) menggunakan first-party cookie `fp_visitor`.
@@ -62,6 +64,7 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
   - Detail & siklus hidup order: tombol **Salin Link Tracking** (`/track?code=...`), edit info non-keuangan (termasuk ubah/lepas **PO Batch**), tambah item/biaya external baru, **Reversal** (koreksi pengurangan append-only), update status dengan timeline snapshot, dan **Void Order** (`superadmin`).
 - **Jadwal PO (`/admin/po-batches`):** Kelola daftar jadwal PO batch (Tambah, Edit dengan timestamp WIB eksplisit `+07:00`, Hapus), filter tab `Semua` / `Aktif` / `Selesai` dengan skeleton refetch, dan preview langsung banner publik.
 - **Status Order (`/admin/order-statuses`, khusus `superadmin`):** Tambah status baru ke pool (`code` + `name`), atur urutan via drag & drop, inline rename label, dan tetapkan status default awal.
+- **Syarat & Ketentuan (`/admin/tnc`, khusus `superadmin`):** Kelola tipe & butir TnC (tambah, edit, toggle aktif/nonaktif `enabled`, atur `sort_order`, hapus) serta tab **Riwayat Audit** (`GET /admin/tnc/audit`).
 
 ---
 
@@ -103,7 +106,10 @@ fp-catalog/
     │   ├── public-api.ts                   # Fetch data publik (produk, kategori, kurs yuan aktif)
     │   ├── public-ads.ts                   # Fetch slot/detail iklan & tracking event publik
     │   ├── public-orders.ts                # Helper validasi, sanitasi & fetch tracking order publik
-    │   ├── po-batch.ts                     # Helper countdown, fase, format WIB & fetch PO batch publik
+    │   ├── po-batch.ts                       # Helper countdown, fase, format WIB & fetch PO batch publik
+    │   ├── catalog-launch.ts                 # Helper jadwal pre-launch / Coming Soon halaman /catalog
+    │   ├── public-tnc.ts                     # Fetch publik Syarat & Ketentuan (/public/tnc)
+    │   ├── tnc-utils.ts                      # Normalisasi, sorting & validasi tipe/item TnC
     │   ├── visitor-id.ts                   # Pengelola first-party cookie `fp_visitor` (UUID v4)
     │   ├── category-utils.ts               # Utilitas tree kategori 2-level
     │   ├── admin-product-utils.ts          # Utilitas filter produk admin konsisten
@@ -120,6 +126,7 @@ fp-catalog/
         ├── page.tsx                        # Landing page (/)
         ├── catalog/page.tsx                # Katalog publik (/catalog)
         ├── track/page.tsx                  # Tracking order publik (/track)
+        ├── tnc/page.tsx                    # Syarat & Ketentuan publik (/tnc)
         ├── offline/page.tsx                # Halaman fallback offline PWA (/offline)
         ├── product/[slug]/page.tsx         # Detail produk (/product/[slug])
         ├── ads/[id]/page.tsx               # Halaman detail iklan publik (/ads/[id])
@@ -128,7 +135,7 @@ fp-catalog/
         │   ├── orders/track/               # Proxy same-origin & sanitasi untuk /public/orders/track
         │   ├── po-batches/next/            # Proxy same-origin untuk /public/po-batches/next
         │   └── products/                   # Proxy same-origin untuk /public/products
-        ├── actions/                        # Server Actions (auth, product, product-classes, price-rules, ads, categories, users, yuan-rates, orders, order-statuses, po-batches)
+        ├── actions/                        # Server Actions (auth, product, product-classes, price-rules, tnc, ads, categories, users, yuan-rates, orders, order-statuses, po-batches)
         └── admin/
             ├── page.tsx                    # Dashboard Admin (/admin)
             ├── login/page.tsx              # Login Admin (/admin/login)
@@ -138,6 +145,7 @@ fp-catalog/
             │   └── [id]/page.tsx           # Detail, Reversal, Status & Void Order (/admin/orders/[id])
             ├── po-batches/page.tsx         # Kelola Jadwal PO Batch (/admin/po-batches)
             ├── order-statuses/page.tsx     # Kelola Status Order Pool (/admin/order-statuses)
+            ├── tnc/page.tsx                # Kelola Syarat & Ketentuan & Audit (/admin/tnc)
             ├── ads/
             │   ├── page.tsx                # Kelola Iklan (/admin/ads)
             │   ├── new/page.tsx            # Buat Iklan (/admin/ads/new)
@@ -185,6 +193,8 @@ NEXT_PUBLIC_API_BASE_URL="https://fp-catalog-service-production.up.railway.app"
 NEXT_PUBLIC_STORE_NAME="FLYPICK"
 NEXT_PUBLIC_WHATSAPP_NUMBER="6281234567890"
 NEXT_PUBLIC_SITE_URL="http://localhost:3000"
+# Jadwal launching /catalog (ISO-8601 WIB). Isi "off" untuk mematikan mode Coming Soon.
+NEXT_PUBLIC_CATALOG_LAUNCH_AT="2026-12-15T00:00:00+07:00"
 ```
 
 ### 3. Jalankan Server Development
@@ -195,6 +205,7 @@ npm run dev
 
 - **Landing Page:** [http://localhost:3000](http://localhost:3000)
 - **Katalog Publik:** [http://localhost:3000/catalog](http://localhost:3000/catalog)
+- **Syarat & Ketentuan:** [http://localhost:3000/tnc](http://localhost:3000/tnc)
 - **Tracking Order Publik:** [http://localhost:3000/track](http://localhost:3000/track)
 - **Admin Panel:** [http://localhost:3000/admin](http://localhost:3000/admin)
 

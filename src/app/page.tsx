@@ -698,6 +698,9 @@ export default async function HomePage() {
             <Link href="/track" className="hover:text-[#2323FF]">
               Lacak Order
             </Link>
+            <Link href="/tnc" className="hover:text-[#2323FF]">
+              Syarat &amp; Ketentuan
+            </Link>
             <a
               href={waConsultUrl}
               target="_blank"
