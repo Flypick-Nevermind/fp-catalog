@@ -46,7 +46,10 @@ import {
 } from "@/app/actions/product";
 import AdminExcelMenu from "@/components/molecules/AdminExcelMenu";
 import CategorySelectOptions from "@/components/atoms/CategorySelectOptions";
-import { getCategoryPathLabel } from "@/lib/category-utils";
+import {
+  getCategoryPathLabel,
+  getChildCategories,
+} from "@/lib/category-utils";
 import { filterAdminProducts } from "@/lib/admin-product-utils";
 import {
   buildActiveRulesByClassMap,
@@ -237,7 +240,16 @@ export default function AdminProductTable({
     const reqId = ++requestIdRef.current;
     setIsLoadingPage(true);
     try {
-      if (categoryFilter === "uncategorized" || classFilter !== "all") {
+      const hasSubcategories =
+        categoryFilter !== "all" &&
+        categoryFilter !== "uncategorized" &&
+        getChildCategories(categories, categoryFilter).length > 0;
+
+      if (
+        categoryFilter === "uncategorized" ||
+        hasSubcategories ||
+        classFilter !== "all"
+      ) {
         const allRes = await listAdminProductsAction(categories);
         if (reqId !== requestIdRef.current) return;
         if (!allRes.success || !allRes.data) {
