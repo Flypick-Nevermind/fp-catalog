@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import { MessageCircle, ShoppingBag, Plus, Check } from "lucide-react";
 import { useInquiryCart } from "@/context/InquiryCartContext";
 import PoBatchBanner from "@/components/molecules/PoBatchBanner";
@@ -127,7 +128,14 @@ export default function ProductDetailActions({
         </button>
 
         <p className="text-center text-xs text-slate-500">
-          Anda bisa titip beberapa produk sekaligus sebelum dikirim ke WhatsApp admin.
+          Anda bisa titip beberapa produk sekaligus sebelum dikirim ke WhatsApp admin.{" "}
+          <Link
+            href="/tnc"
+            className="font-medium text-slate-700 underline underline-offset-2 hover:text-slate-900"
+          >
+            Lihat Syarat &amp; Ketentuan
+          </Link>
+          .
         </p>
       </div>
 

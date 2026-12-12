@@ -8,6 +8,7 @@ import {
   ClipboardList,
   Coins,
   ExternalLink,
+  FileText,
   FolderKanban,
   Layers,
   LayoutDashboard,
@@ -44,6 +45,7 @@ function getPageTitle(pathname: string): string {
   if (pathname.startsWith("/admin/orders")) return "Kelola Order";
   if (pathname.startsWith("/admin/po-batches")) return "Jadwal PO";
   if (pathname.startsWith("/admin/order-statuses")) return "Status Order";
+  if (pathname.startsWith("/admin/tnc")) return "Syarat & Ketentuan";
   if (pathname.startsWith("/admin/users")) return "Kelola Admin";
   if (pathname === "/admin/products/new") return "Tambah Produk";
   if (pathname.startsWith("/admin/products/")) return "Edit Produk";
@@ -173,6 +175,13 @@ export default function AdminShell({ user, children }: AdminShellProps) {
           href: "/admin/order-statuses",
           icon: ListOrdered,
           active: pathname.startsWith("/admin/order-statuses"),
+          visible: isSuperAdmin,
+        },
+        {
+          label: "Syarat & Ketentuan",
+          href: "/admin/tnc",
+          icon: FileText,
+          active: pathname.startsWith("/admin/tnc"),
           visible: isSuperAdmin,
         },
         {

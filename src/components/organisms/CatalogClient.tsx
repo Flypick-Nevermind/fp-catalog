@@ -39,7 +39,10 @@ import {
 } from "@/lib/category-utils";
 import { useInquiryCart } from "@/context/InquiryCartContext";
 import { useWishlist } from "@/context/WishlistContext";
-import { fetchPublicProductsPaged } from "@/lib/public-api";
+import {
+  fetchPublicProductsForCategoryFilter,
+  fetchPublicProductsPaged,
+} from "@/lib/public-api";
 import ThemeToggleButton from "@/components/atoms/ThemeToggleButton";
 import WishlistButton from "@/components/atoms/WishlistButton";
 import RecentlyViewedSection from "@/components/molecules/RecentlyViewedSection";
@@ -185,7 +188,7 @@ export default function CatalogClient({
 
     const timer = setTimeout(async () => {
       try {
-        const res = await fetchPublicProductsPaged({
+        const res = await fetchPublicProductsForCategoryFilter({
           q: searchQuery.trim() || undefined,
           categoryId: resolveCategoryIdForApi(selectedCategory),
           page: 1,
@@ -199,7 +202,9 @@ export default function CatalogClient({
         setServerPage(1);
         setServerTotal(res.total);
         setHasMoreServer(
-          res.items.length >= ITEMS_PER_LOAD && res.items.length < res.total
+          !res.isComplete &&
+            res.items.length >= ITEMS_PER_LOAD &&
+            res.items.length < res.total
         );
         setVisibleCount(ITEMS_PER_LOAD);
       } finally {
@@ -2067,6 +2072,12 @@ export default function CatalogClient({
                 <MessageCircle className="h-4 w-4 text-sky-600" />
                 Konsultasi Cepat via WA
               </span>
+              <Link
+                href="/tnc"
+                className="font-semibold text-slate-700 underline-offset-4 hover:text-slate-900 hover:underline"
+              >
+                Syarat &amp; Ketentuan
+              </Link>
               <Link
                 href="/"
                 className="font-semibold text-slate-700 underline-offset-4 hover:text-slate-900 hover:underline"

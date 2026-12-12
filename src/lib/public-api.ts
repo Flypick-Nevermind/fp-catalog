@@ -1,4 +1,5 @@
 import { getApiBaseUrl, parseApiResponse } from "@/lib/api-client";
+import { getInclusiveCategoryIds } from "@/lib/category-utils";
 import { isValidProductSku } from "@/lib/utils";
 import { Category, Product, ProductAttribute } from "@/types/database";
 
@@ -297,6 +298,87 @@ export async function fetchPublicProductsPage(options: {
 }): Promise<Product[]> {
   const res = await fetchPublicProductsPaged(options);
   return res.items;
+}
+
+/**
+ * Mengambil produk publik untuk filter kategori (mendukung kategori induk yang memiliki sub-kategori).
+ * Jika kategori terpilih punya sub-kategori dan backend memfilter secara exact-match,
+ * seluruh produk dari kategori induk + sub-kategorinya diambil dan digabung tanpa duplikasi.
+ */
+export async function fetchPublicProductsForCategoryFilter(options: {
+  q?: string;
+  categoryId?: string;
+  page?: number;
+  perPage?: number;
+  categories?: Category[];
+}): Promise<{
+  items: Product[];
+  total: number;
+  page: number;
+  perPage: number;
+  isComplete: boolean;
+}> {
+  const categories = options.categories || [];
+  const inclusiveIds = options.categoryId
+    ? Array.from(getInclusiveCategoryIds(categories, options.categoryId))
+    : [];
+
+  if (inclusiveIds.length <= 1) {
+    const res = await fetchPublicProductsPaged(options);
+    return { ...res, isComplete: false };
+  }
+
+  const fetchAllForSingleCategory = async (catId: string): Promise<Product[]> => {
+    const first = await fetchPublicProductsPaged({
+      q: options.q,
+      categoryId: catId,
+      page: 1,
+      perPage: 100,
+      categories,
+    });
+    const collected = [...first.items];
+    const totalPages = Math.ceil(first.total / 100);
+    if (totalPages > 1) {
+      const rest = await Promise.all(
+        Array.from({ length: totalPages - 1 }, (_, idx) =>
+          fetchPublicProductsPaged({
+            q: options.q,
+            categoryId: catId,
+            page: idx + 2,
+            perPage: 100,
+            categories,
+          })
+        )
+      );
+      for (const pageRes of rest) {
+        collected.push(...pageRes.items);
+      }
+    }
+    return collected;
+  };
+
+  const perCategoryLists = await Promise.all(
+    inclusiveIds.map((id) => fetchAllForSingleCategory(id))
+  );
+
+  const seenIds = new Set<string>();
+  const merged: Product[] = [];
+  for (const list of perCategoryLists) {
+    for (const item of list) {
+      if (!seenIds.has(item.id)) {
+        seenIds.add(item.id);
+        merged.push(item);
+      }
+    }
+  }
+
+  return {
+    items: merged,
+    total: merged.length,
+    page: 1,
+    perPage: merged.length || (options.perPage ?? 20),
+    isComplete: true,
+  };
 }
 
 export async function fetchPublicProductBySlug(
