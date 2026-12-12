@@ -52,6 +52,58 @@ export interface ProductClassDetail extends ProductClass {
   rules?: PriceRule[];
 }
 
+export interface TncItemPublic {
+  title: string;
+  body: string;
+  sort_order: number;
+}
+
+export interface TncTypePublic {
+  code: string;
+  name: string;
+  description?: string | null;
+  sort_order: number;
+  items: TncItemPublic[];
+}
+
+export interface TncItem {
+  id: string;
+  type_id?: string;
+  title: string;
+  body: string;
+  sort_order: number;
+  enabled: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface TncType {
+  id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  sort_order: number;
+  items: TncItem[];
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface TncAuditEntry {
+  id?: string;
+  target?: string;
+  target_type?: string;
+  target_id?: string;
+  action?: string;
+  actor_id?: string | null;
+  actor_name?: string | null;
+  actor_email?: string | null;
+  summary?: string | null;
+  detail?: unknown;
+  before?: unknown;
+  after?: unknown;
+  created_at?: string;
+}
+
 export interface Product {
   id: string;
   name: string;

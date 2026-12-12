@@ -115,6 +115,8 @@ test.describe("Admin Panel - Autentikasi & Proteksi Rute", () => {
     await expect(page).toHaveURL(/\/admin\/login/);
     await page.goto("/admin/order-statuses");
     await expect(page).toHaveURL(/\/admin\/login/);
+    await page.goto("/admin/tnc");
+    await expect(page).toHaveURL(/\/admin\/login/);
   });
 
   test("security headers aktif pada response halaman", async ({ request }) => {
