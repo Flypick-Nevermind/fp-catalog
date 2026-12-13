@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  normalizeAdminTncTypeDetail,
   normalizeAdminTncTypes,
   normalizePublicTncTypes,
   normalizeTncCode,
@@ -103,5 +104,35 @@ describe("tnc-utils: normalization & sorting", () => {
       "Pertama",
       "Kedua",
     ]);
+  });
+
+  it("normalizes single admin TnC type detail (flat or nested type object)", () => {
+    const flatDetail = normalizeAdminTncTypeDetail({
+      id: "t-1",
+      code: "refund-policy",
+      name: "Kebijakan Refund",
+      sort_order: 0,
+      items: [
+        { id: "i-2", title: "Kedua", body: "B", sort_order: 2, enabled: false },
+        { id: "i-1", title: "Pertama", body: "A", sort_order: 1, enabled: true },
+      ],
+    });
+    expect(flatDetail?.id).toBe("t-1");
+    expect(flatDetail?.items.map((i) => i.id)).toEqual(["i-1", "i-2"]);
+    expect(flatDetail?.items[1].enabled).toBe(false);
+
+    const nestedDetail = normalizeAdminTncTypeDetail({
+      type: { id: "t-2", code: "shipping-policy", name: "Pengiriman" },
+      items: [{ id: "i-3", title: "Kirim", body: "C", sort_order: 0 }],
+    });
+    expect(nestedDetail?.id).toBe("t-2");
+    expect(nestedDetail?.items).toHaveLength(1);
+
+    const noIdDetail = normalizeAdminTncTypeDetail(
+      { code: "refund-policy", name: "Refund", items: [] },
+      "fallback-id"
+    );
+    expect(noIdDetail?.id).toBe("fallback-id");
+    expect(normalizeAdminTncTypeDetail(null)).toBeNull();
   });
 });
