@@ -138,6 +138,7 @@ export interface Product {
   categories?: Category | null;
   product_images?: ProductImage[];
   variants?: ProductVariant[];
+  cheapest_variant?: ProductVariant | null;
 }
 
 export type AdStatus = "draft" | "published";

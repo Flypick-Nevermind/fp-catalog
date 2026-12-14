@@ -29,6 +29,7 @@ export interface VariantImageInput {
 }
 
 export interface VariantFormInput {
+  id?: string;
   name: string;
   sku?: string | null;
   price?: number | null;
@@ -200,6 +201,10 @@ export function validateAndBuildVariantPayload(
     attrs: cleanAttrs,
     images,
   };
+
+  if (options?.isUpdate && input.id?.trim()) {
+    payload.id = input.id.trim();
+  }
 
   if (trimmedSku) {
     payload.sku = trimmedSku;
@@ -386,4 +391,99 @@ export function getCatalogVariantSwatches(
     });
   }
   return swatches;
+}
+
+/**
+ * Mengambil nilai price, yuan_price, sku, images, dan attributes produk P7 dari
+ * `cheapest_variant` / `variants[]` dengan fallback kompatibel ke field root legacy.
+ */
+export function resolveProductFieldsFromVariants(params: {
+  productId: string;
+  rawPrice?: number | null;
+  rawDisplayPrice?: number | null;
+  rawYuanPrice?: number | null;
+  rawSku?: string | null;
+  rawAttributes?: ProductAttribute[];
+  rawImages?: ProductImage[];
+  rawVariants?: unknown;
+  rawCheapestVariant?: unknown;
+  preferDisplayPrice?: boolean;
+}): {
+  price: number;
+  display_price: number | null;
+  yuan_price: number | null;
+  sku: string | null;
+  attributes: ProductAttribute[];
+  product_images: ProductImage[];
+  variants: ProductVariant[];
+  cheapest_variant: ProductVariant | null;
+} {
+  const preferDisplayPrice = params.preferDisplayPrice ?? false;
+  const variants = mapBackendVariants(params.rawVariants, params.productId, {
+    preferDisplayPrice,
+  });
+
+  const cheapest_variant =
+    params.rawCheapestVariant &&
+    typeof params.rawCheapestVariant === "object" &&
+    !Array.isArray(params.rawCheapestVariant)
+      ? mapBackendVariant(
+          params.rawCheapestVariant as BackendVariantOut,
+          params.productId,
+          { preferDisplayPrice }
+        )
+      : null;
+
+  const fallbackVariant = cheapest_variant ?? variants[0] ?? null;
+
+  const resolvedPrice = preferDisplayPrice
+    ? (params.rawDisplayPrice ??
+        params.rawPrice ??
+        fallbackVariant?.display_price ??
+        fallbackVariant?.price ??
+        0)
+    : (params.rawPrice ?? fallbackVariant?.price ?? 0);
+
+  const resolvedDisplayPrice =
+    params.rawDisplayPrice !== undefined && params.rawDisplayPrice !== null
+      ? Number(params.rawDisplayPrice)
+      : fallbackVariant?.display_price ?? null;
+
+  const resolvedYuanPrice =
+    params.rawYuanPrice !== undefined && params.rawYuanPrice !== null
+      ? Number(params.rawYuanPrice)
+      : fallbackVariant?.yuan_price ?? null;
+
+  const resolvedSku =
+    (params.rawSku && params.rawSku.trim()) ||
+    fallbackVariant?.sku ||
+    null;
+
+  const resolvedAttributes =
+    params.rawAttributes && params.rawAttributes.length > 0
+      ? params.rawAttributes
+      : fallbackVariant?.attrs || [];
+
+  let resolvedImages = params.rawImages || [];
+  if (resolvedImages.length === 0) {
+    if (fallbackVariant && fallbackVariant.images.length > 0) {
+      resolvedImages = fallbackVariant.images;
+    } else {
+      const firstVariantWithImage = variants.find((v) => v.images.length > 0);
+      if (firstVariantWithImage) {
+        resolvedImages = firstVariantWithImage.images;
+      }
+    }
+  }
+
+  return {
+    price: Number(resolvedPrice) || 0,
+    display_price: resolvedDisplayPrice,
+    yuan_price: resolvedYuanPrice,
+    sku: resolvedSku,
+    attributes: resolvedAttributes,
+    product_images: resolvedImages,
+    variants,
+    cheapest_variant,
+  };
 }
