@@ -22,13 +22,17 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { formatIDR } from "@/lib/utils";
+import { getCartLineKey } from "@/lib/variant-utils";
 import PoBatchBanner from "@/components/molecules/PoBatchBanner";
 
 export interface InquiryItem {
+  lineKey?: string;
   id: string;
   slug: string;
   name: string;
   sku?: string | null;
+  variantId?: string | null;
+  variantName?: string | null;
   price: number;
   coverUrl: string | null;
   categoryName?: string;
@@ -42,14 +46,16 @@ interface InquiryCartContextType {
     slug: string;
     name: string;
     sku?: string | null;
+    variantId?: string | null;
+    variantName?: string | null;
     price: number;
     coverUrl: string | null;
     categoryName?: string;
   }) => void;
-  removeItem: (productId: string) => void;
-  updateQuantity: (productId: string, quantity: number) => void;
+  removeItem: (itemKey: string) => void;
+  updateQuantity: (itemKey: string, quantity: number) => void;
   clearCart: () => void;
-  isInCart: (productId: string) => boolean;
+  isInCart: (productId: string, variantId?: string | null) => boolean;
   totalCount: number;
   totalPrice: number;
   isDrawerOpen: boolean;
@@ -89,26 +95,35 @@ export function InquiryCartProvider({
                     typeof item.name === "string"
                 )
             )
-            .map((item) => ({
-              id: item.id,
-              slug: item.slug,
-              name: item.name,
-              sku: typeof item.sku === "string" ? item.sku : null,
-              price:
-                Number.isFinite(Number(item.price)) && Number(item.price) >= 0
-                  ? Number(item.price)
-                  : 0,
-              coverUrl: typeof item.coverUrl === "string" ? item.coverUrl : null,
-              categoryName:
-                typeof item.categoryName === "string"
-                  ? item.categoryName
-                  : undefined,
-              quantity:
-                Number.isFinite(Number(item.quantity)) &&
-                Math.trunc(Number(item.quantity)) >= 1
-                  ? Math.trunc(Number(item.quantity))
-                  : 1,
-            }));
+            .map((item) => {
+              const variantId =
+                typeof item.variantId === "string" ? item.variantId : null;
+              return {
+                lineKey: getCartLineKey(item.id, variantId),
+                id: item.id,
+                slug: item.slug,
+                name: item.name,
+                sku: typeof item.sku === "string" ? item.sku : null,
+                variantId,
+                variantName:
+                  typeof item.variantName === "string" ? item.variantName : null,
+                price:
+                  Number.isFinite(Number(item.price)) && Number(item.price) >= 0
+                    ? Number(item.price)
+                    : 0,
+                coverUrl:
+                  typeof item.coverUrl === "string" ? item.coverUrl : null,
+                categoryName:
+                  typeof item.categoryName === "string"
+                    ? item.categoryName
+                    : undefined,
+                quantity:
+                  Number.isFinite(Number(item.quantity)) &&
+                  Math.trunc(Number(item.quantity)) >= 1
+                    ? Math.trunc(Number(item.quantity))
+                    : 1,
+              };
+            });
           setItems(sanitized);
         }
       }
@@ -145,17 +160,27 @@ export function InquiryCartProvider({
       slug: string;
       name: string;
       sku?: string | null;
+      variantId?: string | null;
+      variantName?: string | null;
       price: number;
       coverUrl: string | null;
       categoryName?: string;
     }) => {
+      const targetKey = getCartLineKey(product.id, product.variantId);
       setItems((prev) => {
-        const existingIndex = prev.findIndex((i) => i.id === product.id);
+        const existingIndex = prev.findIndex(
+          (i) => (i.lineKey || getCartLineKey(i.id, i.variantId)) === targetKey
+        );
         if (existingIndex > -1) {
           const next = [...prev];
           next[existingIndex] = {
             ...next[existingIndex],
+            lineKey: targetKey,
             sku: product.sku ?? next[existingIndex].sku,
+            variantId: product.variantId ?? next[existingIndex].variantId,
+            variantName: product.variantName ?? next[existingIndex].variantName,
+            price: Number(product.price) || next[existingIndex].price,
+            coverUrl: product.coverUrl ?? next[existingIndex].coverUrl,
             quantity: next[existingIndex].quantity + 1,
           };
           return next;
@@ -163,10 +188,13 @@ export function InquiryCartProvider({
         return [
           ...prev,
           {
+            lineKey: targetKey,
             id: product.id,
             slug: product.slug,
             name: product.name,
             sku: product.sku ?? null,
+            variantId: product.variantId ?? null,
+            variantName: product.variantName ?? null,
             price: Number(product.price) || 0,
             coverUrl: product.coverUrl,
             categoryName: product.categoryName,
@@ -178,19 +206,25 @@ export function InquiryCartProvider({
     []
   );
 
-  const removeItem = useCallback((productId: string) => {
-    setItems((prev) => prev.filter((i) => i.id !== productId));
+  const removeItem = useCallback((itemKey: string) => {
+    setItems((prev) =>
+      prev.filter(
+        (i) => (i.lineKey || getCartLineKey(i.id, i.variantId)) !== itemKey
+      )
+    );
   }, []);
 
   const updateQuantity = useCallback(
-    (productId: string, quantity: number) => {
+    (itemKey: string, quantity: number) => {
       if (quantity <= 0) {
-        removeItem(productId);
+        removeItem(itemKey);
         return;
       }
       setItems((prev) =>
         prev.map((item) =>
-          item.id === productId ? { ...item, quantity } : item
+          (item.lineKey || getCartLineKey(item.id, item.variantId)) === itemKey
+            ? { ...item, quantity }
+            : item
         )
       );
     },
@@ -202,7 +236,13 @@ export function InquiryCartProvider({
   }, []);
 
   const isInCart = useCallback(
-    (productId: string) => {
+    (productId: string, variantId?: string | null) => {
+      if (variantId !== undefined) {
+        const targetKey = getCartLineKey(productId, variantId);
+        return items.some(
+          (i) => (i.lineKey || getCartLineKey(i.id, i.variantId)) === targetKey
+        );
+      }
       return items.some((i) => i.id === productId);
     },
     [items]
@@ -236,7 +276,10 @@ export function InquiryCartProvider({
         const itemUrl = `${baseUrl}/product/${item.slug}`;
         const itemSubtotal = formatIDR(item.price * item.quantity);
         const skuLine = item.sku ? `\n   • SKU: ${item.sku}` : "";
-        return `${idx + 1}. *${item.name}*${skuLine}\n   • Jumlah: ${item.quantity} pcs\n   • Estimasi: ${itemSubtotal}\n   • Link: ${itemUrl}`;
+        const variantLine = item.variantName
+          ? `\n   • Varian: ${item.variantName}`
+          : "";
+        return `${idx + 1}. *${item.name}*${variantLine}${skuLine}\n   • Jumlah: ${item.quantity} pcs\n   • Estimasi: ${itemSubtotal}\n   • Link: ${itemUrl}`;
       })
       .join("\n\n");
 
@@ -387,9 +430,13 @@ export function InquiryCartProvider({
                         </div>
 
                         <div className="divide-y divide-slate-100">
-                          {items.map((item) => (
+                          {items.map((item) => {
+                            const itemKey =
+                              item.lineKey ||
+                              getCartLineKey(item.id, item.variantId);
+                            return (
                             <div
-                              key={item.id}
+                              key={itemKey}
                               className="py-3.5 flex items-start gap-3.5"
                             >
                               {/* Foto Thumbnail */}
@@ -422,6 +469,11 @@ export function InquiryCartProvider({
                                 >
                                   {item.name}
                                 </Link>
+                                {item.variantName && (
+                                  <span className="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                                    Varian: {item.variantName}
+                                  </span>
+                                )}
                                 {item.sku && (
                                   <span className="mt-0.5 block font-mono text-[10px] font-semibold text-slate-500">
                                     SKU: {item.sku}
@@ -438,7 +490,7 @@ export function InquiryCartProvider({
                                       type="button"
                                       onClick={() =>
                                         updateQuantity(
-                                          item.id,
+                                          itemKey,
                                           item.quantity - 1
                                         )
                                       }
@@ -454,7 +506,7 @@ export function InquiryCartProvider({
                                       type="button"
                                       onClick={() =>
                                         updateQuantity(
-                                          item.id,
+                                          itemKey,
                                           item.quantity + 1
                                         )
                                       }
@@ -467,7 +519,7 @@ export function InquiryCartProvider({
 
                                   <button
                                     type="button"
-                                    onClick={() => removeItem(item.id)}
+                                    onClick={() => removeItem(itemKey)}
                                     className="p-1 text-slate-400 hover:text-red-600"
                                     title="Hapus dari daftar"
                                   >
@@ -476,7 +528,8 @@ export function InquiryCartProvider({
                                 </div>
                               </div>
                             </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       </>
                     )}

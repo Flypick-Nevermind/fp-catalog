@@ -704,6 +704,14 @@ export default function ProductForm({
               Publikasi & Harga Final
             </h2>
 
+            {initialData?.variants && initialData.variants.length > 0 && (
+              <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/70 px-3.5 py-2.5 text-[11px] text-indigo-900 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-200">
+                Produk ini memiliki <b>{initialData.variants.length} varian</b>{" "}
+                di bawah. Harga jual di katalog otomatis mengikuti harga varian
+                terendah.
+              </div>
+            )}
+
             {/* Harga Jual Final (CNY) */}
             <div>
               <div className="mb-1.5 flex items-center justify-between">

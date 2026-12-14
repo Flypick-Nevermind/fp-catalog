@@ -50,6 +50,7 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
   - Pilihan **Klasifikasi Harga (Class)** dengan **Estimasi Harga Tampil (Markup)** secara live sebelum menyimpan.
   - Auto-slug generator, pembuatan kategori cepat, dan **Dynamic Specification Builder** (`Key` – `Value`).
   - Multi-upload foto dengan kompresi WebP di sisi client (`browser-image-compression`) dan pengaturan foto utama (`is_primary`).
+  - **Varian Produk (`/admin/products/[id]` & `/product/[slug]`):** Kelola varian per produk (`AdminProductVariantsManager`, harga CNY XOR IDR, SKU, atribut dinamis, foto varian) serta pemilih varian interaktif di detail produk dan Daftar Titipan.
 - **Kelola Kategori (`/admin/categories`):** Tambah, rename, dan hapus kategori maupun subkategori 2-level.
 - **Klasifikasi Produk (`/admin/product-classes`):** Kelola klasifikasi harga produk (`code`, `name`, `description`) serta jumlah produk & rule terkait.
 - **Pricing Rules (`/admin/price-rules`):** Atur aturan markup/harga minimum (`floor`, `add_flat`, `add_percent`) per klasifikasi berdasarkan band harga base IDR lengkap dengan deteksi overlap band dan panel **Live Simulation**.
@@ -113,6 +114,7 @@ fp-catalog/
     │   ├── visitor-id.ts                   # Pengelola first-party cookie `fp_visitor` (UUID v4)
     │   ├── category-utils.ts               # Utilitas tree kategori 2-level
     │   ├── admin-product-utils.ts          # Utilitas filter produk admin konsisten
+    │   ├── variant-utils.ts                # Mapping, validasi XOR harga & utilitas varian produk
     │   ├── price-rules-utils.ts            # Simulasi, deteksi overlap, validasi & resolusi markup pricing rules
     │   ├── order-utils.ts                  # Utilitas status order, kalkulasi reversal & validasi URL
     │   ├── jastip-calc.ts                  # Utilitas kalkulasi harga & berat jastip
@@ -135,7 +137,7 @@ fp-catalog/
         │   ├── orders/track/               # Proxy same-origin & sanitasi untuk /public/orders/track
         │   ├── po-batches/next/            # Proxy same-origin untuk /public/po-batches/next
         │   └── products/                   # Proxy same-origin untuk /public/products
-        ├── actions/                        # Server Actions (auth, product, product-classes, price-rules, tnc, ads, categories, users, yuan-rates, orders, order-statuses, po-batches)
+        ├── actions/                        # Server Actions (auth, product, variants, product-classes, price-rules, tnc, ads, categories, users, yuan-rates, orders, order-statuses, po-batches)
         └── admin/
             ├── page.tsx                    # Dashboard Admin (/admin)
             ├── login/page.tsx              # Login Admin (/admin/login)

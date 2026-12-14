@@ -17,11 +17,13 @@ import { cn } from "@/lib/utils";
 interface ProductGalleryProps {
   images: ProductImage[];
   productName: string;
+  focusImageUrl?: string | null;
 }
 
 export default function ProductGallery({
   images,
   productName,
+  focusImageUrl,
 }: ProductGalleryProps) {
   // Urutkan gambar: is_primary di urutan pertama, lalu berdasarkan order_index
   const sortedImages = useMemo(() => {
@@ -36,6 +38,20 @@ export default function ProductGallery({
   const [activeIndex, setActiveIndex] = useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
+
+  // Arahkan slide aktif ke foto varian saat dipilih tanpa mengubah urutan thumbnail
+  useEffect(() => {
+    if (!focusImageUrl) {
+      setActiveIndex(0);
+      return;
+    }
+    const targetIdx = sortedImages.findIndex(
+      (img) => img.image_url === focusImageUrl
+    );
+    if (targetIdx !== -1) {
+      setActiveIndex(targetIdx);
+    }
+  }, [focusImageUrl, sortedImages]);
 
   // Pastikan activeIndex selalu valid jika jumlah gambar berubah
   useEffect(() => {

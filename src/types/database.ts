@@ -104,6 +104,17 @@ export interface TncAuditEntry {
   created_at?: string;
 }
 
+export interface ProductVariant {
+  id: string;
+  name: string;
+  sku?: string | null;
+  price: number;
+  display_price?: number | null;
+  yuan_price?: number | null;
+  attrs: ProductAttribute[];
+  images: ProductImage[];
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -126,6 +137,7 @@ export interface Product {
   created_at: string;
   categories?: Category | null;
   product_images?: ProductImage[];
+  variants?: ProductVariant[];
 }
 
 export type AdStatus = "draft" | "published";
