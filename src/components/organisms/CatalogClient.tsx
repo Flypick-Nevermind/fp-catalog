@@ -1841,14 +1841,14 @@ export default function CatalogClient({
                                 {product.name}
                               </h3>
                             </Link>
-                            {(product.sku || variantSummary.count > 0) && (
+                            {(product.sku || variantSummary.count > 1) && (
                               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                                 {(previewVariant?.sku || product.sku) && (
                                   <p className="truncate font-mono text-[10px] font-medium text-slate-500 sm:text-[11px]">
                                     SKU: {previewVariant?.sku || product.sku}
                                   </p>
                                 )}
-                                {variantSummary.count > 0 && (
+                                {variantSummary.count > 1 && (
                                   <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">
                                     {variantSummary.count} varian
                                   </span>
@@ -1865,7 +1865,7 @@ export default function CatalogClient({
                             </p>
 
                             {/* Thumbnail Foto Varian (klik untuk preview foto varian di katalog) */}
-                            {variantSwatches.length > 0 && (
+                            {variantSwatches.length > 1 && (
                               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                                 {coverUrl && (
                                   <button

@@ -7,6 +7,7 @@ import {
   mapBackendVariant,
   mapBackendVariants,
   mergeVariantGalleryImages,
+  resolveProductFieldsFromVariants,
   validateAndBuildVariantPayload,
 } from "@/lib/variant-utils";
 
@@ -206,5 +207,43 @@ describe("variant-utils", () => {
 
     const swatches = getCatalogVariantSwatches(variants);
     expect(swatches.map((s) => s.id)).toEqual(["v-1", "v-2"]);
+  });
+
+  it("menyertakan id varian saat mode update dan resolves fields dari cheapest_variant P7", () => {
+    const updatePayload = validateAndBuildVariantPayload(
+      {
+        id: "var-existing-1",
+        name: "Hitam L",
+        sku: "SOZE01",
+        price: 280000,
+      },
+      { isUpdate: true }
+    );
+    expect(updatePayload.error).toBeNull();
+    expect(updatePayload.payload?.id).toBe("var-existing-1");
+
+    const resolvedP7 = resolveProductFieldsFromVariants({
+      productId: "prod-p7",
+      rawCheapestVariant: {
+        id: "v-cheap",
+        name: "S",
+        sku: "SOZE04",
+        price: 154000,
+        yuan_price: 55,
+        attrs: [{ key: "ukuran", value: "S" }],
+        images: [
+          { url: "https://cdn.example.com/s.jpg", is_primary: true, order_index: 0 },
+        ],
+      },
+      rawVariants: [],
+      preferDisplayPrice: true,
+    });
+    expect(resolvedP7.price).toBe(154000);
+    expect(resolvedP7.yuan_price).toBe(55);
+    expect(resolvedP7.sku).toBe("SOZE04");
+    expect(resolvedP7.product_images[0].image_url).toBe(
+      "https://cdn.example.com/s.jpg"
+    );
+    expect(resolvedP7.attributes).toEqual([{ key: "ukuran", value: "S" }]);
   });
 });

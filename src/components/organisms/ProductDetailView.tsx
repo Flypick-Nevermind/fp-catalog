@@ -166,8 +166,8 @@ export default function ProductDetailView({
           </div>
         </div>
 
-        {/* Pemilih Varian Produk */}
-        {variants.length > 0 && (
+        {/* Pemilih Varian Produk (hanya tampil bila terdapat > 1 varian) */}
+        {variants.length > 1 && (
           <div
             data-testid="product-variant-selector"
             className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3 dark:border-slate-800 dark:bg-slate-900"
@@ -243,8 +243,11 @@ export default function ProductDetailView({
             slug: product.slug,
             name: product.name,
             sku: displayedSku,
-            variantId: selectedVariant?.id ?? null,
-            variantName: selectedVariant?.name ?? null,
+            variantId:
+              selectedVariant?.id ??
+              (variants.length === 1 ? variants[0].id : null),
+            variantName:
+              variants.length > 1 ? selectedVariant?.name ?? null : null,
             price: displayedPrice,
             coverUrl: displayedCover,
             categoryName: product.categories?.name,

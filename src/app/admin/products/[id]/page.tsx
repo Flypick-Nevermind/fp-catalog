@@ -7,8 +7,6 @@ import { listAdminCategoriesAction } from "@/app/actions/categories";
 import { listAdminPriceRulesAction } from "@/app/actions/price-rules";
 import { listAdminProductClassesAction } from "@/app/actions/product-classes";
 import { getAdminProductByIdAction } from "@/app/actions/product";
-import { listProductVariantsAction } from "@/app/actions/variants";
-import AdminProductVariantsManager from "@/components/organisms/AdminProductVariantsManager";
 import ProductForm from "@/components/organisms/ProductForm";
 import { fetchPublicActiveYuanRate } from "@/lib/public-api";
 
@@ -30,14 +28,12 @@ export default async function EditProductPage({
     classesRes,
     rulesRes,
     productRes,
-    variantsRes,
     activeYuanRate,
   ] = await Promise.all([
     listAdminCategoriesAction(),
     listAdminProductClassesAction(),
     listAdminPriceRulesAction({ enabled: true }),
     getAdminProductByIdAction(params.id),
-    listProductVariantsAction(params.id),
     fetchPublicActiveYuanRate(),
   ]);
   const categories = categoriesRes.data || [];
@@ -55,9 +51,6 @@ export default async function EditProductPage({
         ? categoriesMap.get(productRes.data.category_id) ?? null
         : productRes.data.categories ?? null,
   };
-  const initialVariants = variantsRes.success
-    ? variantsRes.data || []
-    : product.variants || [];
 
   return (
     <div className="space-y-6 pb-12">
@@ -71,7 +64,7 @@ export default async function EditProductPage({
             <span>Kembali</span>
           </Link>
           <p className="text-xs text-slate-500">
-            Perbarui detail produk, harga jual, varian, atau galeri foto
+            Perbarui detail produk, varian, harga jual, dan galeri foto
           </p>
         </div>
       </div>
@@ -82,18 +75,7 @@ export default async function EditProductPage({
         categories={categories}
         productClasses={productClasses}
         priceRules={priceRules}
-      />
-
-      <AdminProductVariantsManager
-        productId={product.id}
-        productSlug={product.slug}
-        productName={product.name}
-        productSku={product.sku}
-        productClassId={product.class_id}
-        priceRules={priceRules}
-        activeYuanRate={activeYuanRate}
-        initialVariants={initialVariants}
-        initialError={!variantsRes.success ? variantsRes.error : null}
+        initialActiveYuanRate={activeYuanRate}
       />
     </div>
   );

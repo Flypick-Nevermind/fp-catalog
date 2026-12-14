@@ -1482,7 +1482,7 @@ export default function AdminProductTable({
                                     SKU: {product.sku}
                                   </span>
                                 )}
-                                {product.variants && product.variants.length > 0 && (
+                                {product.variants && product.variants.length > 1 && (
                                   <span className="shrink-0 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
                                     {product.variants.length} varian
                                   </span>

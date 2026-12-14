@@ -1,7 +1,10 @@
 import { getApiBaseUrl, parseApiResponse } from "@/lib/api-client";
 import { getInclusiveCategoryIds } from "@/lib/category-utils";
 import { isValidProductSku } from "@/lib/utils";
-import { BackendVariantOut, mapBackendVariants } from "@/lib/variant-utils";
+import {
+  BackendVariantOut,
+  resolveProductFieldsFromVariants,
+} from "@/lib/variant-utils";
 import { Category, Product, ProductAttribute } from "@/types/database";
 
 interface PublicCategoryOut {
@@ -31,8 +34,9 @@ interface PublicProductOut {
   slug: string;
   description?: string;
   source_url?: string;
-  price: number;
+  price?: number | null;
   display_price?: number | null;
+  yuan_price?: number | null;
   category_id?: string | null;
   category_name?: string | null;
   class_id?: string | null;
@@ -42,6 +46,7 @@ interface PublicProductOut {
   images?: PublicProductImageOut[];
   primary_image?: string | null;
   variants?: BackendVariantOut[];
+  cheapest_variant?: BackendVariantOut | null;
   created_at?: string;
 }
 
@@ -104,29 +109,39 @@ export function mapPublicProduct(
         }
       : matchedCategory;
 
+  const resolved = resolveProductFieldsFromVariants({
+    productId: item.id,
+    rawPrice: item.price,
+    rawDisplayPrice: item.display_price,
+    rawYuanPrice: item.yuan_price,
+    rawSku: item.sku,
+    rawAttributes: attributes,
+    rawImages: productImages,
+    rawVariants: item.variants,
+    rawCheapestVariant: item.cheapest_variant,
+    preferDisplayPrice: true,
+  });
+
   return {
     id: item.id,
     name: item.name,
-    sku: item.sku || null,
+    sku: resolved.sku,
     slug: item.slug,
     description: item.description || "",
     source_url: item.source_url || "",
-    price: Number(item.display_price ?? item.price) || 0,
-    display_price:
-      item.display_price !== undefined && item.display_price !== null
-        ? Number(item.display_price)
-        : null,
+    price: resolved.price,
+    display_price: resolved.display_price,
+    yuan_price: resolved.yuan_price,
     category_id: item.category_id ?? null,
     class_id: item.class_id ?? null,
     class_name: item.class_name ?? null,
-    attributes,
+    attributes: resolved.attributes,
     status: "published",
     created_at: item.created_at || new Date().toISOString(),
     categories: fallbackCategory,
-    product_images: productImages,
-    variants: mapBackendVariants(item.variants, item.id, {
-      preferDisplayPrice: true,
-    }),
+    product_images: resolved.product_images,
+    variants: resolved.variants,
+    cheapest_variant: resolved.cheapest_variant,
   };
 }
 

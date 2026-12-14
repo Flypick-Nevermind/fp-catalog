@@ -27,6 +27,7 @@ interface MultiImageUploaderProps {
   value: UploadedImageItem[];
   onChange: (items: UploadedImageItem[]) => void;
   error?: string;
+  enableGlobalPaste?: boolean;
 }
 
 interface PendingUpload {
@@ -39,6 +40,7 @@ export default function MultiImageUploader({
   value = [],
   onChange,
   error,
+  enableGlobalPaste = true,
 }: MultiImageUploaderProps) {
   const [pendingUploads, setPendingUploads] = useState<PendingUpload[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -184,6 +186,8 @@ export default function MultiImageUploader({
    * kapan saja saat Admin berada di halaman form produk.
    */
   useEffect(() => {
+    if (!enableGlobalPaste) return;
+
     const handleWindowPaste = (e: ClipboardEvent) => {
       // Jangan tangkap paste di form belakang jika modal sedang terbuka di depan
       const activeModal = document.querySelector(
@@ -230,7 +234,7 @@ export default function MultiImageUploader({
     return () => {
       window.removeEventListener("paste", handleWindowPaste);
     };
-  }, [processAndUploadFiles]);
+  }, [enableGlobalPaste, processAndUploadFiles]);
 
   /**
    * Tombol klik manual "Paste dari Clipboard" (menggunakan Clipboard API browser)
