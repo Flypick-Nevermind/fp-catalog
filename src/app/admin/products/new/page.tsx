@@ -54,6 +54,11 @@ export default async function NewProductPage() {
         productClasses={productClasses}
         priceRules={priceRules}
       />
+
+      <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-300">
+        Ingin menambahkan <b>varian produk</b> (warna, ukuran, atau harga berbeda)?
+        Simpan produk ini terlebih dahulu, lalu kelola varian pada halaman edit produk.
+      </div>
     </div>
   );
 }

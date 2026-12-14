@@ -13,6 +13,8 @@ interface ProductDetailActionsProps {
     slug: string;
     name: string;
     sku?: string | null;
+    variantId?: string | null;
+    variantName?: string | null;
     price: number;
     coverUrl: string | null;
     categoryName?: string;
@@ -51,13 +53,16 @@ export default function ProductDetailActions({
     ? `62${digitsOnly.slice(1)}`
     : digitsOnly;
 
+  const variantSuffix = product.variantName
+    ? ` [Varian: ${product.variantName}]`
+    : "";
   const skuSuffix = product.sku ? ` [SKU: ${product.sku}]` : "";
-  const singleMessage = `Halo admin, saya tertarik dengan produk ${product.name}${skuSuffix} (Link: ${resolvedUrl})`;
+  const singleMessage = `Halo admin, saya tertarik dengan produk ${product.name}${variantSuffix}${skuSuffix} (Link: ${resolvedUrl})`;
   const singleWhatsAppUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(
     singleMessage
   )}`;
 
-  const inCart = isInCart(product.id);
+  const inCart = isInCart(product.id, product.variantId);
 
   const handleAddOrOpenCart = () => {
     if (inCart) {
@@ -68,6 +73,8 @@ export default function ProductDetailActions({
         slug: product.slug,
         name: product.name,
         sku: product.sku,
+        variantId: product.variantId ?? null,
+        variantName: product.variantName ?? null,
         price: product.price,
         coverUrl: product.coverUrl,
         categoryName: product.categoryName,

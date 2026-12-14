@@ -13,6 +13,7 @@ import { Category, Product, ProductAttribute, ProductStatus } from "@/types/data
 import { getPublicAttributes } from "@/lib/jastip-calc";
 import { PRODUCT_SKU_MAX_LENGTH } from "@/constants/product";
 import { isValidProductSku, slugify } from "@/lib/utils";
+import { BackendVariantOut, mapBackendVariants } from "@/lib/variant-utils";
 
 const productAttributeSchema = z.object({
   key: z.string().trim().min(1, "Nama spesifikasi tidak boleh kosong"),
@@ -103,6 +104,7 @@ interface BackendProductOut {
   images?: BackendProductImageOut[];
   image_count?: number;
   primary_image?: string | null;
+  variants?: BackendVariantOut[];
   created_at?: string;
 }
 
@@ -183,6 +185,9 @@ function mapBackendProduct(
     created_at: item.created_at || new Date().toISOString(),
     categories: fallbackCategory,
     product_images: productImages,
+    variants: mapBackendVariants(item.variants, item.id, {
+      preferDisplayPrice: false,
+    }),
   };
 }
 

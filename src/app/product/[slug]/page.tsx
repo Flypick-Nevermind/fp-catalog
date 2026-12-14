@@ -6,12 +6,6 @@ import type { Metadata } from "next";
 import {
   ArrowLeft,
   ArrowUpRight,
-  CheckCircle2,
-  Layers,
-  Sparkles,
-  ShieldCheck,
-  MessageCircle,
-  PackageCheck,
   ChevronRight,
 } from "lucide-react";
 import {
@@ -19,12 +13,9 @@ import {
   fetchPublicProductBySlug,
   fetchPublicProductsPage,
 } from "@/lib/public-api";
-import ProductGallery from "@/components/molecules/ProductGallery";
-import ProductDetailActions from "@/components/molecules/ProductDetailActions";
-import ShareProductButton from "@/components/atoms/ShareProductButton";
+import ProductDetailView from "@/components/organisms/ProductDetailView";
 import BackToCatalogButton from "@/components/atoms/BackToCatalogButton";
 import ThemeToggleButton from "@/components/atoms/ThemeToggleButton";
-import WishlistButton from "@/components/atoms/WishlistButton";
 import RecentlyViewedTracker from "@/components/atoms/RecentlyViewedTracker";
 import RecentlyViewedSection from "@/components/molecules/RecentlyViewedSection";
 import ProductAdBannerSlider from "@/components/molecules/ProductAdBannerSlider";
@@ -37,6 +28,9 @@ export const revalidate = 60;
 interface ProductDetailPageProps {
   params: {
     slug: string;
+  };
+  searchParams?: {
+    variant?: string;
   };
 }
 
@@ -219,6 +213,7 @@ export async function generateMetadata({
 
 export default async function ProductDetailPage({
   params,
+  searchParams,
 }: ProductDetailPageProps) {
   const categories = await fetchPublicCategories();
   const product = await getPublishedProductBySlug(params.slug, categories);
@@ -297,144 +292,13 @@ export default async function ProductDetailPage({
           </span>
         </nav>
 
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-          {/* Kolom Kiri (Galeri Interaktif Multi-Foto) */}
-          <div className="lg:col-span-6">
-            <ProductGallery
-              images={product.product_images || []}
-              productName={product.name}
-            />
-          </div>
-
-          {/* Kolom Kanan (Info Produk, Spesifikasi JSONB, Deskripsi, CTA WhatsApp) */}
-          <div className="flex flex-col space-y-6 lg:col-span-6">
-            {/* Badges: Kategori, Ketersediaan & Tombol Share */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                {product.categories?.name && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3.5 py-1 text-xs font-semibold text-white">
-                    <Sparkles className="h-3 w-3 text-amber-400" />
-                    {product.categories.name}
-                  </span>
-                )}
-                {product.sku && (
-                  <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                    SKU: {product.sku}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <WishlistButton productId={product.id} showLabel />
-                <ShareProductButton
-                  productName={product.name}
-                  productSlug={product.slug}
-                  productPrice={Number(product.price)}
-                  productSku={product.sku}
-                />
-              </div>
-            </div>
-
-            {/* Nama & Kartu Harga */}
-            <div className="space-y-4">
-              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-                {product.name}
-              </h1>
-
-              <div className="rounded-2xl border border-slate-200/90 bg-gradient-to-br from-slate-50 to-slate-100/70 p-4 sm:p-5 dark:border-slate-800 dark:from-slate-900 dark:to-slate-800/80">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  Harga Katalog
-                </p>
-                <p className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900">
-                  {formatIDR(Number(product.price))}
-                </p>
-                <p className="mt-1.5 text-xs text-slate-500">
-                  Konfirmasi ketersediaan stok &amp; detail pengiriman langsung dengan admin via WhatsApp.
-                </p>
-              </div>
-            </div>
-
-            {/* Tombol Aksi: Pesan Langsung & Titip Multi-Produk */}
-            <ProductDetailActions
-              product={{
-                id: product.id,
-                slug: product.slug,
-                name: product.name,
-                sku: product.sku,
-                price: Number(product.price),
-                coverUrl: getPrimaryImageUrl(product),
-                categoryName: product.categories?.name,
-              }}
-            />
-
-            {/* Jaminan Layanan (3 Badges) */}
-            <div className="grid grid-cols-3 gap-2.5 pt-1">
-              <div className="flex flex-col items-center rounded-xl border border-slate-200/80 bg-white p-3 text-center">
-                <ShieldCheck className="mb-1.5 h-4 w-4 text-emerald-600" />
-                <span className="text-[11px] font-semibold text-slate-700">
-                  Terpercaya
-                </span>
-              </div>
-              <div className="flex flex-col items-center rounded-xl border border-slate-200/80 bg-white p-3 text-center">
-                <MessageCircle className="mb-1.5 h-4 w-4 text-sky-600" />
-                <span className="text-[11px] font-semibold text-slate-700">
-                  Respon Cepat
-                </span>
-              </div>
-              <div className="flex flex-col items-center rounded-xl border border-slate-200/80 bg-white p-3 text-center">
-                <PackageCheck className="mb-1.5 h-4 w-4 text-amber-600" />
-                <span className="text-[11px] font-semibold text-slate-700">
-                  Packing Aman
-                </span>
-              </div>
-            </div>
-
-            {/* Dynamic Specs Table (dari JSONB attributes) */}
-            {attributes.length > 0 && (
-              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-                <div className="flex items-center gap-2 border-b border-slate-100 bg-slate-50/80 px-5 py-3.5">
-                  <Layers className="h-4 w-4 text-slate-600" />
-                  <h2 className="text-sm font-semibold text-slate-900">
-                    Spesifikasi Produk
-                  </h2>
-                </div>
-                <dl className="divide-y divide-slate-100 text-sm">
-                  {attributes.map((attr, idx) => (
-                    <div
-                      key={`${attr.key}-${idx}`}
-                      className="grid grid-cols-3 gap-4 px-5 py-3 hover:bg-slate-50/50"
-                    >
-                      <dt className="font-medium text-slate-500">{attr.key}</dt>
-                      <dd className="col-span-2 font-semibold text-slate-900">
-                        {attr.value}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            )}
-
-            {/* Deskripsi Produk Lengkap */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs">
-              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500">
-                Deskripsi Produk
-              </h2>
-              {descriptionParagraphs.length > 0 ? (
-                <div className="space-y-3 text-sm leading-relaxed text-slate-700">
-                  {descriptionParagraphs.map((paragraph, idx) => (
-                    <p key={idx} className="whitespace-pre-line">
-                      {paragraph}
-                    </p>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm italic text-slate-400">
-                  Tidak ada deskripsi tambahan untuk produk ini.
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
+        <ProductDetailView
+          product={product}
+          attributes={attributes}
+          descriptionParagraphs={descriptionParagraphs}
+          fallbackCoverUrl={getPrimaryImageUrl(product)}
+          initialVariantId={searchParams?.variant ?? null}
+        />
 
         {/* Banner Iklan Slider */}
         <ProductAdBannerSlider />

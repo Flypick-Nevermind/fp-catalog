@@ -1,6 +1,7 @@
 import { getApiBaseUrl, parseApiResponse } from "@/lib/api-client";
 import { getInclusiveCategoryIds } from "@/lib/category-utils";
 import { isValidProductSku } from "@/lib/utils";
+import { BackendVariantOut, mapBackendVariants } from "@/lib/variant-utils";
 import { Category, Product, ProductAttribute } from "@/types/database";
 
 interface PublicCategoryOut {
@@ -40,6 +41,7 @@ interface PublicProductOut {
   status?: "published" | "draft";
   images?: PublicProductImageOut[];
   primary_image?: string | null;
+  variants?: BackendVariantOut[];
   created_at?: string;
 }
 
@@ -122,6 +124,9 @@ export function mapPublicProduct(
     created_at: item.created_at || new Date().toISOString(),
     categories: fallbackCategory,
     product_images: productImages,
+    variants: mapBackendVariants(item.variants, item.id, {
+      preferDisplayPrice: true,
+    }),
   };
 }
 
