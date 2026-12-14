@@ -85,15 +85,13 @@ const formSchema = z.object({
       value: z.string().min(1, "Nilai atribut wajib diisi"),
     })
   ),
-  images: z
-    .array(
-      z.object({
-        image_url: z.string().url(),
-        is_primary: z.boolean(),
-        order_index: z.number(),
-      })
-    )
-    .min(1, "Minimal unggah 1 foto produk"),
+  images: z.array(
+    z.object({
+      image_url: z.string().url(),
+      is_primary: z.boolean(),
+      order_index: z.number(),
+    })
+  ),
 });
 
 type ProductFormValues = z.infer<typeof formSchema>;
@@ -376,6 +374,18 @@ export default function ProductForm({
 
   const onSubmit = async (values: ProductFormValues) => {
     setServerError(null);
+    const hasVariants = Boolean(
+      initialData?.variants && initialData.variants.length > 0
+    );
+
+    if (!hasVariants && values.images.length === 0) {
+      setServerError("Minimal unggah 1 foto produk.");
+      toast.error("Minimal unggah 1 foto produk.");
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      return;
+    }
 
     const actualWeightGrams = extractSpecWeightGrams(values.attributes);
     const submitPrice = isCnyFilled ? 0 : Number(values.price) || 0;
@@ -385,6 +395,7 @@ export default function ProductForm({
       const response = await saveProductAction({
         id: initialData?.id,
         ...values,
+        allow_empty_images: hasVariants,
         price: submitPrice,
         actual_weight_grams: actualWeightGrams,
         weight_grams: weightGrams,

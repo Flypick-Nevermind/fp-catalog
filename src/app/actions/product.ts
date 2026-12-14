@@ -61,9 +61,8 @@ const productSchema = z.object({
   class_id: z.string().nullable().optional(),
   status: z.enum(["published", "draft"]),
   attributes: z.array(productAttributeSchema).default([]),
-  images: z
-    .array(productImageSchema)
-    .min(1, "Minimal unggah 1 foto produk"),
+  images: z.array(productImageSchema).default([]),
+  allow_empty_images: z.boolean().optional(),
 });
 
 export type SaveProductPayload = z.infer<typeof productSchema>;
@@ -500,6 +499,12 @@ export async function saveProductAction(
   }
 
   const data = parsed.data;
+  if (!data.allow_empty_images && data.images.length === 0) {
+    return {
+      success: false,
+      error: "Minimal unggah 1 foto produk",
+    };
+  }
   const cleanAttributes = getPublicAttributes(data.attributes);
   const hasPrimary = data.images.some((img) => img.is_primary);
   const images = data.images.map((img, idx) => ({
