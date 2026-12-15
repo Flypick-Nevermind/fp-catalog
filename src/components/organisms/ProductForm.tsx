@@ -471,7 +471,7 @@ export default function ProductForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-8">
+    <form onSubmit={handleSubmit} noValidate className="space-y-8">
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         {/* Kolom Kiri (2/3): Info Umum + Daftar Varian (1x input) */}
         <div className="space-y-6 lg:col-span-2">

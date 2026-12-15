@@ -125,6 +125,7 @@ export default function CatalogClient({
   const [onlyFavorites, setOnlyFavorites] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [loadedServerQuery, setLoadedServerQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [priceRange, setPriceRange] = useState<PriceRangeOption>("all");
   const [sortBy, setSortBy] = useState<SortOption>("random");
@@ -206,6 +207,7 @@ export default function CatalogClient({
         productBatchMapRef.current.clear();
         res.items.forEach((p) => productBatchMapRef.current.set(p.id, 1));
         setLoadedProducts(res.items);
+        setLoadedServerQuery(searchQuery.trim().toLowerCase());
         setServerPage(1);
         setServerTotal(res.total);
         setHasMoreServer(
@@ -505,9 +507,26 @@ export default function CatalogClient({
       const query = searchQuery.trim().toLowerCase();
       if (!query) return true;
 
+      if (
+        selectedCategory !== "inquiry_cart" &&
+        !onlyFavorites &&
+        loadedServerQuery === query
+      ) {
+        return true;
+      }
+
       const matchesName = product.name.toLowerCase().includes(query);
       const matchesSku = product.sku?.toLowerCase().includes(query) ?? false;
       const matchesDesc = product.description?.toLowerCase().includes(query);
+      const matchesCheapestVariant =
+        product.cheapest_variant?.name.toLowerCase().includes(query) ||
+        (product.cheapest_variant?.sku?.toLowerCase().includes(query) ?? false);
+      const matchesVariants =
+        product.variants?.some(
+          (variant) =>
+            variant.name.toLowerCase().includes(query) ||
+            (variant.sku?.toLowerCase().includes(query) ?? false)
+        ) ?? false;
       const matchesCategoryName = getCategoryPathLabel(
         categories,
         product.category_id,
@@ -516,7 +535,14 @@ export default function CatalogClient({
         .toLowerCase()
         .includes(query);
 
-      return matchesName || matchesSku || matchesDesc || matchesCategoryName;
+      return (
+        matchesName ||
+        matchesSku ||
+        matchesDesc ||
+        matchesCheapestVariant ||
+        matchesVariants ||
+        matchesCategoryName
+      );
     });
 
     return [...filtered].sort((a, b) => {
@@ -558,6 +584,7 @@ export default function CatalogClient({
     selectedCategory,
     priceRange,
     searchQuery,
+    loadedServerQuery,
     sortBy,
     randomSeed,
     cartItems,
