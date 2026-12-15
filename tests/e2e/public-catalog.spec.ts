@@ -85,14 +85,25 @@ test.describe("Katalog Publik", () => {
   test("pencarian berdasarkan SKU via /api/public/products?sku= bekerja", async ({
     request,
   }) => {
-    const res = await request.get("/api/public/products?sku=FP001");
+    const listRes = await request.get("/api/public/products?page=1&per_page=1");
+    expect(listRes.status()).toBe(200);
+    const listBody = await listRes.json();
+    const firstProduct = listBody.data?.items?.[0];
+    const targetSku: string =
+      firstProduct?.sku ?? firstProduct?.cheapest_variant?.sku ?? "FP001";
+
+    const res = await request.get(
+      `/api/public/products?sku=${encodeURIComponent(targetSku)}`
+    );
     expect(res.status()).toBe(200);
     const body = await res.json();
     expect(body.success).toBe(true);
     expect(Array.isArray(body.data?.items)).toBe(true);
-    if (body.data.items.length > 0) {
-      expect(body.data.items[0].sku).toBe("FP001");
-    }
+    expect(body.data.items.length).toBeGreaterThan(0);
+
+    const matchedItem = body.data.items[0];
+    const matchedSku = matchedItem.sku ?? matchedItem.cheapest_variant?.sku;
+    expect(matchedSku).toBe(targetSku);
   });
 
   test("sorting harga dan filter rentang harga bekerja tanpa error", async ({
