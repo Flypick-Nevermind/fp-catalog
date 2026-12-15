@@ -40,6 +40,7 @@ import {
   buildCategoryTree,
   getCategoryPathLabel,
   getInclusiveCategoryIds,
+  resolveCategoryProductCounts,
 } from "@/lib/category-utils";
 import { useInquiryCart } from "@/context/InquiryCartContext";
 import { useWishlist } from "@/context/WishlistContext";
@@ -737,50 +738,11 @@ export default function CatalogClient({
     );
   }, [categoryTree, selectedCategory]);
 
-  // Hitung total produk per kategori (akumulasi ke kategori induk) untuk label filter
-  const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    const catById = new Map(categories.map((c) => [c.id, c]));
-    const hasServerCounts = categories.some(
-      (c) => typeof c.product_count === "number"
-    );
-
-    if (hasServerCounts) {
-      categories.forEach((c) => {
-        const count = c.product_count ?? 0;
-        counts[c.id] = (counts[c.id] || 0) + count;
-        if (c.slug) {
-          counts[c.slug] = (counts[c.slug] || 0) + count;
-        }
-        if (c.parent_id) {
-          counts[c.parent_id] = (counts[c.parent_id] || 0) + count;
-          const parent = catById.get(c.parent_id);
-          if (parent?.slug) {
-            counts[parent.slug] = (counts[parent.slug] || 0) + count;
-          }
-        }
-      });
-      return counts;
-    }
-
-    products.forEach((p) => {
-      if (p.category_id) {
-        counts[p.category_id] = (counts[p.category_id] || 0) + 1;
-        const cat = catById.get(p.category_id);
-        if (cat?.parent_id) {
-          counts[cat.parent_id] = (counts[cat.parent_id] || 0) + 1;
-          const parent = catById.get(cat.parent_id);
-          if (parent?.slug) {
-            counts[parent.slug] = (counts[parent.slug] || 0) + 1;
-          }
-        }
-      }
-      if (p.categories?.slug) {
-        counts[p.categories.slug] = (counts[p.categories.slug] || 0) + 1;
-      }
-    });
-    return counts;
-  }, [products, categories]);
+  // Hitung total produk per kategori (menghindari double-counting parent dari server)
+  const categoryCounts = useMemo(
+    () => resolveCategoryProductCounts(categories, products),
+    [products, categories]
+  );
 
   const activeCategoryLabel = useMemo(() => {
     if (selectedCategory === "all") return "Semua Produk";

@@ -23,7 +23,10 @@ import {
   fetchPublicCategories,
   fetchPublicProductsTotal,
 } from "@/lib/public-api";
-import { buildCategoryTree } from "@/lib/category-utils";
+import {
+  buildCategoryTree,
+  resolveCategoryProductCounts,
+} from "@/lib/category-utils";
 import ThemeToggleButton from "@/components/atoms/ThemeToggleButton";
 import {
   Reveal,
@@ -59,23 +62,14 @@ export default async function HomePage() {
     fetchPublicProductsTotal(),
   ]);
 
-  const directCounts: Record<string, number> = {};
-  categories.forEach((c) => {
-    directCounts[c.id] = c.product_count ?? 0;
-  });
+  const categoryCounts = resolveCategoryProductCounts(categories);
 
   const tree = buildCategoryTree(categories);
-  const parentCategories = tree.map(({ parent, children }) => {
-    const childSum = children.reduce(
-      (sum, c) => sum + (directCounts[c.id] || 0),
-      0
-    );
-    return {
-      id: parent.id,
-      name: parent.name,
-      count: (directCounts[parent.id] || 0) + childSum,
-    };
-  });
+  const parentCategories = tree.map(({ parent }) => ({
+    id: parent.id,
+    name: parent.name,
+    count: categoryCounts[parent.id] || 0,
+  }));
 
   const waConsultUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
     `Halo ${storeName}, saya ingin konsultasi / titip produk dari China.`
