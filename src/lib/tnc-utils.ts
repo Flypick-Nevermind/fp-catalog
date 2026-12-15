@@ -87,6 +87,30 @@ function normalizeTncItem(raw: Record<string, unknown>): TncItem {
   };
 }
 
+function normalizeTncTypeRecord(raw: Record<string, unknown>): TncType {
+  const rawItems = Array.isArray(raw.items) ? raw.items : [];
+  const items = rawItems
+    .filter((item): item is Record<string, unknown> =>
+      Boolean(item && typeof item === "object")
+    )
+    .map(normalizeTncItem)
+    .sort((a, b) => a.sort_order - b.sort_order);
+
+  return {
+    id: String(raw.id ?? ""),
+    code: String(raw.code ?? ""),
+    name: String(raw.name ?? ""),
+    description:
+      raw.description !== undefined && raw.description !== null
+        ? String(raw.description)
+        : null,
+    sort_order: Number(raw.sort_order ?? 0) || 0,
+    items,
+    created_at: raw.created_at ? String(raw.created_at) : undefined,
+    updated_at: raw.updated_at ? String(raw.updated_at) : undefined,
+  };
+}
+
 /**
  * Menormalisasi & mengurutkan daftar tipe TnC beserta item di dalamnya berdasarkan `sort_order`.
  */
@@ -101,30 +125,32 @@ export function normalizeAdminTncTypes(payload: unknown): TncType[] {
 
   return list
     .filter((t): t is Record<string, unknown> => Boolean(t && typeof t === "object"))
-    .map((raw) => {
-      const rawItems = Array.isArray(raw.items) ? raw.items : [];
-      const items = rawItems
-        .filter((item): item is Record<string, unknown> =>
-          Boolean(item && typeof item === "object")
-        )
-        .map(normalizeTncItem)
-        .sort((a, b) => a.sort_order - b.sort_order);
-
-      return {
-        id: String(raw.id ?? ""),
-        code: String(raw.code ?? ""),
-        name: String(raw.name ?? ""),
-        description:
-          raw.description !== undefined && raw.description !== null
-            ? String(raw.description)
-            : null,
-        sort_order: Number(raw.sort_order ?? 0) || 0,
-        items,
-        created_at: raw.created_at ? String(raw.created_at) : undefined,
-        updated_at: raw.updated_at ? String(raw.updated_at) : undefined,
-      };
-    })
+    .map(normalizeTncTypeRecord)
     .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
+}
+
+/**
+ * Menormalisasi response detail tipe TnC (`GET /admin/tnc/types/{id}`) beserta semua item (termasuk disabled).
+ */
+export function normalizeAdminTncTypeDetail(
+  payload: unknown,
+  fallbackId?: string
+): TncType | null {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return null;
+  }
+
+  const obj = payload as Record<string, unknown>;
+  const typeObj =
+    obj.type && typeof obj.type === "object" && !Array.isArray(obj.type)
+      ? { ...(obj.type as Record<string, unknown>), items: obj.items ?? (obj.type as Record<string, unknown>).items }
+      : obj;
+
+  const normalized = normalizeTncTypeRecord(typeObj);
+  if (!normalized.id && fallbackId) {
+    normalized.id = fallbackId;
+  }
+  return normalized.id ? normalized : null;
 }
 
 /**

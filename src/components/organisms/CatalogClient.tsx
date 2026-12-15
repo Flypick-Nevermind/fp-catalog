@@ -33,9 +33,14 @@ import {
 import { Category, Product, PublicAdSlot } from "@/types/database";
 import { formatIDR, cn } from "@/lib/utils";
 import {
+  getCatalogVariantSwatches,
+  getVariantPriceSummary,
+} from "@/lib/variant-utils";
+import {
   buildCategoryTree,
   getCategoryPathLabel,
   getInclusiveCategoryIds,
+  resolveCategoryProductCounts,
 } from "@/lib/category-utils";
 import { useInquiryCart } from "@/context/InquiryCartContext";
 import { useWishlist } from "@/context/WishlistContext";
@@ -121,6 +126,7 @@ export default function CatalogClient({
   const [onlyFavorites, setOnlyFavorites] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [loadedServerQuery, setLoadedServerQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [priceRange, setPriceRange] = useState<PriceRangeOption>("all");
   const [sortBy, setSortBy] = useState<SortOption>("random");
@@ -130,6 +136,9 @@ export default function CatalogClient({
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [showStickyFilterBtn, setShowStickyFilterBtn] = useState(false);
   const [adSlots, setAdSlots] = useState<PublicAdSlot[]>([null, null, null]);
+  const [selectedVariantByProductId, setSelectedVariantByProductId] = useState<
+    Record<string, string>
+  >({});
 
   useEffect(() => {
     let active = true;
@@ -199,6 +208,7 @@ export default function CatalogClient({
         productBatchMapRef.current.clear();
         res.items.forEach((p) => productBatchMapRef.current.set(p.id, 1));
         setLoadedProducts(res.items);
+        setLoadedServerQuery(searchQuery.trim().toLowerCase());
         setServerPage(1);
         setServerTotal(res.total);
         setHasMoreServer(
@@ -498,9 +508,26 @@ export default function CatalogClient({
       const query = searchQuery.trim().toLowerCase();
       if (!query) return true;
 
+      if (
+        selectedCategory !== "inquiry_cart" &&
+        !onlyFavorites &&
+        loadedServerQuery === query
+      ) {
+        return true;
+      }
+
       const matchesName = product.name.toLowerCase().includes(query);
       const matchesSku = product.sku?.toLowerCase().includes(query) ?? false;
       const matchesDesc = product.description?.toLowerCase().includes(query);
+      const matchesCheapestVariant =
+        product.cheapest_variant?.name.toLowerCase().includes(query) ||
+        (product.cheapest_variant?.sku?.toLowerCase().includes(query) ?? false);
+      const matchesVariants =
+        product.variants?.some(
+          (variant) =>
+            variant.name.toLowerCase().includes(query) ||
+            (variant.sku?.toLowerCase().includes(query) ?? false)
+        ) ?? false;
       const matchesCategoryName = getCategoryPathLabel(
         categories,
         product.category_id,
@@ -509,7 +536,14 @@ export default function CatalogClient({
         .toLowerCase()
         .includes(query);
 
-      return matchesName || matchesSku || matchesDesc || matchesCategoryName;
+      return (
+        matchesName ||
+        matchesSku ||
+        matchesDesc ||
+        matchesCheapestVariant ||
+        matchesVariants ||
+        matchesCategoryName
+      );
     });
 
     return [...filtered].sort((a, b) => {
@@ -551,6 +585,7 @@ export default function CatalogClient({
     selectedCategory,
     priceRange,
     searchQuery,
+    loadedServerQuery,
     sortBy,
     randomSeed,
     cartItems,
@@ -703,50 +738,11 @@ export default function CatalogClient({
     );
   }, [categoryTree, selectedCategory]);
 
-  // Hitung total produk per kategori (akumulasi ke kategori induk) untuk label filter
-  const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    const catById = new Map(categories.map((c) => [c.id, c]));
-    const hasServerCounts = categories.some(
-      (c) => typeof c.product_count === "number"
-    );
-
-    if (hasServerCounts) {
-      categories.forEach((c) => {
-        const count = c.product_count ?? 0;
-        counts[c.id] = (counts[c.id] || 0) + count;
-        if (c.slug) {
-          counts[c.slug] = (counts[c.slug] || 0) + count;
-        }
-        if (c.parent_id) {
-          counts[c.parent_id] = (counts[c.parent_id] || 0) + count;
-          const parent = catById.get(c.parent_id);
-          if (parent?.slug) {
-            counts[parent.slug] = (counts[parent.slug] || 0) + count;
-          }
-        }
-      });
-      return counts;
-    }
-
-    products.forEach((p) => {
-      if (p.category_id) {
-        counts[p.category_id] = (counts[p.category_id] || 0) + 1;
-        const cat = catById.get(p.category_id);
-        if (cat?.parent_id) {
-          counts[cat.parent_id] = (counts[cat.parent_id] || 0) + 1;
-          const parent = catById.get(cat.parent_id);
-          if (parent?.slug) {
-            counts[parent.slug] = (counts[parent.slug] || 0) + 1;
-          }
-        }
-      }
-      if (p.categories?.slug) {
-        counts[p.categories.slug] = (counts[p.categories.slug] || 0) + 1;
-      }
-    });
-    return counts;
-  }, [products, categories]);
+  // Hitung total produk per kategori (menghindari double-counting parent dari server)
+  const categoryCounts = useMemo(
+    () => resolveCategoryProductCounts(categories, products),
+    [products, categories]
+  );
 
   const activeCategoryLabel = useMemo(() => {
     if (selectedCategory === "all") return "Semua Produk";
@@ -1740,7 +1736,41 @@ export default function CatalogClient({
                       ) || "Koleksi Umum";
 
                     const isCardHighlighted = highlightedSlug === product.slug;
-                    const inCart = isInCart(product.id);
+                    const variantSummary = getVariantPriceSummary(
+                      product.variants,
+                      Number(product.price)
+                    );
+                    const variantSwatches = getCatalogVariantSwatches(
+                      product.variants
+                    );
+                    const previewVariantId =
+                      selectedVariantByProductId[product.id] ?? "";
+                    const previewVariant = previewVariantId
+                      ? (product.variants || []).find(
+                          (v) => v.id === previewVariantId
+                        ) ?? null
+                      : null;
+                    const previewSwatch = previewVariant
+                      ? variantSwatches.find(
+                          (s) => s.id === previewVariant.id
+                        ) ?? null
+                      : null;
+                    const displayedCoverUrl =
+                      previewSwatch?.imageUrl ||
+                      coverUrl ||
+                      variantSwatches[0]?.imageUrl ||
+                      null;
+                    const displayedPrice = previewVariant
+                      ? Number(previewVariant.price)
+                      : Number(product.price);
+                    const detailHref = previewVariant
+                      ? `/product/${product.slug}?variant=${encodeURIComponent(
+                          previewVariant.id
+                        )}`
+                      : `/product/${product.slug}`;
+                    const inCart = previewVariant
+                      ? isInCart(product.id, previewVariant.id)
+                      : isInCart(product.id);
 
                     return (
                       <article
@@ -1755,14 +1785,18 @@ export default function CatalogClient({
                       >
                         {/* Gambar Cover (Aspect Square - bersih tanpa badge overlay agar tidak menutupi logo) */}
                         <Link
-                          href={`/product/${product.slug}`}
+                          href={detailHref}
                           onClick={() => handleProductClick(product.slug)}
                           className="relative aspect-square w-full overflow-hidden bg-slate-100"
                         >
-                          {coverUrl ? (
+                          {displayedCoverUrl ? (
                             <Image
-                              src={coverUrl}
-                              alt={product.name}
+                              src={displayedCoverUrl}
+                              alt={
+                                previewVariant
+                                  ? `${product.name} - ${previewVariant.name}`
+                                  : product.name
+                              }
                               fill
                               priority={idx < 4}
                               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
@@ -1789,21 +1823,106 @@ export default function CatalogClient({
                             </div>
 
                             <Link
-                              href={`/product/${product.slug}`}
+                              href={detailHref}
                               onClick={() => handleProductClick(product.slug)}
                             >
                               <h3 className="line-clamp-2 text-[13px] font-semibold leading-snug text-slate-900 transition-colors group-hover:text-slate-700 sm:text-[15px]">
                                 {product.name}
                               </h3>
                             </Link>
-                            {product.sku && (
-                              <p className="mt-1 truncate font-mono text-[10px] font-medium text-slate-500 sm:text-[11px]">
-                                SKU: {product.sku}
-                              </p>
+                            {(product.sku || variantSummary.count > 1) && (
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                {(previewVariant?.sku || product.sku) && (
+                                  <p className="truncate font-mono text-[10px] font-medium text-slate-500 sm:text-[11px]">
+                                    SKU: {previewVariant?.sku || product.sku}
+                                  </p>
+                                )}
+                                {variantSummary.count > 1 && (
+                                  <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">
+                                    {variantSummary.count} varian
+                                  </span>
+                                )}
+                              </div>
                             )}
                             <p className="mt-1.5 text-sm font-extrabold tracking-tight text-slate-900 sm:mt-2 sm:text-lg">
-                              {formatIDR(Number(product.price))}
+                              {!previewVariant && variantSummary.hasRange && (
+                                <span className="mr-1 text-[11px] font-semibold text-slate-500">
+                                  Mulai
+                                </span>
+                              )}
+                              {formatIDR(displayedPrice)}
                             </p>
+
+                            {/* Thumbnail Foto Varian (klik untuk preview foto varian di katalog) */}
+                            {variantSwatches.length > 1 && (
+                              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                {coverUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setSelectedVariantByProductId((prev) => {
+                                        const next = { ...prev };
+                                        delete next[product.id];
+                                        return next;
+                                      })
+                                    }
+                                    title="Foto utama produk"
+                                    aria-label="Foto utama produk"
+                                    className={cn(
+                                      "h-6 w-6 shrink-0 overflow-hidden rounded-md border transition",
+                                      !previewVariant
+                                        ? "border-slate-900 ring-2 ring-slate-900/20"
+                                        : "border-slate-200 opacity-75 hover:opacity-100"
+                                    )}
+                                  >
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={coverUrl}
+                                      alt={product.name}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  </button>
+                                )}
+                                {variantSwatches.slice(0, 4).map((swatch) => {
+                                  const isSelected =
+                                    previewVariant?.id === swatch.id;
+                                  return (
+                                    <button
+                                      key={swatch.id}
+                                      type="button"
+                                      onClick={() =>
+                                        setSelectedVariantByProductId(
+                                          (prev) => ({
+                                            ...prev,
+                                            [product.id]: swatch.id,
+                                          })
+                                        )
+                                      }
+                                      title={swatch.name}
+                                      aria-label={`Pilih varian ${swatch.name}`}
+                                      className={cn(
+                                        "h-6 w-6 shrink-0 overflow-hidden rounded-md border transition",
+                                        isSelected
+                                          ? "border-slate-900 ring-2 ring-slate-900/20"
+                                          : "border-slate-200 opacity-75 hover:opacity-100"
+                                      )}
+                                    >
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img
+                                        src={swatch.imageUrl}
+                                        alt={swatch.name}
+                                        className="h-full w-full object-cover"
+                                      />
+                                    </button>
+                                  );
+                                })}
+                                {variantSwatches.length > 4 && (
+                                  <span className="text-[10px] font-semibold text-slate-500">
+                                    +{variantSwatches.length - 4}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
 
                           {/* Tombol Aksi: + Titip & Detail */}
@@ -1820,9 +1939,13 @@ export default function CatalogClient({
                                     id: product.id,
                                     slug: product.slug,
                                     name: product.name,
-                                    sku: product.sku,
-                                    price: Number(product.price),
-                                    coverUrl,
+                                    sku: previewVariant?.sku || product.sku,
+                                    variantId: previewVariant?.id ?? null,
+                                    variantName: previewVariant?.name ?? null,
+                                    price: previewVariant
+                                      ? Number(previewVariant.price)
+                                      : Number(product.price),
+                                    coverUrl: displayedCoverUrl,
                                     categoryName,
                                   });
                                 }
@@ -1853,7 +1976,7 @@ export default function CatalogClient({
                             </button>
 
                             <Link
-                              href={`/product/${product.slug}`}
+                              href={detailHref}
                               onClick={() => handleProductClick(product.slug)}
                               className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-slate-900 px-2 py-2 text-[11px] font-semibold text-white transition hover:bg-slate-800 sm:px-3 sm:py-2.5 sm:text-xs"
                             >

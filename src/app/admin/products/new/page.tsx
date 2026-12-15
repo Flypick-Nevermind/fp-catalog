@@ -6,6 +6,7 @@ import { listAdminCategoriesAction } from "@/app/actions/categories";
 import { listAdminPriceRulesAction } from "@/app/actions/price-rules";
 import { listAdminProductClassesAction } from "@/app/actions/product-classes";
 import ProductForm from "@/components/organisms/ProductForm";
+import { fetchPublicActiveYuanRate } from "@/lib/public-api";
 import { Category, PriceRule, ProductClass } from "@/types/database";
 
 export const dynamic = "force-dynamic";
@@ -16,20 +17,24 @@ export default async function NewProductPage() {
   let categories: Category[] = [];
   let productClasses: ProductClass[] = [];
   let priceRules: PriceRule[] = [];
+  let activeYuanRate: number | null = null;
 
   try {
-    const [categoriesRes, classesRes, rulesRes] = await Promise.all([
+    const [categoriesRes, classesRes, rulesRes, rate] = await Promise.all([
       listAdminCategoriesAction(),
       listAdminProductClassesAction(),
       listAdminPriceRulesAction({ enabled: true }),
+      fetchPublicActiveYuanRate(),
     ]);
     categories = categoriesRes.data || [];
     productClasses = classesRes.data || [];
     priceRules = rulesRes.data || [];
+    activeYuanRate = rate;
   } catch {
     categories = [];
     productClasses = [];
     priceRules = [];
+    activeYuanRate = null;
   }
 
   return (
@@ -44,7 +49,7 @@ export default async function NewProductPage() {
             <span>Kembali</span>
           </Link>
           <p className="text-xs text-slate-500">
-            Unggah foto produk, spesifikasi dinamis, dan harga jual
+            Tambahkan produk beserta varian, harga jual, spesifikasi, dan foto dalam 1 langkah
           </p>
         </div>
       </div>
@@ -53,6 +58,7 @@ export default async function NewProductPage() {
         categories={categories}
         productClasses={productClasses}
         priceRules={priceRules}
+        initialActiveYuanRate={activeYuanRate}
       />
     </div>
   );

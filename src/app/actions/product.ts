@@ -13,6 +13,11 @@ import { Category, Product, ProductAttribute, ProductStatus } from "@/types/data
 import { getPublicAttributes } from "@/lib/jastip-calc";
 import { PRODUCT_SKU_MAX_LENGTH } from "@/constants/product";
 import { isValidProductSku, slugify } from "@/lib/utils";
+import {
+  BackendVariantOut,
+  resolveProductFieldsFromVariants,
+  validateAndBuildVariantPayload,
+} from "@/lib/variant-utils";
 
 const productAttributeSchema = z.object({
   key: z.string().trim().min(1, "Nama spesifikasi tidak boleh kosong"),
@@ -23,6 +28,16 @@ const productImageSchema = z.object({
   image_url: z.string().url("URL gambar tidak valid"),
   is_primary: z.boolean(),
   order_index: z.number().int().min(0),
+});
+
+const productVariantSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().trim().min(1, "Nama varian wajib diisi"),
+  sku: z.string().nullable().optional(),
+  price: z.coerce.number().nullable().optional(),
+  yuan_price: z.coerce.number().nullable().optional(),
+  attrs: z.array(productAttributeSchema).optional().default([]),
+  images: z.array(productImageSchema).optional().default([]),
 });
 
 const productSchema = z.object({
@@ -49,7 +64,7 @@ const productSchema = z.object({
     )
     .optional()
     .default(""),
-  price: z.coerce.number().min(0, "Harga tidak boleh negatif"),
+  price: z.coerce.number().min(0, "Harga tidak boleh negatif").optional().default(0),
   actual_weight_grams: z.coerce.number().int().min(0).nullable().optional(),
   weight_grams: z.coerce.number().int().min(0).optional(),
   yuan_price: z.coerce.number().min(0).optional(),
@@ -60,9 +75,11 @@ const productSchema = z.object({
   class_id: z.string().nullable().optional(),
   status: z.enum(["published", "draft"]),
   attributes: z.array(productAttributeSchema).default([]),
-  images: z
-    .array(productImageSchema)
-    .min(1, "Minimal unggah 1 foto produk"),
+  images: z.array(productImageSchema).default([]),
+  variants: z
+    .array(productVariantSchema)
+    .min(1, "Minimal 1 varian produk wajib diisi"),
+  allow_empty_images: z.boolean().optional(),
 });
 
 export type SaveProductPayload = z.infer<typeof productSchema>;
@@ -91,7 +108,7 @@ interface BackendProductOut {
   slug: string;
   description?: string;
   source_url?: string;
-  price: number;
+  price?: number | null;
   display_price?: number | null;
   yuan_price?: number | null;
   category_id?: string | null;
@@ -103,6 +120,8 @@ interface BackendProductOut {
   images?: BackendProductImageOut[];
   image_count?: number;
   primary_image?: string | null;
+  variants?: BackendVariantOut[];
+  cheapest_variant?: BackendVariantOut | null;
   created_at?: string;
 }
 
@@ -162,27 +181,39 @@ function mapBackendProduct(
         }
       : matchedCategory;
 
+  const resolved = resolveProductFieldsFromVariants({
+    productId: item.id,
+    rawPrice: item.price,
+    rawDisplayPrice: item.display_price,
+    rawYuanPrice: item.yuan_price,
+    rawSku: item.sku,
+    rawAttributes: attributes,
+    rawImages: productImages,
+    rawVariants: item.variants,
+    rawCheapestVariant: item.cheapest_variant,
+    preferDisplayPrice: false,
+  });
+
   return {
     id: item.id,
     name: item.name,
-    sku: item.sku || null,
+    sku: resolved.sku,
     slug: item.slug,
     description: item.description || "",
     source_url: item.source_url || "",
-    price: Number(item.price) || 0,
-    display_price:
-      item.display_price !== undefined && item.display_price !== null
-        ? Number(item.display_price)
-        : null,
-    yuan_price: item.yuan_price != null ? Number(item.yuan_price) : null,
+    price: resolved.price,
+    display_price: resolved.display_price,
+    yuan_price: resolved.yuan_price,
     category_id: item.category_id ?? null,
     class_id: item.class_id ?? null,
     class_name: item.class_name ?? null,
-    attributes,
+    attributes: resolved.attributes,
     status: item.status === "published" ? "published" : "draft",
     created_at: item.created_at || new Date().toISOString(),
     categories: fallbackCategory,
-    product_images: productImages,
+    product_images: resolved.product_images,
+    variants: resolved.variants,
+    cheapest_variant: resolved.cheapest_variant,
   };
 }
 
@@ -495,56 +526,64 @@ export async function saveProductAction(
   }
 
   const data = parsed.data;
-  const cleanAttributes = getPublicAttributes(data.attributes);
-  const hasPrimary = data.images.some((img) => img.is_primary);
-  const images = data.images.map((img, idx) => ({
-    url: img.image_url,
-    is_primary: hasPrimary ? img.is_primary : idx === 0,
-    order_index: idx,
-  }));
+  const isUpdate = Boolean(data.id);
+
+  const builtVariants: Record<string, unknown>[] = [];
+  for (let i = 0; i < data.variants.length; i++) {
+    const v = data.variants[i];
+    const built = validateAndBuildVariantPayload(
+      {
+        id: v.id,
+        name: v.name,
+        sku: v.sku,
+        price: v.price,
+        yuan_price: v.yuan_price,
+        attrs: getPublicAttributes(v.attrs || []),
+        images: v.images || [],
+      },
+      { isUpdate }
+    );
+    if (built.error || !built.payload) {
+      return {
+        success: false,
+        error: `Varian "${v.name || `#${i + 1}`}": ${
+          built.error || "Data varian tidak valid."
+        }`,
+      };
+    }
+    builtVariants.push(built.payload);
+  }
 
   const body: Record<string, unknown> = {
     name: data.name,
-    description: data.description || "",
-    price: data.price,
-    yuan_price: Number(data.yuan_price) || 0,
     status: data.status,
-    images,
-    attributes: cleanAttributes,
+    variants: builtVariants,
   };
 
   const normalizedSlug = data.slug ? slugify(data.slug) : "";
-  if (normalizedSlug) {
+  if (!isUpdate && normalizedSlug) {
     body.slug = normalizedSlug;
-  }
-
-  const trimmedSku = data.sku ? data.sku.trim() : "";
-  if (trimmedSku) {
-    body.sku = trimmedSku;
-  } else if (data.id) {
-    body.sku = "";
   }
 
   if (data.source_url) {
     body.source_url = data.source_url;
-  } else if (data.id) {
+  } else if (isUpdate) {
     body.source_url = "";
   }
 
   if (data.category_id) {
     body.category_id = data.category_id;
-  } else if (data.id) {
+  } else if (isUpdate) {
     body.category_id = "";
   }
 
   if (data.class_id) {
     body.class_id = data.class_id;
-  } else if (data.id) {
+  } else if (isUpdate) {
     body.class_id = "";
   }
 
   try {
-    const isUpdate = Boolean(data.id);
     const url = isUpdate
       ? `${getApiBaseUrl()}/admin/products/${encodeURIComponent(data.id!)}`
       : `${getApiBaseUrl()}/admin/products`;
@@ -560,7 +599,11 @@ export async function saveProductAction(
     });
 
     const apiRes = await parseApiResponse<
-      Partial<BackendProductOut> & { id?: string; slug?: string }
+      Partial<BackendProductOut> & {
+        id?: string;
+        product_id?: string;
+        slug?: string;
+      }
     >(res);
 
     if (!apiRes.ok) {
@@ -579,7 +622,7 @@ export async function saveProductAction(
     return {
       success: true,
       data: {
-        id: apiRes.data?.id || data.id || "",
+        id: apiRes.data?.product_id || apiRes.data?.id || data.id || "",
         slug: apiRes.data?.slug || data.slug,
       },
     };
@@ -1002,8 +1045,6 @@ export async function bulkImportProductsAction(
 
     const body: Record<string, unknown> = {
       name: trimmedName,
-      description: (row.description || "").trim(),
-      price: Number(row.finalPrice) || 0,
       status: existing
         ? row.status === "published"
           ? "published"
@@ -1024,7 +1065,26 @@ export async function bulkImportProductsAction(
         );
         continue;
       }
-      body.sku = cleanSku;
+      if (!existing) {
+        body.variants = [
+          {
+            name: "Standar",
+            sku: cleanSku,
+            price: Number(row.finalPrice) || 0,
+            attrs: [],
+            images: [],
+          },
+        ];
+      }
+    } else if (!existing) {
+      body.variants = [
+        {
+          name: "Standar",
+          price: Number(row.finalPrice) || 0,
+          attrs: [],
+          images: [],
+        },
+      ];
     }
     if (row.sourceUrl && /^https?:\/\/.+/i.test(row.sourceUrl.trim())) {
       body.source_url = row.sourceUrl.trim();

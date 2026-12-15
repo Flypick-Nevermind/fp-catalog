@@ -1,8 +1,30 @@
+import fs from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 
-const isLaunchGateDisabled =
-  (process.env.NEXT_PUBLIC_CATALOG_LAUNCH_AT || "").trim().toLowerCase() ===
-  "off";
+function resolveLaunchEnv(): string {
+  const fromEnv = process.env.NEXT_PUBLIC_CATALOG_LAUNCH_AT;
+  if (fromEnv !== undefined) return fromEnv;
+
+  try {
+    const envPath = path.resolve(process.cwd(), ".env");
+    if (fs.existsSync(envPath)) {
+      const content = fs.readFileSync(envPath, "utf-8");
+      const match = content.match(
+        /^\s*NEXT_PUBLIC_CATALOG_LAUNCH_AT\s*=\s*["']?([^"'\r\n]+)["']?/m
+      );
+      if (match?.[1]) return match[1];
+    }
+  } catch {
+    // Abaikan jika gagal membaca .env
+  }
+  return "";
+}
+
+const launchEnvValue = resolveLaunchEnv().trim().toLowerCase();
+const isLaunchGateDisabled = ["off", "false", "disabled", "0", "none"].includes(
+  launchEnvValue
+);
 
 test.describe("Halaman Pre-Launch /catalog (Will Be Launching Soon)", () => {
   test.skip(

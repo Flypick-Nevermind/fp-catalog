@@ -4,6 +4,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { getApiBaseUrl, parseApiResponse } from "@/lib/api-client";
 import { getAdminSession } from "@/app/actions/auth";
 import {
+  normalizeAdminTncTypeDetail,
   normalizeAdminTncTypes,
   normalizeTncCode,
   TncItemInput,
@@ -50,6 +51,60 @@ async function requireSuperAdminToken(): Promise<
   return { accessToken: session.accessToken };
 }
 
+async function fetchAdminTncTypeDetail(
+  id: string,
+  accessToken: string
+): Promise<TncActionResult<TncType>> {
+  try {
+    const res = await fetch(
+      `${getApiBaseUrl()}/admin/tnc/types/${encodeURIComponent(id)}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+        cache: "no-store",
+      }
+    );
+
+    const parsed = await parseApiResponse<unknown>(res);
+    if (!parsed.ok) {
+      return {
+        success: false,
+        error: parsed.errorMessage || "Gagal memuat detail tipe TnC.",
+      };
+    }
+
+    const detail = normalizeAdminTncTypeDetail(parsed.data, id);
+    if (!detail) {
+      return {
+        success: false,
+        error: "Format detail tipe TnC tidak valid.",
+      };
+    }
+
+    return { success: true, data: detail };
+  } catch {
+    return {
+      success: false,
+      error: "Gagal terhubung ke server.",
+    };
+  }
+}
+
+export async function getAdminTncTypeDetailAction(
+  id: string
+): Promise<TncActionResult<TncType>> {
+  const auth = await requireSuperAdminToken();
+  if ("error" in auth) {
+    return { success: false, error: auth.error };
+  }
+  if (!id?.trim()) {
+    return { success: false, error: "ID tipe TnC tidak valid." };
+  }
+  return fetchAdminTncTypeDetail(id, auth.accessToken);
+}
+
 export async function listAdminTncAction(): Promise<TncActionResult<TncType[]>> {
   const auth = await requireSuperAdminToken();
   if ("error" in auth) {
@@ -73,9 +128,24 @@ export async function listAdminTncAction(): Promise<TncActionResult<TncType[]>> 
       };
     }
 
+    const baseTypes = normalizeAdminTncTypes(parsed.data);
+    // GET /admin/tnc mengembalikan ringkasan tipe; ambil semua item (termasuk disabled) dari GET /admin/tnc/types/{id}
+    const hydratedTypes = await Promise.all(
+      baseTypes.map(async (typeItem) => {
+        if (!typeItem.id || typeItem.items.length > 0) {
+          return typeItem;
+        }
+        const detailRes = await fetchAdminTncTypeDetail(
+          typeItem.id,
+          auth.accessToken
+        );
+        return detailRes.success && detailRes.data ? detailRes.data : typeItem;
+      })
+    );
+
     return {
       success: true,
-      data: normalizeAdminTncTypes(parsed.data),
+      data: hydratedTypes,
     };
   } catch {
     return {

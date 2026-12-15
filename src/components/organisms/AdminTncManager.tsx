@@ -22,6 +22,7 @@ import {
   createTncTypeAction,
   deleteTncItemAction,
   deleteTncTypeAction,
+  getAdminTncTypeDetailAction,
   listAdminTncAuditAction,
   updateTncItemAction,
   updateTncTypeAction,
@@ -116,6 +117,15 @@ export default function AdminTncManager({
   const [auditError, setAuditError] = useState<string | null>(null);
   const auditPerPage = 20;
 
+  const refreshTypeDetail = useCallback(async (typeId: string) => {
+    if (!typeId) return;
+    const res = await getAdminTncTypeDetailAction(typeId);
+    if (res.success && res.data) {
+      const updated = res.data;
+      setTypes((prev) => prev.map((t) => (t.id === typeId ? updated : t)));
+    }
+  }, []);
+
   const loadAudit = useCallback(
     async (target: AuditTargetFilter, page: number) => {
       setAuditLoading(true);
@@ -207,6 +217,9 @@ export default function AdminTncManager({
           ? "Tipe TnC berhasil diperbarui."
           : "Tipe TnC baru berhasil ditambahkan."
       );
+      if (editingType) {
+        void refreshTypeDetail(editingType.id);
+      }
       router.refresh();
     } catch {
       const msg = "Gagal terhubung ke server.";
@@ -297,6 +310,7 @@ export default function AdminTncManager({
           ? "Item TnC berhasil diperbarui."
           : "Item TnC baru berhasil ditambahkan."
       );
+      void refreshTypeDetail(selectedType.id);
       router.refresh();
     } catch {
       const msg = "Gagal terhubung ke server.";
@@ -350,6 +364,9 @@ export default function AdminTncManager({
       }
       setDeletingItem(null);
       toast.success("Item TnC berhasil dihapus.");
+      if (selectedTypeId) {
+        void refreshTypeDetail(selectedTypeId);
+      }
       router.refresh();
     } catch {
       toast.error("Gagal terhubung ke server.");
@@ -485,7 +502,10 @@ export default function AdminTncManager({
                       <div className="flex items-start justify-between gap-2">
                         <button
                           type="button"
-                          onClick={() => setSelectedTypeId(t.id)}
+                          onClick={() => {
+                            setSelectedTypeId(t.id);
+                            void refreshTypeDetail(t.id);
+                          }}
                           className="min-w-0 flex-1 text-left"
                         >
                           <div className="flex items-center gap-2">
@@ -720,7 +740,7 @@ export default function AdminTncManager({
                         )}
                       </div>
                       {detailText && (
-                        <p className="break-all text-xs text-slate-600 dark:text-slate-400">
+                        <p className="break-words text-xs text-slate-600 dark:text-slate-400">
                           {detailText}
                         </p>
                       )}
@@ -772,7 +792,7 @@ export default function AdminTncManager({
       {/* Modal Tambah/Edit Tipe TnC */}
       {typeModalOpen && (
         <div className="fixed inset-0 z-50 !mt-0 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
                 {editingType ? "Edit Tipe TnC" : "Tambah Tipe TnC"}
@@ -873,7 +893,7 @@ export default function AdminTncManager({
       {/* Modal Tambah/Edit Item TnC */}
       {itemModalOpen && selectedType && (
         <div className="fixed inset-0 z-50 !mt-0 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
               <div>
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">

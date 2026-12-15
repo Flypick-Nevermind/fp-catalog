@@ -120,3 +120,65 @@ export function isCategoryOrParentSub200g(
   }
   return false;
 }
+
+/**
+ * Menghitung jumlah produk per kategori (diindeks oleh id & slug).
+ * Catatan: field `product_count` dari API `/public/categories` sudah bersifat
+ * inklusif (mencakup sub-kategori di bawah parent), sehingga tidak dijumlahkan ulang.
+ * Saat menghitung fallback dari daftar `products`, jumlah anak tetap terakumulasi ke parent.
+ */
+export function resolveCategoryProductCounts(
+  categories: Category[],
+  products: Array<{
+    category_id?: string | null;
+    categories?: { slug?: string | null } | null;
+  }> = []
+): Record<string, number> {
+  const counts: Record<string, number> = {};
+  const hasServerCounts = categories.some(
+    (c) => typeof c.product_count === "number"
+  );
+
+  if (hasServerCounts) {
+    const childSumByParent = new Map<string, number>();
+    for (const c of categories) {
+      if (c.parent_id) {
+        childSumByParent.set(
+          c.parent_id,
+          (childSumByParent.get(c.parent_id) || 0) + (c.product_count ?? 0)
+        );
+      }
+    }
+
+    for (const c of categories) {
+      const serverCount = c.product_count ?? 0;
+      const resolvedCount = c.parent_id
+        ? serverCount
+        : Math.max(serverCount, childSumByParent.get(c.id) ?? 0);
+      counts[c.id] = resolvedCount;
+      if (c.slug) {
+        counts[c.slug] = resolvedCount;
+      }
+    }
+    return counts;
+  }
+
+  const catById = new Map(categories.map((c) => [c.id, c]));
+  for (const p of products) {
+    if (p.category_id) {
+      counts[p.category_id] = (counts[p.category_id] || 0) + 1;
+      const cat = catById.get(p.category_id);
+      if (cat?.parent_id) {
+        counts[cat.parent_id] = (counts[cat.parent_id] || 0) + 1;
+        const parent = catById.get(cat.parent_id);
+        if (parent?.slug) {
+          counts[parent.slug] = (counts[parent.slug] || 0) + 1;
+        }
+      }
+    }
+    if (p.categories?.slug) {
+      counts[p.categories.slug] = (counts[p.categories.slug] || 0) + 1;
+    }
+  }
+  return counts;
+}

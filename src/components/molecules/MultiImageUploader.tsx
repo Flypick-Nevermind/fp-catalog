@@ -27,6 +27,7 @@ interface MultiImageUploaderProps {
   value: UploadedImageItem[];
   onChange: (items: UploadedImageItem[]) => void;
   error?: string;
+  enableGlobalPaste?: boolean;
 }
 
 interface PendingUpload {
@@ -39,6 +40,7 @@ export default function MultiImageUploader({
   value = [],
   onChange,
   error,
+  enableGlobalPaste = true,
 }: MultiImageUploaderProps) {
   const [pendingUploads, setPendingUploads] = useState<PendingUpload[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -46,6 +48,7 @@ export default function MultiImageUploader({
   const [isDropzoneHovered, setIsDropzoneHovered] = useState<boolean>(false);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
   // Ref agar listener paste selalu membaca daftar gambar paling mutakhir
   const latestValueRef = useRef<UploadedImageItem[]>(value);
@@ -183,7 +186,21 @@ export default function MultiImageUploader({
    * kapan saja saat Admin berada di halaman form produk.
    */
   useEffect(() => {
+    if (!enableGlobalPaste) return;
+
     const handleWindowPaste = (e: ClipboardEvent) => {
+      // Jangan tangkap paste di form belakang jika modal sedang terbuka di depan
+      const activeModal = document.querySelector(
+        '[role="dialog"][aria-modal="true"]'
+      );
+      if (
+        activeModal &&
+        containerRef.current &&
+        !activeModal.contains(containerRef.current)
+      ) {
+        return;
+      }
+
       const items = e.clipboardData?.items;
       if (!items || items.length === 0) return;
 
@@ -217,7 +234,7 @@ export default function MultiImageUploader({
     return () => {
       window.removeEventListener("paste", handleWindowPaste);
     };
-  }, [processAndUploadFiles]);
+  }, [enableGlobalPaste, processAndUploadFiles]);
 
   /**
    * Tombol klik manual "Paste dari Clipboard" (menggunakan Clipboard API browser)
@@ -322,7 +339,7 @@ export default function MultiImageUploader({
   };
 
   return (
-    <div className="space-y-4">
+    <div ref={containerRef} className="space-y-4">
       {/* Dropzone / Trigger Area + Paste Shortcut */}
       <div
         onClick={() => fileInputRef.current?.click()}
@@ -427,31 +444,58 @@ export default function MultiImageUploader({
                 className="h-full w-full object-cover pointer-events-none"
               />
 
-              {/* Badge Nomor Urut & Cover Utama di Bagian Atas */}
-              <div className="absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-1">
+              {/* Badge Nomor Urut, Cover Utama & Tombol Hapus (selalu terlihat) di Bagian Atas */}
+              <div className="absolute inset-x-2 top-2 flex items-center justify-between gap-1">
                 {item.is_primary ? (
                   <div className="flex items-center gap-1 rounded-full bg-slate-900/90 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
                     <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
                     Cover Utama
                   </div>
                 ) : (
-                  <span />
+                  <span className="rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-bold text-white backdrop-blur-sm">
+                    #{index + 1}
+                  </span>
                 )}
 
-                <span className="rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-bold text-white backdrop-blur-sm">
-                  #{index + 1}
-                </span>
+                <div className="flex items-center gap-1">
+                  {item.is_primary && (
+                    <span className="rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-bold text-white backdrop-blur-sm">
+                      #1
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    draggable={false}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRemoveImage(index);
+                    }}
+                    aria-label={`Hapus foto ${index + 1}`}
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-red-600/95 text-white shadow-sm transition hover:bg-red-700"
+                    title="Hapus Foto"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
 
-              {/* Tombol Geser Kiri / Kanan & Set Cover / Hapus di Bagian Bawah */}
+              {/* Tombol Geser Kiri / Kanan & Set Cover di Bagian Bawah */}
               <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1.5 bg-gradient-to-t from-black/85 via-black/50 to-transparent p-2.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
                 <div className="flex items-center justify-between gap-1">
                   {/* Geser Kiri & Kanan */}
                   <div className="inline-flex items-center gap-1">
                     <button
                       type="button"
+                      draggable={false}
                       disabled={index === 0}
-                      onClick={() => handleMoveImage(index, index - 1)}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleMoveImage(index, index - 1);
+                      }}
                       className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/90 text-slate-900 shadow-2xs transition hover:bg-white disabled:opacity-30"
                       title="Geser ke kiri"
                     >
@@ -459,8 +503,14 @@ export default function MultiImageUploader({
                     </button>
                     <button
                       type="button"
+                      draggable={false}
                       disabled={index === value.length - 1}
-                      onClick={() => handleMoveImage(index, index + 1)}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleMoveImage(index, index + 1);
+                      }}
                       className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/90 text-slate-900 shadow-2xs transition hover:bg-white disabled:opacity-30"
                       title="Geser ke kanan"
                     >
@@ -472,7 +522,13 @@ export default function MultiImageUploader({
                   {!item.is_primary && (
                     <button
                       type="button"
-                      onClick={() => handleSetPrimary(index)}
+                      draggable={false}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSetPrimary(index);
+                      }}
                       className="flex items-center gap-1 rounded-lg bg-white/95 px-2 py-1 text-[11px] font-semibold text-slate-900 shadow-2xs transition hover:bg-white"
                       title="Jadikan Cover Utama (#1)"
                     >
@@ -480,16 +536,6 @@ export default function MultiImageUploader({
                       Cover
                     </button>
                   )}
-
-                  {/* Hapus Foto */}
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveImage(index)}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-600/90 text-white shadow-2xs transition hover:bg-red-600"
-                    title="Hapus Foto"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
                 </div>
               </div>
             </div>
