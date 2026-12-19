@@ -7,6 +7,7 @@ import { getOrderDetailAction } from "@/app/actions/orders";
 import { listOrderStatusesAction } from "@/app/actions/order-statuses";
 import { listPoBatchesAction } from "@/app/actions/po-batches";
 import AdminOrderDetail from "@/components/organisms/AdminOrderDetail";
+import { fetchPublicActiveYuanRate } from "@/lib/public-api";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -17,12 +18,14 @@ export default async function AdminOrderDetailPage({
   params: { id: string };
 }) {
   noStore();
-  const [session, orderRes, statusesRes, batchesRes] = await Promise.all([
-    getAdminSession(),
-    getOrderDetailAction(params.id),
-    listOrderStatusesAction(),
-    listPoBatchesAction({ page: 1, per_page: 100 }),
-  ]);
+  const [session, orderRes, statusesRes, batchesRes, activeYuanRate] =
+    await Promise.all([
+      getAdminSession(),
+      getOrderDetailAction(params.id),
+      listOrderStatusesAction(),
+      listPoBatchesAction({ page: 1, per_page: 100 }),
+      fetchPublicActiveYuanRate(),
+    ]);
 
   if (!orderRes.success || !orderRes.data) {
     return (
@@ -52,6 +55,7 @@ export default async function AdminOrderDetailPage({
       order={orderRes.data}
       statuses={statusesRes.data || []}
       poBatches={batchesRes.data?.items || []}
+      activeYuanRate={activeYuanRate}
       isSuperAdmin={session?.user?.role === "superadmin"}
     />
   );

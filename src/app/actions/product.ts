@@ -11,6 +11,7 @@ import {
 import { listAdminProductClassesAction } from "@/app/actions/product-classes";
 import { Category, Product, ProductAttribute, ProductStatus } from "@/types/database";
 import { getPublicAttributes } from "@/lib/jastip-calc";
+import { fetchPublicProductBySlug } from "@/lib/public-api";
 import { PRODUCT_SKU_MAX_LENGTH } from "@/constants/product";
 import { isValidProductSku, slugify } from "@/lib/utils";
 import {
@@ -425,6 +426,37 @@ export async function getAdminProductByIdAction(
       data: null,
     };
   }
+}
+
+/**
+ * Mengambil detail produk katalog publik (beserta seluruh varian & harga markup display_price)
+ * untuk fitur "Ambil dari Katalog" pada form order admin.
+ */
+export async function getCatalogProductBySlugAction(
+  slug: string
+): Promise<ActionResponse<Product | null>> {
+  const session = await getAdminSession();
+  if (!session) {
+    return { success: false, error: "Sesi login telah berakhir.", data: null };
+  }
+
+  const cleanSlug = slug.trim();
+  if (!cleanSlug) {
+    return { success: false, error: "Slug produk tidak valid.", data: null };
+  }
+
+  const product = await fetchPublicProductBySlug(cleanSlug, undefined, {
+    noStore: true,
+  });
+  if (!product) {
+    return {
+      success: false,
+      error: "Produk katalog tidak ditemukan.",
+      data: null,
+    };
+  }
+
+  return { success: true, data: product };
 }
 
 /**

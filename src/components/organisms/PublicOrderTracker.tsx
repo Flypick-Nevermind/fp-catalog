@@ -21,6 +21,7 @@ import Badge from "@/components/atoms/Badge";
 import Skeleton from "@/components/atoms/Skeleton";
 import ThemeToggleButton from "@/components/atoms/ThemeToggleButton";
 import OrderTimeline from "@/components/molecules/OrderTimeline";
+import { groupLinesWithReversals } from "@/lib/order-utils";
 import {
   computePublicOrderSummary,
   isValidOrderCode,
@@ -76,6 +77,22 @@ export default function PublicOrderTracker({
   const events = useMemo(
     () => (Array.isArray(result?.status_events) ? result.status_events : []),
     [result?.status_events]
+  );
+  const groupedItems = useMemo(
+    () =>
+      groupLinesWithReversals(items, {
+        getSignedAmount: (row) => row.qty,
+        getTargetId: (row) => row.reverses_item_id,
+      }),
+    [items]
+  );
+  const groupedExternals = useMemo(
+    () =>
+      groupLinesWithReversals(externals, {
+        getSignedAmount: (row) => row.price,
+        getTargetId: (row) => row.reverses_line_id,
+      }),
+    [externals]
   );
 
   const rawPhone = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "";
@@ -337,30 +354,12 @@ export default function PublicOrderTracker({
                       <> • Update terakhir: {formatDateWIB(result.updated_at)}</>
                     )}
                   </p>
-                  {(result.customer_name_masked ||
-                    result.customer_name ||
-                    result.pic_name) && (
+                  {(result.customer_name_masked || result.customer_name) && (
                     <p className="text-xs text-slate-600 dark:text-slate-300">
-                      {(result.customer_name_masked || result.customer_name) && (
-                        <>
-                          Customer:{" "}
-                          <span className="font-semibold text-slate-900 dark:text-slate-100">
-                            {result.customer_name_masked ||
-                              result.customer_name}
-                          </span>
-                        </>
-                      )}
-                      {result.pic_name && (
-                        <>
-                          {(result.customer_name_masked ||
-                            result.customer_name) &&
-                            " • "}
-                          PIC:{" "}
-                          <span className="font-semibold text-slate-900 dark:text-slate-100">
-                            {result.pic_name}
-                          </span>
-                        </>
-                      )}
+                      Customer:{" "}
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                        {result.customer_name_masked || result.customer_name}
+                      </span>
                     </p>
                   )}
                 </div>
@@ -384,7 +383,7 @@ export default function PublicOrderTracker({
               <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
                 <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
                   <Receipt className="h-4 w-4 text-slate-500" />
-                  <span>Rincian Item ({items.length})</span>
+                  <span>Rincian Item — Pembayaran 1 ({items.length})</span>
                 </h3>
                 <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                   {formatIDR(summary.itemsTotal)}
@@ -401,7 +400,7 @@ export default function PublicOrderTracker({
                       <th className="px-5 py-2.5 text-right">Subtotal</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tbody>
                     {items.length === 0 ? (
                       <tr>
                         <td
@@ -412,26 +411,62 @@ export default function PublicOrderTracker({
                         </td>
                       </tr>
                     ) : (
-                      items.map((item) => {
-                        const isReversal =
-                          item.line_type === "reversal" || item.qty < 0;
+                      groupedItems.map((entry, idx) => {
+                        const {
+                          row: item,
+                          isReversal,
+                          isGroupedChild,
+                          originalRowNumber,
+                          reversedTotal: reversedQty,
+                          targetLabel,
+                        } = entry;
                         const sub =
                           Number(item.subtotal ?? item.qty * item.unit_price) ||
                           0;
+                        const isFullyReversed =
+                          !isReversal && reversedQty >= item.qty && reversedQty > 0;
+                        const showTopBorder = idx > 0 && !isGroupedChild;
                         return (
                           <tr
                             key={item.id}
-                            className={
+                            className={`${
+                              showTopBorder
+                                ? "border-t border-slate-100 dark:border-slate-800 "
+                                : ""
+                            }${
                               isReversal
-                                ? "bg-amber-50/50 dark:bg-amber-950/20"
-                                : undefined
-                            }
+                                ? "bg-amber-50/45 dark:bg-amber-950/20"
+                                : ""
+                            }`}
                           >
-                            <td className="px-5 py-3">
+                            <td
+                              className={
+                                isGroupedChild
+                                  ? "pr-5 pb-3 pt-1.5 pl-10"
+                                  : "px-5 py-3"
+                              }
+                            >
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-semibold text-slate-900 dark:text-slate-100">
-                                  {item.name}
-                                </span>
+                                {!isReversal && originalRowNumber && (
+                                  <span className="font-mono text-[10px] font-semibold text-slate-400">
+                                    #{originalRowNumber}
+                                  </span>
+                                )}
+                                {isGroupedChild ? (
+                                  <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                                    ↳ Koreksi item
+                                  </span>
+                                ) : (
+                                  <span
+                                    className={`font-semibold ${
+                                      isFullyReversed
+                                        ? "text-slate-400 line-through dark:text-slate-500"
+                                        : "text-slate-900 dark:text-slate-100"
+                                    }`}
+                                  >
+                                    {item.name}
+                                  </span>
+                                )}
                                 {isReversal && (
                                   <Badge
                                     variant="warning"
@@ -440,7 +475,19 @@ export default function PublicOrderTracker({
                                     KOREKSI
                                   </Badge>
                                 )}
+                                {!isReversal && reversedQty > 0 && (
+                                  <span className="inline-flex items-center rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:text-amber-300 dark:ring-amber-900/50">
+                                    {isFullyReversed
+                                      ? "Dibatalkan"
+                                      : `Dikoreksi ${reversedQty} pcs`}
+                                  </span>
+                                )}
                               </div>
+                              {isReversal && !isGroupedChild && targetLabel && (
+                                <p className="mt-1 text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                                  ↳ {targetLabel}
+                                </p>
+                              )}
                               {item.line_notes && (
                                 <p className="mt-0.5 text-[11px] text-slate-500">
                                   {item.line_notes}
@@ -471,6 +518,23 @@ export default function PublicOrderTracker({
                       })
                     )}
                   </tbody>
+                  {items.length > 0 && (
+                    <tfoot className="border-t border-slate-200 bg-slate-50/80 text-xs font-bold text-slate-900 dark:border-slate-800 dark:bg-slate-800/60 dark:text-white">
+                      <tr>
+                        <td className="px-5 py-3">Subtotal Harga Item</td>
+                        <td className="px-4 py-3 text-right">
+                          {items.reduce(
+                            (sum, item) => sum + (Number(item.qty) || 0),
+                            0
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right text-slate-400">-</td>
+                        <td className="px-5 py-3 text-right">
+                          {formatIDR(summary.itemsTotal)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  )}
                 </table>
               </div>
             </section>
@@ -480,37 +544,69 @@ export default function PublicOrderTracker({
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    Biaya Tambahan / Ongkir ({externals.length})
+                    Ongkir &amp; Biaya Tambahan — Pembayaran 2 ({externals.length})
                   </h3>
                   <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     {formatIDR(summary.externalsTotal)}
                   </span>
                 </div>
 
-                <ul className="divide-y divide-slate-100 text-xs dark:divide-slate-800">
-                  {externals.map((ext) => {
-                    const isReversal =
-                      ext.line_type === "reversal" || ext.price < 0;
+                <ul className="text-xs">
+                  {groupedExternals.map((entry, idx) => {
+                    const {
+                      row: ext,
+                      isReversal,
+                      isGroupedChild,
+                      originalRowNumber,
+                      targetLabel,
+                    } = entry;
+                    const showTopBorder = idx > 0 && !isGroupedChild;
                     return (
                       <li
                         key={ext.id}
-                        className={`flex items-center justify-between gap-3 px-5 py-3 ${
+                        className={`flex items-center justify-between gap-3 ${
+                          isGroupedChild
+                            ? "pr-5 pb-3 pt-1.5 pl-10"
+                            : "px-5 py-3"
+                        } ${
+                          showTopBorder
+                            ? "border-t border-slate-100 dark:border-slate-800"
+                            : ""
+                        } ${
                           isReversal
-                            ? "bg-amber-50/50 dark:bg-amber-950/20"
+                            ? "bg-amber-50/45 dark:bg-amber-950/20"
                             : ""
                         }`}
                       >
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-slate-900 dark:text-slate-100">
-                            {ext.deskripsi}
-                          </span>
-                          {isReversal && (
-                            <Badge
-                              variant="warning"
-                              className="text-[10px] font-bold"
-                            >
-                              KOREKSI
-                            </Badge>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            {!isReversal && originalRowNumber && (
+                              <span className="font-mono text-[10px] font-semibold text-slate-400">
+                                #{originalRowNumber}
+                              </span>
+                            )}
+                            {isGroupedChild ? (
+                              <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                                ↳ Koreksi biaya
+                              </span>
+                            ) : (
+                              <span className="font-medium text-slate-900 dark:text-slate-100">
+                                {ext.deskripsi}
+                              </span>
+                            )}
+                            {isReversal && (
+                              <Badge
+                                variant="warning"
+                                className="text-[10px] font-bold"
+                              >
+                                KOREKSI
+                              </Badge>
+                            )}
+                          </div>
+                          {isReversal && !isGroupedChild && targetLabel && (
+                            <p className="mt-1 text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                              ↳ {targetLabel}
+                            </p>
                           )}
                         </div>
                         <span
@@ -528,6 +624,37 @@ export default function PublicOrderTracker({
                 </ul>
               </section>
             )}
+
+            {/* Ringkasan Total Keseluruhan */}
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <h3 className="mb-3 text-sm font-bold text-slate-900 dark:text-slate-100">
+                Ringkasan Pembayaran
+              </h3>
+              <dl className="space-y-2 text-xs">
+                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                  <dt>Pembayaran 1 — Harga Barang</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
+                    {formatIDR(summary.itemsTotal)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                  <dt>Pembayaran 2 — Ongkir China–Indonesia &amp; Tambahan</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
+                    {externals.length > 0 ? (
+                      formatIDR(summary.externalsTotal)
+                    ) : (
+                      <span className="font-normal italic text-slate-400">
+                        Menunggu info ongkir
+                      </span>
+                    )}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between border-t border-slate-200 pt-2.5 text-sm font-extrabold text-slate-900 dark:border-slate-800 dark:text-white">
+                  <dt>Total Keseluruhan Tagihan</dt>
+                  <dd>{formatIDR(summary.grandTotal)}</dd>
+                </div>
+              </dl>
+            </section>
 
             {/* Bantuan WhatsApp & Lacak Order Lain */}
             <div className="flex flex-col items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row dark:border-slate-800 dark:bg-slate-900">

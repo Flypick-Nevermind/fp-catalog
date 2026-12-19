@@ -3,6 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl, parseApiResponse } from "@/lib/api-client";
 import { getAdminSession } from "@/app/actions/auth";
+import {
+  type OrderItemPayloadInput,
+  validateAndBuildOrderItemPayload,
+} from "@/lib/order-utils";
 
 export interface OrderItemOut {
   id: string;
@@ -12,6 +16,8 @@ export interface OrderItemOut {
   line_notes?: string | null;
   qty: number;
   unit_price: number;
+  yuan_price?: number | null;
+  yuan_rate?: number | null;
   subtotal?: number;
   line_type?: "item" | "reversal" | string;
   reverses_item_id?: string | null;
@@ -88,13 +94,7 @@ export interface CreateOrderInput {
   pic_id?: string;
   initial_status?: string;
   notes?: string;
-  items: {
-    name: string;
-    link?: string;
-    line_notes?: string;
-    qty: number;
-    unit_price: number;
-  }[];
+  items: OrderItemPayloadInput[];
   external_costs?: {
     deskripsi: string;
     price: number;
@@ -287,48 +287,13 @@ export async function createOrderAction(
 
   const cleanItems = [];
   for (const item of input.items) {
-    const name = item.name.trim();
-    const qty = Math.trunc(Number(item.qty));
-    const unitPrice = Math.trunc(Number(item.unit_price));
-    const link = item.link?.trim() || "";
-    const lineNotes = item.line_notes?.trim() || "";
-
-    if (!name) {
-      return { success: false, error: "Nama setiap item wajib diisi." };
-    }
-    if (!Number.isFinite(qty) || qty < 1) {
-      return { success: false, error: `Qty item "${name}" minimal 1.` };
-    }
-    if (!Number.isFinite(unitPrice) || unitPrice < 0) {
-      return {
-        success: false,
-        error: `Harga satuan item "${name}" tidak boleh negatif.`,
-      };
-    }
-    if (link) {
-      try {
-        const u = new URL(link);
-        if (u.protocol !== "http:" && u.protocol !== "https:") {
-          return {
-            success: false,
-            error: `Link item "${name}" harus diawali http:// atau https://.`,
-          };
-        }
-      } catch {
-        return {
-          success: false,
-          error: `Link item "${name}" bukan URL yang valid.`,
-        };
-      }
-    }
-
-    cleanItems.push({
-      name,
-      qty,
-      unit_price: unitPrice,
-      ...(link ? { link } : {}),
-      ...(lineNotes ? { line_notes: lineNotes } : {}),
+    const validated = validateAndBuildOrderItemPayload(item, {
+      itemLabelPrefix: "create",
     });
+    if (!validated.ok) {
+      return { success: false, error: validated.error };
+    }
+    cleanItems.push(validated.payload);
   }
 
   const cleanExternal = [];
@@ -473,13 +438,7 @@ export async function updateOrderInfoAction(
 
 export async function addOrderItemAction(
   id: string,
-  input: {
-    name: string;
-    link?: string;
-    line_notes?: string;
-    qty: number;
-    unit_price: number;
-  }
+  input: OrderItemPayloadInput
 ): Promise<OrderActionResult<OrderOut>> {
   const session = await getAdminSession();
   if (!session) {
@@ -489,33 +448,13 @@ export async function addOrderItemAction(
     };
   }
 
-  const name = input.name.trim();
-  const qty = Math.trunc(Number(input.qty));
-  const unitPrice = Math.trunc(Number(input.unit_price));
-  const link = input.link?.trim() || "";
-  const lineNotes = input.line_notes?.trim() || "";
+  if (!id) {
+    return { success: false, error: "ID order tidak valid." };
+  }
 
-  if (!id || !name) {
-    return { success: false, error: "Nama item wajib diisi." };
-  }
-  if (!Number.isFinite(qty) || qty < 1) {
-    return { success: false, error: "Qty minimal 1." };
-  }
-  if (!Number.isFinite(unitPrice) || unitPrice < 0) {
-    return { success: false, error: "Harga satuan tidak boleh negatif." };
-  }
-  if (link) {
-    try {
-      const u = new URL(link);
-      if (u.protocol !== "http:" && u.protocol !== "https:") {
-        return {
-          success: false,
-          error: "Link item harus diawali http:// atau https://.",
-        };
-      }
-    } catch {
-      return { success: false, error: "Format URL link item tidak valid." };
-    }
+  const validated = validateAndBuildOrderItemPayload(input);
+  if (!validated.ok) {
+    return { success: false, error: validated.error };
   }
 
   try {
@@ -527,13 +466,7 @@ export async function addOrderItemAction(
           "Content-Type": "application/json",
           Authorization: `Bearer ${session.accessToken}`,
         },
-        body: JSON.stringify({
-          name,
-          qty,
-          unit_price: unitPrice,
-          ...(link ? { link } : {}),
-          ...(lineNotes ? { line_notes: lineNotes } : {}),
-        }),
+        body: JSON.stringify(validated.payload),
         cache: "no-store",
       }
     );
