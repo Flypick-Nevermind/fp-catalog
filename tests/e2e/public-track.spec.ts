@@ -112,6 +112,8 @@ test.describe("Tracking Order Publik (/track)", () => {
     await expect(page.getByText("Matcha Uji Ceremonial")).toBeVisible();
     await expect(page.getByText("Ongkir Domestik")).toBeVisible();
     await expect(page.getByText("Resi bagasi kargo JP-991")).toBeVisible();
+    await expect(page.getByText("Ringkasan Pembayaran")).toBeVisible();
+    await expect(page.getByText("Total Keseluruhan Tagihan")).toBeVisible();
   });
 
   test("POST /api/public/orders/track menolak input tidak valid dengan status 400", async ({

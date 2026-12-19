@@ -7,6 +7,7 @@ export interface PublicOrderTrackItem {
   unit_price: number;
   subtotal?: number;
   line_type?: "item" | "reversal" | string;
+  reverses_item_id?: string | null;
   line_notes?: string | null;
 }
 
@@ -15,6 +16,7 @@ export interface PublicOrderTrackExternal {
   deskripsi: string;
   price: number;
   line_type?: "cost" | "reversal" | string;
+  reverses_line_id?: string | null;
 }
 
 export interface PublicOrderTrackData {
@@ -165,6 +167,9 @@ export function sanitizePublicOrderTrackData(
           unit_price: item.unit_price,
           ...(item.subtotal != null ? { subtotal: item.subtotal } : {}),
           ...(item.line_type != null ? { line_type: item.line_type } : {}),
+          ...(item.reverses_item_id != null
+            ? { reverses_item_id: item.reverses_item_id }
+            : {}),
           ...(item.line_notes != null ? { line_notes: item.line_notes } : {}),
         }))
       : [],
@@ -174,6 +179,9 @@ export function sanitizePublicOrderTrackData(
           deskripsi: ext.deskripsi,
           price: ext.price,
           ...(ext.line_type != null ? { line_type: ext.line_type } : {}),
+          ...(ext.reverses_line_id != null
+            ? { reverses_line_id: ext.reverses_line_id }
+            : {}),
         }))
       : [],
     status_events: Array.isArray(raw.status_events)
