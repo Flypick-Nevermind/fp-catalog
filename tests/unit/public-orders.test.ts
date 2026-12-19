@@ -149,7 +149,7 @@ describe("public-orders helpers", () => {
 
     expect(clean.code).toBe("OM-20261204-7a94fa53");
     expect(clean.batch_title).toBe("PO Batch #14");
-    expect(clean.pic_name).toBe("Alila");
+    expect(clean.pic_name).toBeUndefined();
     expect(clean.id).toBeUndefined();
     expect(clean.batch_id).toBeUndefined();
     expect(clean.pic_id).toBeUndefined();

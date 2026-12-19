@@ -108,7 +108,7 @@ test.describe("Tracking Order Publik (/track)", () => {
     ).toBeVisible();
     await expect(page.getByText("PO Batch #14")).toBeVisible();
     await expect(page.getByText("Fajar Nugroho")).toBeVisible();
-    await expect(page.getByText("Alila")).toBeVisible();
+    await expect(page.getByText("Alila")).toHaveCount(0);
     await expect(page.getByText("Matcha Uji Ceremonial")).toBeVisible();
     await expect(page.getByText("Ongkir Domestik")).toBeVisible();
     await expect(page.getByText("Resi bagasi kargo JP-991")).toBeVisible();

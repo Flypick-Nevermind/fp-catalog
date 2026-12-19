@@ -354,30 +354,12 @@ export default function PublicOrderTracker({
                       <> • Update terakhir: {formatDateWIB(result.updated_at)}</>
                     )}
                   </p>
-                  {(result.customer_name_masked ||
-                    result.customer_name ||
-                    result.pic_name) && (
+                  {(result.customer_name_masked || result.customer_name) && (
                     <p className="text-xs text-slate-600 dark:text-slate-300">
-                      {(result.customer_name_masked || result.customer_name) && (
-                        <>
-                          Customer:{" "}
-                          <span className="font-semibold text-slate-900 dark:text-slate-100">
-                            {result.customer_name_masked ||
-                              result.customer_name}
-                          </span>
-                        </>
-                      )}
-                      {result.pic_name && (
-                        <>
-                          {(result.customer_name_masked ||
-                            result.customer_name) &&
-                            " • "}
-                          PIC:{" "}
-                          <span className="font-semibold text-slate-900 dark:text-slate-100">
-                            {result.pic_name}
-                          </span>
-                        </>
-                      )}
+                      Customer:{" "}
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                        {result.customer_name_masked || result.customer_name}
+                      </span>
                     </p>
                   )}
                 </div>

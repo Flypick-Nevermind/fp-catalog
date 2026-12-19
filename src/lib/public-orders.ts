@@ -146,7 +146,6 @@ export function sanitizePublicOrderTrackData(
       ? { customer_name_masked: raw.customer_name_masked }
       : {}),
     ...(raw.customer_name != null ? { customer_name: raw.customer_name } : {}),
-    ...(raw.pic_name != null ? { pic_name: raw.pic_name } : {}),
     ...(raw.current_status_code != null
       ? { current_status_code: raw.current_status_code }
       : {}),
