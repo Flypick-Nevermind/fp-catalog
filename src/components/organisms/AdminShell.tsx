@@ -15,6 +15,7 @@ import {
   ListOrdered,
   Megaphone,
   Menu,
+  MessageCircle,
   Package,
   PanelLeftClose,
   PanelLeftOpen,
@@ -46,6 +47,7 @@ function getPageTitle(pathname: string): string {
   if (pathname.startsWith("/admin/po-batches")) return "Jadwal PO";
   if (pathname.startsWith("/admin/order-statuses")) return "Status Order";
   if (pathname.startsWith("/admin/tnc")) return "Syarat & Ketentuan";
+  if (pathname.startsWith("/admin/whatsapp")) return "WhatsApp Gateway";
   if (pathname.startsWith("/admin/users")) return "Kelola Admin";
   if (pathname === "/admin/products/new") return "Tambah Produk";
   if (pathname.startsWith("/admin/products/")) return "Edit Produk";
@@ -183,6 +185,13 @@ export default function AdminShell({ user, children }: AdminShellProps) {
           icon: FileText,
           active: pathname.startsWith("/admin/tnc"),
           visible: isSuperAdmin,
+        },
+        {
+          label: "WhatsApp",
+          href: "/admin/whatsapp",
+          icon: MessageCircle,
+          active: pathname.startsWith("/admin/whatsapp"),
+          visible: true,
         },
         {
           label: "Kelola Admin",
