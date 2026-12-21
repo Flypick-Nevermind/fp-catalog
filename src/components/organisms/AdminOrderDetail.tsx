@@ -9,6 +9,7 @@ import {
   Copy,
   Link2,
   Loader2,
+  MessageCircle,
   Pencil,
   RefreshCw,
   X,
@@ -27,6 +28,7 @@ import Skeleton from "@/components/atoms/Skeleton";
 import OrderTimeline from "@/components/molecules/OrderTimeline";
 import OrderExternalSection from "@/components/organisms/OrderExternalSection";
 import OrderItemsSection from "@/components/organisms/OrderItemsSection";
+import SendOrderWhatsAppModal from "@/components/molecules/SendOrderWhatsAppModal";
 import {
   buildOrderWhatsAppSummary,
   resolveOrderStatusCode,
@@ -55,6 +57,7 @@ export default function AdminOrderDetail({
   const [isReloading, setIsReloading] = useState(false);
   const [copiedTrackLink, setCopiedTrackLink] = useState(false);
   const [copiedWaSummary, setCopiedWaSummary] = useState(false);
+  const [isWaModalOpen, setIsWaModalOpen] = useState(false);
 
   // Edit non-keuangan
   const [isEditingInfo, setIsEditingInfo] = useState(false);
@@ -244,6 +247,12 @@ export default function AdminOrderDetail({
     }
   };
 
+  const trackUrlForWa = buildTrackOrderUrl(
+    order.code,
+    typeof window !== "undefined" ? window.location.origin : ""
+  );
+  const waSummaryMessage = buildOrderWhatsAppSummary(order, trackUrlForWa);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -285,6 +294,17 @@ export default function AdminOrderDetail({
               {copiedWaSummary ? "Rincian WA Disalin" : "Salin Rincian WA"}
             </span>
           </button>
+
+          {!order.is_voided && (
+            <button
+              type="button"
+              onClick={() => setIsWaModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              <span>Kirim ke WA</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -640,6 +660,15 @@ export default function AdminOrderDetail({
           <OrderTimeline events={events} />
         </>
       )}
+
+      <SendOrderWhatsAppModal
+        isOpen={isWaModalOpen}
+        initialPhone={order.customer_phone || ""}
+        initialMessage={waSummaryMessage}
+        customerName={order.customer_name || "Customer"}
+        orderCode={order.code}
+        onClose={() => setIsWaModalOpen(false)}
+      />
     </div>
   );
 }
