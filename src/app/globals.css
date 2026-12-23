@@ -441,3 +441,65 @@ html.dark .ad-html-content a {
   margin: 0.75rem 0;
 }
 
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  html,
+  body,
+  html.dark,
+  html.dark body,
+  html.dark .min-h-screen {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    color-scheme: light !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .print-invoice-root,
+  .print-invoice-root *,
+  html.dark .print-invoice-root,
+  html.dark .print-invoice-root * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html.dark .print-invoice-root,
+  html.dark .print-invoice-root .bg-white {
+    background-color: #ffffff !important;
+  }
+
+  html.dark .print-invoice-root .bg-slate-50\/70,
+  html.dark .print-invoice-root .bg-slate-50\/50 {
+    background-color: #f8fafc !important;
+  }
+
+  html.dark .print-invoice-root .bg-slate-100 {
+    background-color: #f1f5f9 !important;
+  }
+
+  html.dark .print-invoice-root .bg-slate-900 {
+    background-color: #0f172a !important;
+    color: #ffffff !important;
+  }
+
+  html.dark .print-invoice-root .text-slate-900,
+  html.dark .print-invoice-root .text-slate-800 {
+    color: #0f172a !important;
+  }
+
+  html.dark .print-invoice-root .text-slate-600,
+  html.dark .print-invoice-root .text-slate-500,
+  .print-invoice-root .print-muted {
+    color: #475569 !important;
+  }
+
+  html.dark .print-invoice-root .border-slate-200 {
+    border-color: #cbd5e1 !important;
+  }
+}
+

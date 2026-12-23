@@ -140,7 +140,33 @@ describe("public-orders helpers", () => {
           at: "2026-12-04T08:34:42Z",
         },
       ],
-    } as PublicOrderTrackData;
+      payments: [
+        {
+          id: "pay-1",
+          order_id: "8b725128-9222-4ee2-a0a8-a8926be003f4",
+          payment_type: { payment_type: "DP Barang" },
+          bank_account: {
+            bank: { bank_name: "BCA", bank_code: "BCA" },
+            account_name: "PT Flypick",
+            account_number: "1234567890",
+          },
+          order_payment_amount: 100000,
+          approval_status: "approve",
+        } as unknown as Record<string, unknown>,
+      ],
+      payment_reversals: [
+        {
+          id: "rev-1",
+          order_id: "8b725128-9222-4ee2-a0a8-a8926be003f4",
+          bank: { bank_name: "BRI", bank_code: "BRI" },
+          bank_account_name: "Budi",
+          bank_account_number: "99887766",
+          amount: 25000,
+          url_image: "https://example.com/refund.jpg",
+          note: "Refund selisih ongkir",
+        } as unknown as Record<string, unknown>,
+      ],
+    } as unknown as PublicOrderTrackData;
 
     const clean = sanitizePublicOrderTrackData(raw) as unknown as Record<
       string,
@@ -162,5 +188,18 @@ describe("public-orders helpers", () => {
     expect(firstEvent.actor_id).toBeUndefined();
     expect(firstEvent.actor_name).toBeUndefined();
     expect(firstEvent.actor_email).toBeUndefined();
+
+    const firstPay = (clean.payments as Array<Record<string, unknown>>)[0];
+    expect(firstPay.amount).toBe(100000);
+    expect(firstPay.payment_type_label).toBe("DP Barang");
+    expect(firstPay.account_number).toBe("1234567890");
+    expect(firstPay.approval_status).toBe("approve");
+
+    const firstRev = (
+      clean.payment_reversals as Array<Record<string, unknown>>
+    )[0];
+    expect(firstRev.amount).toBe(25000);
+    expect(firstRev.bank_code).toBe("BRI");
+    expect(firstRev.bank_account_name).toBe("Budi");
   });
 });
