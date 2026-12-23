@@ -23,7 +23,8 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
   - Banner iklan slider (`ProductAdBannerSlider.tsx`) dan riwayat produk yang baru dilihat (*Recently Viewed*).
 - **Tracking Order Publik (`/track`):**
   - Customer dapat melacak status order tanpa login menggunakan **Kode Order** (atau UUID, mendukung pre-fill `?code=...`) + **4 digit terakhir nomor HP/WA**.
-  - Menampilkan ringkasan tagihan, badge status & **PO Batch**, nama PIC, `OrderTimeline` (riwayat status snapshot), daftar item (termasuk baris reversal), daftar biaya external, serta tombol bantuan WhatsApp.
+  - Menampilkan ringkasan tagihan (Pembayaran 1 Barang & Pembayaran 2 Ongkir), badge status & **PO Batch**, `OrderTimeline` (riwayat status snapshot), daftar item & biaya external (termasuk baris reversal), serta tombol bantuan WhatsApp dan **Cetak / Simpan PDF Invoice**.
+  - Menampilkan **Status Pembayaran & Tagihan** (status approval, rekening transfer tujuan + tombol **Salin Rekening**, preview bukti bayar, serta **Upload Bukti Transfer** langsung dengan auto-kompresi gambar di browser & validasi maks 5 MB) dan **Riwayat Pengembalian Dana (Refund)**.
   - Proxy same-origin `/api/public/orders/track` menyaring field internal (`id`, `batch_id`, `pic_id`, `customer_phone`, `actor_id/name/email`) dan mengirim `Cache-Control: no-store, private`.
 - **Halaman Syarat & Ketentuan (`/tnc`):**
   - Menampilkan kategori kebijakan aktif (`Kebijakan Refund`, `Kebijakan Pengiriman`, dll.) beserta poin-poin ketentuannya secara terstruktur dari `GET /public/tnc` lengkap dengan tautan dari footer landing, katalog, pelacakan order, dan detail produk.
@@ -39,7 +40,7 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
 ### 2. Admin Panel (`/admin`)
 - **Autentikasi Multi-Role (`/admin/login`):** Login menggunakan email & password via backend `/admin/auth/login` dengan access token, refresh token cookie, dan ganti password (`AdminChangePasswordModal.tsx`). Proteksi rute melalui `src/middleware.ts`.
 - **Dashboard (`/admin`):** Ringkasan KPI live (**Total Produk** tayang/draft, **Order Aktif**, **PO Batch Aktif**, **Kurs Yuan Aktif**), preview banner PO batch terdekat, tombol aksi cepat (**Buat Order**, **Tambah Produk**), dan tabel **5 Order Aktif Terbaru**.
-- **Sidebar Terstruktur & Loading Skeleton:** Navigasi dikelompokkan berdasarkan alur kerja (**Utama**, **Katalog**, **Transaksi & PO**, **Pengaturan**), serta seluruh rute `/admin/*` dilengkapi `loading.tsx` skeleton sesuai layout halaman.
+- **Sidebar Terstruktur & Loading Skeleton:** Navigasi dikelompokkan berdasarkan alur kerja (**Utama**, **Katalog**, **Transaksi & PO**, **Pricing & Kurs**, dan **Pengaturan & Sistem** yang *collapsible*), dilengkapi badge live jumlah tagihan *Menunggu Verifikasi* pada menu **Pembayaran Order**, serta seluruh rute `/admin/*` memiliki `loading.tsx` skeleton.
 - **Kelola Produk (`/admin/products`):**
   - Kartu filter status interaktif (**Total Produk**, **Produk Aktif / Published**, **Produk Draft**) dengan pagination, pencarian, filter kategori, dan filter **Klasifikasi Harga (Class)** (termasuk opsi `Tanpa Class`).
   - Kolom **Harga Base** & **Harga Markup** (hasil pricing rules atau simulasi rule aktif) tampil berdampingan.
@@ -61,8 +62,16 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
 - **Kelola Akun Admin (`/admin/users`):** Tambah, edit profil/role/status, dan hapus akun admin.
 - **Kelola Order (`/admin/orders`, `/admin/orders/new`, `/admin/orders/[id]`):**
   - Daftar order dengan filter **PO Batch** (`GET /admin/po-batches/{id}/orders`), status, PIC (`superadmin`), status aktif/voided, pencarian, dan pagination.
-  - Form buat order manual: data customer, PIC (otomatis untuk `admin`, pilihan untuk `superadmin`), pilihan **PO Batch** opsional, multi-item, multi-biaya external, notes, dan live total IDR.
-  - Detail & siklus hidup order: tombol **Salin Link Tracking** (`/track?code=...`), edit info non-keuangan (termasuk ubah/lepas **PO Batch**), tambah item/biaya external baru, **Reversal** (koreksi pengurangan append-only), update status dengan timeline snapshot, dan **Void Order** (`superadmin`).
+  - Form buat order manual: data customer, PIC (otomatis untuk `admin`, pilihan untuk `superadmin`), pilihan **PO Batch** opsional, picker produk katalog, input harga **CNY** otomatis terkonversi kurs aktif (atau nominal IDR langsung), multi-biaya external, notes, dan live total IDR.
+  - Detail & siklus hidup order: tombol **Salin Link Tracking**, **Salin Rincian WA**, **Kirim ke WA** (`SendOrderWhatsAppModal`), **Cetak / PDF Invoice**, edit info non-keuangan (termasuk ubah/lepas **PO Batch**), tambah item/biaya external baru, **Reversal** (koreksi pengurangan append-only), update status dengan timeline snapshot, dan **Void Order** (`superadmin`).
+  - **Tagihan, Pembayaran & Refund Order (khusus `superadmin`):** Ringkasan `Sudah Lunas`, `Pending / Verifikasi`, `Total Refund`, `Sisa Tagihan`; form **Buat Tagihan**; **Upload Bukti**, **Setujui**, **Tolak**, **Batal**, dan helper **Terima Parsial** (`PartialPaymentModal`); pencatatan **Refund** (`order-payment-reversals`); shortcut **`Tagih WA` / `Kirim WA`** per tagihan/refund; serta prompt **1-klik Update Status Order** saat lunas.
+- **Pembayaran Order (`/admin/order-payments`, khusus `superadmin`):**
+  - Antrian tagihan lintas order dengan filter **Status**, filter **Batch PO**, pencarian, skeleton loading, preview bukti, approval/reject/cancel, **Terima Parsial**, dan **Export CSV** (per filter/Batch PO).
+  - Tab **Master Tipe Pembayaran** untuk CRUD & soft delete tipe tagihan order.
+- **Bank & Rekening (`/admin/banks`, khusus `superadmin`):**
+  - CRUD Master Bank dan Rekening Penerima dengan aturan maksimal 1 rekening aktif sebagai tujuan transfer utama serta proteksi hapus rekening aktif.
+- **WhatsApp Gateway (`/admin/whatsapp`):**
+  - Pairing perangkat WhatsApp via QR code, cek status koneksi, dan kirim pesan order langsung dari detail order admin.
 - **Jadwal PO (`/admin/po-batches`):** Kelola daftar jadwal PO batch (Tambah, Edit dengan timestamp WIB eksplisit `+07:00`, Hapus), filter tab `Semua` / `Aktif` / `Selesai` dengan skeleton refetch, dan preview langsung banner publik.
 - **Status Order (`/admin/order-statuses`, khusus `superadmin`):** Tambah status baru ke pool (`code` + `name`), atur urutan via drag & drop, inline rename label, dan tetapkan status default awal.
 - **Syarat & Ketentuan (`/admin/tnc`, khusus `superadmin`):** Kelola tipe & butir TnC (tambah, edit, toggle aktif/nonaktif `enabled`, atur `sort_order`, hapus) serta tab **Riwayat Audit** (`GET /admin/tnc/audit`).
@@ -116,14 +125,17 @@ fp-catalog/
     │   ├── admin-product-utils.ts          # Utilitas filter produk admin konsisten
     │   ├── variant-utils.ts                # Mapping, validasi XOR harga & utilitas varian produk
     │   ├── price-rules-utils.ts            # Simulasi, deteksi overlap, validasi & resolusi markup pricing rules
-    │   ├── order-utils.ts                  # Utilitas status order, kalkulasi reversal & validasi URL
+    │   ├── order-utils.ts                  # Utilitas status order, kalkulasi reversal, ringkasan WA & validasi URL
+    │   ├── payment-utils.ts                # Normalisasi bank/payment/refund, validasi parsial, CSV export & pesan WA
+    │   ├── payment-image-compress.ts       # Auto-kompresi WebP bukti pembayaran di browser
+    │   ├── whatsapp-utils.ts               # Normalisasi nomor HP & status WhatsApp Gateway
     │   ├── jastip-calc.ts                  # Utilitas kalkulasi harga & berat jastip
     │   ├── excel.ts                        # Utilitas ekspor/impor Excel
     │   └── utils.ts                        # formatIDR, formatDateWIB, slugify, cn
     ├── components/                         # Struktur Atomic Design
     │   ├── atoms/                          # Badge, Skeleton, ThemeToggleButton, WishlistButton, SanitizedHtml, dll.
-    │   ├── molecules/                      # PoBatchBanner, OrderTimeline, MultiImageUploader, WysiwygEditor, ProductGallery, dll.
-    │   └── organisms/                      # AdminShell, CatalogClient, PublicOrderTracker, AdminPoBatchesManager, AdminOrderDetail, dll.
+    │   ├── molecules/                      # PoBatchBanner, OrderTimeline, OrderInvoicePrintView, PartialPaymentModal, SendOrderWhatsAppModal, dll.
+    │   └── organisms/                      # AdminShell, CatalogClient, PublicOrderTracker, AdminOrderDetail, OrderPaymentsSection, AdminBanksManager, AdminOrderPaymentsManager, AdminWhatsAppManager, dll.
     └── app/
         ├── page.tsx                        # Landing page (/)
         ├── catalog/page.tsx                # Katalog publik (/catalog)
@@ -134,13 +146,17 @@ fp-catalog/
         ├── ads/[id]/page.tsx               # Halaman detail iklan publik (/ads/[id])
         ├── api/public/
         │   ├── ads/                        # Proxy same-origin untuk /public/ads & tracking
+        │   ├── order-payments/[id]/image/  # Proxy same-origin upload bukti transfer customer
         │   ├── orders/track/               # Proxy same-origin & sanitasi untuk /public/orders/track
         │   ├── po-batches/next/            # Proxy same-origin untuk /public/po-batches/next
         │   └── products/                   # Proxy same-origin untuk /public/products
-        ├── actions/                        # Server Actions (auth, product, product-classes, price-rules, tnc, ads, categories, users, yuan-rates, orders, order-statuses, po-batches)
+        ├── actions/                        # Server Actions (auth, product, product-classes, price-rules, tnc, ads, categories, users, yuan-rates, orders, order-payments, order-statuses, po-batches, whatsapp)
         └── admin/
             ├── page.tsx                    # Dashboard Admin (/admin)
             ├── login/page.tsx              # Login Admin (/admin/login)
+            ├── banks/page.tsx              # Master Bank & Rekening Tujuan (/admin/banks)
+            ├── order-payments/page.tsx     # Antrian Pembayaran, Filter Batch PO, Export CSV & Tipe Bayar (/admin/order-payments)
+            ├── whatsapp/page.tsx           # Pairing & Status WhatsApp Gateway (/admin/whatsapp)
             ├── orders/
             │   ├── page.tsx                # Daftar Order & Filter PO Batch (/admin/orders)
             │   ├── new/page.tsx            # Buat Order Baru (/admin/orders/new)
