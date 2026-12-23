@@ -26,6 +26,7 @@ import {
   updateBankAction,
 } from "@/app/actions/order-payments";
 import Badge from "@/components/atoms/Badge";
+import Skeleton from "@/components/atoms/Skeleton";
 import type { BankAccountItem, BankItem } from "@/lib/payment-utils";
 
 interface AdminBanksManagerProps {
@@ -421,7 +422,28 @@ export default function AdminBanksManager({
             </button>
           </form>
 
-          {banks.length === 0 ? (
+          {isRefreshing ? (
+            <div className="space-y-2">
+              {[0, 1, 2].map((idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <Skeleton className="h-5 w-14 rounded-full" />
+                      <Skeleton className="h-4 w-32" />
+                    </div>
+                    <Skeleton className="h-3 w-40" />
+                  </div>
+                  <div className="flex gap-1">
+                    <Skeleton className="h-7 w-7 rounded-lg" />
+                    <Skeleton className="h-7 w-7 rounded-lg" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : banks.length === 0 ? (
             <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
               Belum ada data bank.
             </p>
@@ -580,7 +602,31 @@ export default function AdminBanksManager({
             </div>
           </form>
 
-          {accounts.length === 0 ? (
+          {isRefreshing ? (
+            <div className="space-y-2.5">
+              {[0, 1].map((idx) => (
+                <div
+                  key={idx}
+                  className="flex flex-col gap-3 rounded-xl border border-slate-200 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <Skeleton className="h-5 w-14 rounded-full" />
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="h-5 w-16 rounded-full" />
+                    </div>
+                    <Skeleton className="h-4 w-36" />
+                    <Skeleton className="h-3 w-28" />
+                  </div>
+                  <div className="flex gap-1.5">
+                    <Skeleton className="h-8 w-24 rounded-xl" />
+                    <Skeleton className="h-8 w-8 rounded-lg" />
+                    <Skeleton className="h-8 w-8 rounded-lg" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : accounts.length === 0 ? (
             <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
               Belum ada rekening bank terdaftar.
             </p>
