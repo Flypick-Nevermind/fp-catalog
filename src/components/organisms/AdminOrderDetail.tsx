@@ -688,6 +688,9 @@ export default function AdminOrderDetail({
               paymentTypes={paymentTypes}
               bankAccounts={bankAccounts}
               banks={banks}
+              statuses={statuses}
+              currentOrderStatusCode={resolveOrderStatusCode(order, statuses)}
+              onOrderStatusUpdated={reloadDetail}
             />
           )}
 

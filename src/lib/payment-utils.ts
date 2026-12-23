@@ -787,3 +787,35 @@ export function buildRefundWhatsAppMessage(input: {
     `${trackLine}`
   );
 }
+
+export function suggestNextOrderStatus(
+  statuses: Array<{ code: string; name: string; sort_order?: number }>,
+  currentStatusCode?: string | null
+): { code: string; name: string } | null {
+  if (!Array.isArray(statuses) || statuses.length === 0) return null;
+
+  const sorted = [...statuses].sort(
+    (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)
+  );
+  const currentNorm = (currentStatusCode || "").trim().toLowerCase();
+  const candidates = sorted.filter(
+    (s) => s.code.trim().toLowerCase() !== currentNorm
+  );
+  if (candidates.length === 0) return null;
+
+  const currentIdx = sorted.findIndex(
+    (s) => s.code.trim().toLowerCase() === currentNorm
+  );
+  if (currentIdx >= 0 && currentIdx + 1 < sorted.length) {
+    const nextInSequence = sorted[currentIdx + 1];
+    return { code: nextInSequence.code, name: nextInSequence.name };
+  }
+
+  const keywordMatch = candidates.find((s) =>
+    /(lunas|paid|dibayar|process|diproses|confirm)/i.test(
+      `${s.code} ${s.name}`
+    )
+  );
+  const picked = keywordMatch || candidates[0];
+  return { code: picked.code, name: picked.name };
+}

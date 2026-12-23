@@ -15,6 +15,7 @@ import {
   normalizeOrderPaymentReversal,
   normalizeOrderPaymentType,
   resolvePaymentApprovalBadge,
+  suggestNextOrderStatus,
   validateBankAccountInput,
   validateBankInput,
   validateOrderPaymentCreateInput,
@@ -249,6 +250,19 @@ describe("payment-utils", () => {
     });
     expect(waRefund).toContain("998877");
     expect(waRefund).toContain("Refund selisih");
+
+    const nextStatus = suggestNextOrderStatus(
+      [
+        { code: "waiting", name: "Menunggu", sort_order: 1 },
+        { code: "paid", name: "Lunas", sort_order: 2 },
+        { code: "shipped", name: "Dikirim", sort_order: 3 },
+      ],
+      "waiting"
+    );
+    expect(nextStatus).toEqual({ code: "paid", name: "Lunas" });
+    expect(
+      suggestNextOrderStatus([{ code: "paid", name: "Lunas" }], "paid")
+    ).toBeNull();
   });
 
   it("computes payment summary totals and remaining due after refunds", () => {

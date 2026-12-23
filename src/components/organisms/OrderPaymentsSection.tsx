@@ -26,6 +26,8 @@ import {
   listAdminOrderPaymentsAction,
   uploadOrderPaymentProofAction,
 } from "@/app/actions/order-payments";
+import type { OrderStatusItem } from "@/app/actions/order-statuses";
+import { changeOrderStatusAction } from "@/app/actions/orders";
 import { uploadProductImageAction } from "@/app/actions/product";
 import Badge from "@/components/atoms/Badge";
 import PartialPaymentModal from "@/components/molecules/PartialPaymentModal";
@@ -45,6 +47,7 @@ import {
   type OrderPaymentReversalItem,
   type OrderPaymentTypeItem,
   resolvePaymentApprovalBadge,
+  suggestNextOrderStatus,
   validatePaymentProofFile,
   validatePaymentProofFormat,
 } from "@/lib/payment-utils";
@@ -63,6 +66,9 @@ interface OrderPaymentsSectionProps {
   paymentTypes: OrderPaymentTypeItem[];
   bankAccounts: BankAccountItem[];
   banks: BankItem[];
+  statuses?: OrderStatusItem[];
+  currentOrderStatusCode?: string;
+  onOrderStatusUpdated?: () => Promise<void> | void;
 }
 
 export default function OrderPaymentsSection({
@@ -77,6 +83,9 @@ export default function OrderPaymentsSection({
   paymentTypes,
   bankAccounts,
   banks,
+  statuses = [],
+  currentOrderStatusCode = "",
+  onOrderStatusUpdated,
 }: OrderPaymentsSectionProps) {
   const [payments, setPayments] = useState<OrderPaymentItem[]>(initialPayments);
   const [reversals, setReversals] =
@@ -128,6 +137,56 @@ export default function OrderPaymentsSection({
 
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [waMessageModal, setWaMessageModal] = useState<string | null>(null);
+  const [dismissedPaidPrompt, setDismissedPaidPrompt] = useState(false);
+  const [targetOrderStatus, setTargetOrderStatus] = useState("");
+  const [isUpdatingOrderStatus, setIsUpdatingOrderStatus] = useState(false);
+
+  const suggestedStatus = useMemo(
+    () => suggestNextOrderStatus(statuses, currentOrderStatusCode),
+    [statuses, currentOrderStatusCode]
+  );
+
+  useEffect(() => {
+    if (suggestedStatus?.code) {
+      setTargetOrderStatus(suggestedStatus.code);
+    }
+  }, [suggestedStatus?.code]);
+
+  const currentStatusLabel = useMemo(() => {
+    const found = statuses.find(
+      (s) => s.code.toLowerCase() === currentOrderStatusCode.toLowerCase()
+    );
+    return found?.name || currentOrderStatusCode || "Saat Ini";
+  }, [statuses, currentOrderStatusCode]);
+
+  const showPaidStatusPrompt =
+    !isVoided &&
+    !dismissedPaidPrompt &&
+    orderTotal > 0 &&
+    summary.totalApprovedPaid > 0 &&
+    summary.remainingDue === 0 &&
+    suggestedStatus !== null;
+
+  const handleQuickOrderStatusUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!targetOrderStatus || isUpdatingOrderStatus) return;
+    setIsUpdatingOrderStatus(true);
+    try {
+      const res = await changeOrderStatusAction(orderId, {
+        status: targetOrderStatus,
+        note: "Pembayaran lunas (update cepat dari section pembayaran)",
+      });
+      if (!res.success) {
+        toast.error(res.error || "Gagal memperbarui status order.");
+        return;
+      }
+      toast.success("Status order berhasil diperbarui.");
+      setDismissedPaidPrompt(true);
+      await onOrderStatusUpdated?.();
+    } finally {
+      setIsUpdatingOrderStatus(false);
+    }
+  };
 
   const openPaymentWa = (payment: OrderPaymentItem) => {
     const trackUrl = buildTrackOrderUrl(
@@ -445,6 +504,61 @@ export default function OrderPaymentsSection({
           </p>
         </div>
       </div>
+
+      {/* Prompt 1-Klik Update Status Order Saat Lunas */}
+      {showPaidStatusPrompt && (
+        <form
+          onSubmit={handleQuickOrderStatusUpdate}
+          className="flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-emerald-900/50 dark:bg-emerald-950/25"
+        >
+          <div className="space-y-0.5">
+            <p className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
+              Pembayaran Sudah Lunas (Sisa Tagihan Rp 0)
+            </p>
+            <p className="text-[11px] text-emerald-800 dark:text-emerald-300">
+              Status order saat ini masih{" "}
+              <strong>{currentStatusLabel}</strong>. Pindahkan status order
+              sekarang?
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={targetOrderStatus}
+              onChange={(e) => setTargetOrderStatus(e.target.value)}
+              className="rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 focus:border-emerald-600 focus:outline-none dark:border-emerald-800 dark:bg-slate-900 dark:text-slate-100"
+            >
+              {statuses
+                .filter(
+                  (s) =>
+                    s.code.toLowerCase() !==
+                    currentOrderStatusCode.toLowerCase()
+                )
+                .map((s) => (
+                  <option key={s.id} value={s.code}>
+                    {s.name} ({s.code})
+                  </option>
+                ))}
+            </select>
+            <button
+              type="submit"
+              disabled={isUpdatingOrderStatus || !targetOrderStatus}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+            >
+              {isUpdatingOrderStatus && (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              )}
+              <span>Update Status</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDismissedPaidPrompt(true)}
+              className="rounded-xl px-2 py-1.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
+            >
+              Nanti
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Create Tagihan Form */}
       {isCreateOpen && (
