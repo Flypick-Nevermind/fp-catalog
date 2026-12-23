@@ -30,6 +30,7 @@ import type { OrderStatusItem } from "@/app/actions/order-statuses";
 import { changeOrderStatusAction } from "@/app/actions/orders";
 import { uploadProductImageAction } from "@/app/actions/product";
 import Badge from "@/components/atoms/Badge";
+import Skeleton from "@/components/atoms/Skeleton";
 import PartialPaymentModal from "@/components/molecules/PartialPaymentModal";
 import SendOrderWhatsAppModal from "@/components/molecules/SendOrderWhatsAppModal";
 import { compressPaymentProofImage } from "@/lib/payment-image-compress";
@@ -473,35 +474,51 @@ export default function OrderPaymentsSection({
           <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
             Sudah Lunas
           </p>
-          <p className="mt-0.5 text-sm font-extrabold text-emerald-900 dark:text-white">
-            {formatIDR(summary.totalApprovedPaid)}
-          </p>
+          {isRefreshing ? (
+            <Skeleton className="mt-1.5 h-5 w-20" />
+          ) : (
+            <p className="mt-0.5 text-sm font-extrabold text-emerald-900 dark:text-white">
+              {formatIDR(summary.totalApprovedPaid)}
+            </p>
+          )}
         </div>
         <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 dark:border-indigo-900/50 dark:bg-indigo-950/25">
           <p className="text-[11px] font-medium text-indigo-800 dark:text-indigo-300">
             Pending / Verifikasi
           </p>
-          <p className="mt-0.5 text-sm font-extrabold text-indigo-900 dark:text-white">
-            {formatIDR(
-              summary.totalWaitingApproval + summary.totalWaitingPayment
-            )}
-          </p>
+          {isRefreshing ? (
+            <Skeleton className="mt-1.5 h-5 w-20" />
+          ) : (
+            <p className="mt-0.5 text-sm font-extrabold text-indigo-900 dark:text-white">
+              {formatIDR(
+                summary.totalWaitingApproval + summary.totalWaitingPayment
+              )}
+            </p>
+          )}
         </div>
         <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-900/50 dark:bg-amber-950/25">
           <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
             Total Refund
           </p>
-          <p className="mt-0.5 text-sm font-extrabold text-amber-900 dark:text-white">
-            {formatIDR(summary.totalRefunded)}
-          </p>
+          {isRefreshing ? (
+            <Skeleton className="mt-1.5 h-5 w-20" />
+          ) : (
+            <p className="mt-0.5 text-sm font-extrabold text-amber-900 dark:text-white">
+              {formatIDR(summary.totalRefunded)}
+            </p>
+          )}
         </div>
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
           <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
             Sisa Tagihan
           </p>
-          <p className="mt-0.5 text-sm font-extrabold text-slate-900 dark:text-white">
-            {formatIDR(summary.remainingDue)}
-          </p>
+          {isRefreshing ? (
+            <Skeleton className="mt-1.5 h-5 w-20" />
+          ) : (
+            <p className="mt-0.5 text-sm font-extrabold text-slate-900 dark:text-white">
+              {formatIDR(summary.remainingDue)}
+            </p>
+          )}
         </div>
       </div>
 
@@ -868,7 +885,29 @@ export default function OrderPaymentsSection({
           Daftar Tagihan Pembayaran ({payments.length})
         </h3>
 
-        {payments.length === 0 ? (
+        {isRefreshing ? (
+          <div className="space-y-2.5">
+            {[0, 1].map((idx) => (
+              <div
+                key={idx}
+                className="flex flex-col gap-3 rounded-xl border border-slate-200 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Skeleton className="h-5 w-28 rounded-full" />
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-4 w-20" />
+                  </div>
+                  <Skeleton className="h-3 w-52" />
+                </div>
+                <div className="flex gap-1.5">
+                  <Skeleton className="h-8 w-20 rounded-xl" />
+                  <Skeleton className="h-8 w-20 rounded-xl" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : payments.length === 0 ? (
           <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
             Belum ada tagihan pembayaran untuk order ini.
           </p>
