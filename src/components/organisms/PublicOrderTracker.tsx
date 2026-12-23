@@ -28,12 +28,14 @@ import Skeleton from "@/components/atoms/Skeleton";
 import ThemeToggleButton from "@/components/atoms/ThemeToggleButton";
 import OrderTimeline from "@/components/molecules/OrderTimeline";
 import { groupLinesWithReversals } from "@/lib/order-utils";
+import { compressPaymentProofImage } from "@/lib/payment-image-compress";
 import {
   canUploadCustomerPaymentProof,
   computeOrderPaymentsSummary,
   type OrderPaymentItem,
   resolvePaymentApprovalBadge,
   validatePaymentProofFile,
+  validatePaymentProofFormat,
 } from "@/lib/payment-utils";
 import {
   computePublicOrderSummary,
@@ -138,15 +140,14 @@ export default function PublicOrderTracker({
     file: File | undefined
   ) => {
     if (!file) return;
-    const validation = validatePaymentProofFile({
+    const formatCheck = validatePaymentProofFormat({
       name: file.name,
       type: file.type,
-      size: file.size,
     });
-    if (!validation.ok) {
+    if (!formatCheck.ok) {
       setPaymentFeedback((prev) => ({
         ...prev,
-        [paymentId]: { type: "error", message: validation.error },
+        [paymentId]: { type: "error", message: formatCheck.error },
       }));
       return;
     }
@@ -159,8 +160,22 @@ export default function PublicOrderTracker({
     });
 
     try {
+      const preparedFile = await compressPaymentProofImage(file);
+      const validation = validatePaymentProofFile({
+        name: preparedFile.name,
+        type: preparedFile.type,
+        size: preparedFile.size,
+      });
+      if (!validation.ok) {
+        setPaymentFeedback((prev) => ({
+          ...prev,
+          [paymentId]: { type: "error", message: validation.error },
+        }));
+        return;
+      }
+
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", preparedFile);
       const res = await fetch(
         `/api/public/order-payments/${encodeURIComponent(paymentId)}/image`,
         {

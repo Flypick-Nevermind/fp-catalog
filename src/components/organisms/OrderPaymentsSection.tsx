@@ -28,6 +28,7 @@ import {
 import { uploadProductImageAction } from "@/app/actions/product";
 import Badge from "@/components/atoms/Badge";
 import PartialPaymentModal from "@/components/molecules/PartialPaymentModal";
+import { compressPaymentProofImage } from "@/lib/payment-image-compress";
 import {
   type BankAccountItem,
   type BankItem,
@@ -40,6 +41,7 @@ import {
   type OrderPaymentTypeItem,
   resolvePaymentApprovalBadge,
   validatePaymentProofFile,
+  validatePaymentProofFormat,
 } from "@/lib/payment-utils";
 import { formatDateWIB, formatIDR } from "@/lib/utils";
 
@@ -127,20 +129,30 @@ export default function OrderPaymentsSection({
     file: File | undefined
   ) => {
     if (!file) return;
-    const validation = validatePaymentProofFile({
+    const formatCheck = validatePaymentProofFormat({
       name: file.name,
       type: file.type,
-      size: file.size,
     });
-    if (!validation.ok) {
-      toast.error(validation.error);
+    if (!formatCheck.ok) {
+      toast.error(formatCheck.error);
       return;
     }
 
     setUploadingBillId(paymentId);
     try {
+      const preparedFile = await compressPaymentProofImage(file);
+      const validation = validatePaymentProofFile({
+        name: preparedFile.name,
+        type: preparedFile.type,
+        size: preparedFile.size,
+      });
+      if (!validation.ok) {
+        toast.error(validation.error);
+        return;
+      }
+
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", preparedFile);
       const res = await uploadOrderPaymentProofAction(paymentId, fd, orderId);
       if (!res.success) {
         toast.error(res.error || "Gagal mengunggah bukti pembayaran.");
@@ -175,19 +187,28 @@ export default function OrderPaymentsSection({
     onSuccess: (url: string) => void
   ) => {
     if (!file) return;
-    const validation = validatePaymentProofFile({
+    const formatCheck = validatePaymentProofFormat({
       name: file.name,
       type: file.type,
-      size: file.size,
     });
-    if (!validation.ok) {
-      toast.error(validation.error);
+    if (!formatCheck.ok) {
+      toast.error(formatCheck.error);
       return;
     }
     setBusy(true);
     try {
+      const preparedFile = await compressPaymentProofImage(file);
+      const validation = validatePaymentProofFile({
+        name: preparedFile.name,
+        type: preparedFile.type,
+        size: preparedFile.size,
+      });
+      if (!validation.ok) {
+        toast.error(validation.error);
+        return;
+      }
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", preparedFile);
       const res = await uploadProductImageAction(fd);
       if (!res.success || !res.data?.url) {
         toast.error(res.error || "Gagal mengunggah gambar bukti.");

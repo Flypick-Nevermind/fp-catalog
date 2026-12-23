@@ -352,6 +352,27 @@ const ALLOWED_PROOF_MIME_TYPES = new Set([
 ]);
 export const MAX_PAYMENT_PROOF_BYTES = 5 * 1024 * 1024;
 
+export function validatePaymentProofFormat(file: {
+  name?: string;
+  type?: string;
+}): { ok: true } | { ok: false; error: string } {
+  const mime = (file.type || "").toLowerCase().trim();
+  const name = (file.name || "").toLowerCase().trim();
+  const hasAllowedExt = Array.from(ALLOWED_PROOF_EXTENSIONS).some((ext) =>
+    name.endsWith(ext)
+  );
+  const hasAllowedMime = mime !== "" && ALLOWED_PROOF_MIME_TYPES.has(mime);
+
+  if (!hasAllowedExt && !hasAllowedMime) {
+    return {
+      ok: false,
+      error: "Format file harus .jpg, .jpeg, .png, atau .webp.",
+    };
+  }
+
+  return { ok: true };
+}
+
 export function validatePaymentProofFile(file: {
   name?: string;
   type?: string;
@@ -368,21 +389,7 @@ export function validatePaymentProofFile(file: {
     };
   }
 
-  const mime = (file.type || "").toLowerCase().trim();
-  const name = (file.name || "").toLowerCase().trim();
-  const hasAllowedExt = Array.from(ALLOWED_PROOF_EXTENSIONS).some((ext) =>
-    name.endsWith(ext)
-  );
-  const hasAllowedMime = mime !== "" && ALLOWED_PROOF_MIME_TYPES.has(mime);
-
-  if (!hasAllowedExt && !hasAllowedMime) {
-    return {
-      ok: false,
-      error: "Format file harus .jpg, .jpeg, .png, atau .webp.",
-    };
-  }
-
-  return { ok: true };
+  return validatePaymentProofFormat(file);
 }
 
 export function computeOrderPaymentsSummary(

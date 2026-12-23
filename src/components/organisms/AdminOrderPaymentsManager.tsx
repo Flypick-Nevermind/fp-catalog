@@ -34,6 +34,7 @@ import {
 } from "@/app/actions/order-payments";
 import Badge from "@/components/atoms/Badge";
 import PartialPaymentModal from "@/components/molecules/PartialPaymentModal";
+import { compressPaymentProofImage } from "@/lib/payment-image-compress";
 import {
   type BankAccountItem,
   canApproveOrRejectOrderPayment,
@@ -43,6 +44,7 @@ import {
   type OrderPaymentTypeItem,
   resolvePaymentApprovalBadge,
   validatePaymentProofFile,
+  validatePaymentProofFormat,
 } from "@/lib/payment-utils";
 import { formatDateWIB, formatIDR } from "@/lib/utils";
 
@@ -151,20 +153,30 @@ export default function AdminOrderPaymentsManager({
     file: File | undefined
   ) => {
     if (!file) return;
-    const validation = validatePaymentProofFile({
+    const formatCheck = validatePaymentProofFormat({
       name: file.name,
       type: file.type,
-      size: file.size,
     });
-    if (!validation.ok) {
-      toast.error(validation.error);
+    if (!formatCheck.ok) {
+      toast.error(formatCheck.error);
       return;
     }
 
     setUploadingPaymentId(payment.id);
     try {
+      const preparedFile = await compressPaymentProofImage(file);
+      const validation = validatePaymentProofFile({
+        name: preparedFile.name,
+        type: preparedFile.type,
+        size: preparedFile.size,
+      });
+      if (!validation.ok) {
+        toast.error(validation.error);
+        return;
+      }
+
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", preparedFile);
       const res = await uploadOrderPaymentProofAction(
         payment.id,
         fd,
