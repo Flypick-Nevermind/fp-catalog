@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -26,12 +26,15 @@ import {
   X,
 } from "lucide-react";
 import type { AdminUser } from "@/lib/auth-token";
+import { listAdminOrderPaymentsAction } from "@/app/actions/order-payments";
+import { PAYMENT_STATUS_UPDATED_EVENT } from "@/lib/payment-utils";
 import AdminProfileMenu from "@/components/molecules/AdminProfileMenu";
 import ThemeToggleButton from "@/components/atoms/ThemeToggleButton";
 import { SIDEBAR_STORAGE_KEY } from "@/constants/storage";
 
 interface AdminShellProps {
   user: AdminUser | null;
+  initialWaitingApprovalCount?: number;
   children: React.ReactNode;
 }
 
@@ -59,10 +62,51 @@ function getPageTitle(pathname: string): string {
   return "Dashboard";
 }
 
-export default function AdminShell({ user, children }: AdminShellProps) {
+export default function AdminShell({
+  user,
+  initialWaitingApprovalCount = 0,
+  children,
+}: AdminShellProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [waitingApprovalCount, setWaitingApprovalCount] = useState(
+    initialWaitingApprovalCount
+  );
+  const isSuperAdmin = user?.role === "superadmin";
+
+  useEffect(() => {
+    setWaitingApprovalCount(initialWaitingApprovalCount);
+  }, [initialWaitingApprovalCount]);
+
+  const refreshWaitingApprovalCount = useCallback(async () => {
+    if (!isSuperAdmin || pathname === "/admin/login") return;
+    try {
+      const res = await listAdminOrderPaymentsAction({
+        approval: "waiting_approval",
+      });
+      if (res.success && Array.isArray(res.data)) {
+        setWaitingApprovalCount(res.data.length);
+      }
+    } catch {
+      // Abaikan kegagalan polling badge sidebar
+    }
+  }, [isSuperAdmin, pathname]);
+
+  useEffect(() => {
+    void refreshWaitingApprovalCount();
+  }, [refreshWaitingApprovalCount]);
+
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    const handleUpdated = () => {
+      void refreshWaitingApprovalCount();
+    };
+    window.addEventListener(PAYMENT_STATUS_UPDATED_EVENT, handleUpdated);
+    return () => {
+      window.removeEventListener(PAYMENT_STATUS_UPDATED_EVENT, handleUpdated);
+    };
+  }, [isSuperAdmin, refreshWaitingApprovalCount]);
 
   useEffect(() => {
     try {
@@ -91,7 +135,6 @@ export default function AdminShell({ user, children }: AdminShellProps) {
     return <>{children}</>;
   }
 
-  const isSuperAdmin = user?.role === "superadmin";
   const pageTitle = getPageTitle(pathname);
 
   const navGroups = [
@@ -149,6 +192,7 @@ export default function AdminShell({ user, children }: AdminShellProps) {
           icon: CreditCard,
           active: pathname.startsWith("/admin/order-payments"),
           visible: isSuperAdmin,
+          badgeCount: waitingApprovalCount,
         },
         {
           label: "Jadwal PO",
@@ -284,12 +328,22 @@ export default function AdminShell({ user, children }: AdminShellProps) {
             )}
             {group.items.map((item) => {
               const Icon = item.icon;
+              const badgeCount =
+                "badgeCount" in item && typeof item.badgeCount === "number"
+                  ? item.badgeCount
+                  : 0;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   onClick={() => setMobileOpen(false)}
-                  title={isCollapsed ? item.label : undefined}
+                  title={
+                    isCollapsed
+                      ? badgeCount > 0
+                        ? `${item.label} (${badgeCount} menunggu verifikasi)`
+                        : item.label
+                      : undefined
+                  }
                   className={`flex items-center rounded-xl py-2.5 text-xs font-semibold transition ${
                     isCollapsed ? "justify-center px-2" : "gap-3 px-3"
                   } ${
@@ -298,9 +352,30 @@ export default function AdminShell({ user, children }: AdminShellProps) {
                       : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="relative shrink-0">
+                    <Icon className="h-4 w-4" />
+                    {isCollapsed && badgeCount > 0 && (
+                      <span
+                        aria-label={`${badgeCount} menunggu verifikasi`}
+                        className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-indigo-500 ring-2 ring-white dark:ring-slate-900"
+                      />
+                    )}
+                  </span>
                   {!isCollapsed && (
-                    <span className="truncate">{item.label}</span>
+                    <>
+                      <span className="flex-1 truncate">{item.label}</span>
+                      {badgeCount > 0 && (
+                        <span
+                          className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                            item.active
+                              ? "bg-indigo-500 text-white"
+                              : "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
+                          }`}
+                        >
+                          {badgeCount > 99 ? "99+" : badgeCount}
+                        </span>
+                      )}
+                    </>
                   )}
                 </Link>
               );

@@ -40,6 +40,7 @@ import {
   canApproveOrRejectOrderPayment,
   canCancelOrderPayment,
   canUploadCustomerPaymentProof,
+  notifyPaymentStatusUpdated,
   type OrderPaymentItem,
   type OrderPaymentTypeItem,
   resolvePaymentApprovalBadge,
@@ -119,6 +120,7 @@ export default function AdminOrderPaymentsManager({
         }
         setLoadError(null);
         setPayments(res.data || []);
+        notifyPaymentStatusUpdated();
       } finally {
         setIsLoadingPayments(false);
       }

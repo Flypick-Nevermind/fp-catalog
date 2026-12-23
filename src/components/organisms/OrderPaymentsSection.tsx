@@ -40,6 +40,7 @@ import {
   canCancelOrderPayment,
   canUploadCustomerPaymentProof,
   computeOrderPaymentsSummary,
+  notifyPaymentStatusUpdated,
   type OrderPaymentItem,
   type OrderPaymentReversalItem,
   type OrderPaymentTypeItem,
@@ -218,6 +219,7 @@ export default function OrderPaymentsSection({
       ]);
       if (payRes.success && payRes.data) setPayments(payRes.data);
       if (revRes.success && revRes.data) setReversals(revRes.data);
+      notifyPaymentStatusUpdated();
     } finally {
       setIsRefreshing(false);
     }

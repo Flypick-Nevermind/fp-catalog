@@ -307,6 +307,14 @@ export function canUploadCustomerPaymentProof(
   return resolvePaymentApprovalBadge(rawStatus).normalized === "waiting_payment";
 }
 
+export const PAYMENT_STATUS_UPDATED_EVENT = "fp:payment-status-updated";
+
+export function notifyPaymentStatusUpdated(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(PAYMENT_STATUS_UPDATED_EVENT));
+  }
+}
+
 export const ALL_ORDER_PAYMENT_APPROVAL_STATES: OrderPaymentApprovalState[] = [
   "waiting_approval",
   "waiting_payment",
