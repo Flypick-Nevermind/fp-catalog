@@ -7,6 +7,7 @@ import {
   Ban,
   CheckCircle2,
   CreditCard,
+  Download,
   ExternalLink,
   Image as ImageIcon,
   Layers,
@@ -32,11 +33,14 @@ import {
   updateOrderPaymentTypeAction,
   uploadOrderPaymentProofAction,
 } from "@/app/actions/order-payments";
+import { listPoBatchOrdersAction } from "@/app/actions/po-batches";
 import Badge from "@/components/atoms/Badge";
 import PartialPaymentModal from "@/components/molecules/PartialPaymentModal";
 import { compressPaymentProofImage } from "@/lib/payment-image-compress";
+import type { PoBatchOut } from "@/lib/po-batch";
 import {
   type BankAccountItem,
+  buildOrderPaymentsCsv,
   canApproveOrRejectOrderPayment,
   canCancelOrderPayment,
   canUploadCustomerPaymentProof,
@@ -53,6 +57,7 @@ interface AdminOrderPaymentsManagerProps {
   initialPayments: OrderPaymentItem[];
   initialPaymentTypes: OrderPaymentTypeItem[];
   initialBankAccounts?: BankAccountItem[];
+  initialPoBatches?: PoBatchOut[];
   initialError?: string | null;
 }
 
@@ -69,6 +74,7 @@ export default function AdminOrderPaymentsManager({
   initialPayments,
   initialPaymentTypes,
   initialBankAccounts = [],
+  initialPoBatches = [],
   initialError = null,
 }: AdminOrderPaymentsManagerProps) {
   const [activeTab, setActiveTab] = useState<"payments" | "types">("payments");
@@ -81,6 +87,9 @@ export default function AdminOrderPaymentsManager({
   );
 
   const [approvalFilter, setApprovalFilter] = useState("");
+  const [selectedBatchId, setSelectedBatchId] = useState("");
+  const [batchOrderIds, setBatchOrderIds] = useState<Set<string> | null>(null);
+  const [isLoadingBatchOrders, setIsLoadingBatchOrders] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isLoadingPayments, setIsLoadingPayments] = useState(false);
 
@@ -197,10 +206,58 @@ export default function AdminOrderPaymentsManager({
     }
   };
 
+  const handleBatchFilterChange = async (batchId: string) => {
+    setSelectedBatchId(batchId);
+    if (!batchId) {
+      setBatchOrderIds(null);
+      return;
+    }
+
+    setIsLoadingBatchOrders(true);
+    try {
+      const collected = new Set<string>();
+      let page = 1;
+      let total = Infinity;
+
+      while (collected.size < total) {
+        const res = await listPoBatchOrdersAction(batchId, {
+          page,
+          per_page: 100,
+        });
+        if (!res.success || !res.data) {
+          toast.error(res.error || "Gagal memuat order untuk PO batch ini.");
+          setBatchOrderIds(new Set());
+          return;
+        }
+        const items = res.data.items || [];
+        for (const ord of items) {
+          if (ord.id) collected.add(ord.id);
+        }
+        total = res.data.total ?? items.length;
+        if (items.length === 0 || items.length < 100) break;
+        page += 1;
+      }
+
+      setBatchOrderIds(collected);
+    } finally {
+      setIsLoadingBatchOrders(false);
+    }
+  };
+
+  const selectedBatch = useMemo(
+    () => initialPoBatches.find((b) => b.id === selectedBatchId) || null,
+    [initialPoBatches, selectedBatchId]
+  );
+
+  const batchScopedPayments = useMemo(() => {
+    if (!selectedBatchId || batchOrderIds === null) return payments;
+    return payments.filter((p) => batchOrderIds.has(p.order_id));
+  }, [payments, selectedBatchId, batchOrderIds]);
+
   const filteredPayments = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return payments;
-    return payments.filter((p) =>
+    if (!q) return batchScopedPayments;
+    return batchScopedPayments.filter((p) =>
       [
         p.order_code,
         p.order_id,
@@ -214,20 +271,20 @@ export default function AdminOrderPaymentsManager({
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q))
     );
-  }, [payments, searchQuery]);
+  }, [batchScopedPayments, searchQuery]);
 
   const stats = useMemo(() => {
     let waitingApprovalCount = 0;
     let waitingPaymentCount = 0;
     let approvedSum = 0;
-    for (const p of payments) {
+    for (const p of batchScopedPayments) {
       const badge = resolvePaymentApprovalBadge(p.approval_status);
       if (badge.normalized === "waiting_approval") waitingApprovalCount += 1;
       else if (badge.normalized === "waiting_payment") waitingPaymentCount += 1;
       else if (badge.normalized === "approve") approvedSum += p.amount;
     }
     return { waitingApprovalCount, waitingPaymentCount, approvedSum };
-  }, [payments]);
+  }, [batchScopedPayments]);
 
   const handleConfirmReview = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -337,20 +394,59 @@ export default function AdminOrderPaymentsManager({
             master tipe pembayaran order.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            reloadPayments();
-            reloadTypes();
-          }}
-          disabled={isLoadingPayments}
-          className="inline-flex items-center gap-1.5 self-start rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-        >
-          <RefreshCw
-            className={`h-3.5 w-3.5 ${isLoadingPayments ? "animate-spin" : ""}`}
-          />
-          <span>Muat Ulang</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          {activeTab === "payments" && (
+            <button
+              type="button"
+              onClick={() => {
+                if (filteredPayments.length === 0) return;
+                const csv = buildOrderPaymentsCsv(filteredPayments, {
+                  batchTitle: selectedBatch?.title,
+                });
+                const blob = new Blob([csv], {
+                  type: "text/csv;charset=utf-8;",
+                });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                const dateSlug = new Date().toISOString().slice(0, 10);
+                const batchSlug = selectedBatch?.title
+                  ? `-${selectedBatch.title
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, "-")
+                      .replace(/(^-|-$)/g, "")}`
+                  : "";
+                a.href = url;
+                a.download = `rekap-pembayaran${batchSlug}-${dateSlug}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                toast.success(
+                  `Berhasil export ${filteredPayments.length} data pembayaran ke CSV.`
+                );
+              }}
+              disabled={filteredPayments.length === 0 || isLoadingBatchOrders}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Export CSV ({filteredPayments.length})</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              reloadPayments();
+              reloadTypes();
+            }}
+            disabled={isLoadingPayments}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${isLoadingPayments ? "animate-spin" : ""}`}
+            />
+            <span>Muat Ulang</span>
+          </button>
+        </div>
       </div>
 
       {/* Tabs */}
@@ -432,6 +528,25 @@ export default function AdminOrderPaymentsManager({
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-3 pl-8 text-xs text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               />
             </div>
+            <select
+              value={selectedBatchId}
+              onChange={(e) => {
+                void handleBatchFilterChange(e.target.value);
+              }}
+              disabled={isLoadingBatchOrders}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900 focus:border-slate-900 focus:outline-none disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option value="">
+                {isLoadingBatchOrders
+                  ? "Memuat Batch PO..."
+                  : "Semua Batch PO"}
+              </option>
+              {initialPoBatches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.title}
+                </option>
+              ))}
+            </select>
             <select
               value={approvalFilter}
               onChange={(e) => {

@@ -7,6 +7,7 @@ import {
   listBankAccountsAction,
   listOrderPaymentTypesAction,
 } from "@/app/actions/order-payments";
+import { listPoBatchesAction } from "@/app/actions/po-batches";
 import AdminOrderPaymentsManager from "@/components/organisms/AdminOrderPaymentsManager";
 
 export const dynamic = "force-dynamic";
@@ -32,10 +33,11 @@ export default async function AdminOrderPaymentsPage() {
     );
   }
 
-  const [paymentsRes, typesRes, accountsRes] = await Promise.all([
+  const [paymentsRes, typesRes, accountsRes, batchesRes] = await Promise.all([
     listAdminOrderPaymentsAction(),
     listOrderPaymentTypesAction(),
     listBankAccountsAction(),
+    listPoBatchesAction({ page: 1, per_page: 100 }),
   ]);
 
   return (
@@ -43,6 +45,7 @@ export default async function AdminOrderPaymentsPage() {
       initialPayments={paymentsRes.data || []}
       initialPaymentTypes={typesRes.data || []}
       initialBankAccounts={accountsRes.data || []}
+      initialPoBatches={batchesRes.data?.items || []}
       initialError={paymentsRes.success ? null : paymentsRes.error || null}
     />
   );

@@ -819,3 +819,58 @@ export function suggestNextOrderStatus(
   const picked = keywordMatch || candidates[0];
   return { code: picked.code, name: picked.name };
 }
+
+export function escapeCsvCell(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  let text = String(value);
+  // Cegah formula injection saat file dibuka di Excel/Google Sheets
+  if (/^[=+\-@\t\r]/.test(text)) {
+    text = `'${text}`;
+  }
+  if (/[",\n\r]/.test(text)) {
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
+}
+
+export function buildOrderPaymentsCsv(
+  payments: OrderPaymentItem[],
+  options?: { batchTitle?: string }
+): string {
+  const headers = [
+    "ID Pembayaran",
+    "Batch PO",
+    "Kode Order",
+    "ID Order",
+    "Tipe Pembayaran",
+    "Bank",
+    "Nomor Rekening",
+    "Atas Nama",
+    "Nominal (IDR)",
+    "Status",
+    "Catatan",
+    "Tanggal Dibuat",
+  ];
+
+  const rows = payments.map((p) => {
+    const badge = resolvePaymentApprovalBadge(p.approval_status);
+    return [
+      p.id,
+      options?.batchTitle || "",
+      p.order_code || "",
+      p.order_id,
+      p.payment_type_label || "",
+      p.bank_code || p.bank_name || "",
+      p.account_number || "",
+      p.account_name || "",
+      Math.trunc(Number(p.amount) || 0),
+      badge.label,
+      p.approval_note || "",
+      p.created_at || "",
+    ]
+      .map(escapeCsvCell)
+      .join(",");
+  });
+
+  return `\uFEFF${[headers.map(escapeCsvCell).join(","), ...rows].join("\r\n")}`;
+}

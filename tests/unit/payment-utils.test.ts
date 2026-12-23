@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildOrderPaymentsCsv,
   buildPaymentWhatsAppMessage,
   buildRefundWhatsAppMessage,
   canApproveOrRejectOrderPayment,
@@ -7,6 +8,7 @@ import {
   canReviewOrderPayment,
   canUploadCustomerPaymentProof,
   computeOrderPaymentsSummary,
+  escapeCsvCell,
   extractArrayPayload,
   mergeAndSortOrderPayments,
   normalizeBank,
@@ -263,6 +265,33 @@ describe("payment-utils", () => {
     expect(
       suggestNextOrderStatus([{ code: "paid", name: "Lunas" }], "paid")
     ).toBeNull();
+
+    expect(escapeCsvCell('=CMD("calc")')).toBe('"\'=CMD(""calc"")"');
+    expect(escapeCsvCell("Normal, Text")).toBe('"Normal, Text"');
+
+    const csv = buildOrderPaymentsCsv(
+      [
+        {
+          id: "p1",
+          order_id: "o1",
+          order_code: "FP-20261223-001",
+          payment_type_label: "DP Barang",
+          bank_code: "BCA",
+          account_number: "8001234567",
+          account_name: "FP Store",
+          amount: 100000,
+          approval_status: "approve",
+          approval_note: "Lunas, oke",
+          created_at: "2026-12-23T10:00:00Z",
+        },
+      ],
+      { batchTitle: "PO Batch #14" }
+    );
+    expect(csv.startsWith("\uFEFF")).toBe(true);
+    expect(csv).toContain("PO Batch #14");
+    expect(csv).toContain("FP-20261223-001");
+    expect(csv).toContain("Disetujui / Lunas");
+    expect(csv).toContain('"Lunas, oke"');
   });
 
   it("computes payment summary totals and remaining due after refunds", () => {
