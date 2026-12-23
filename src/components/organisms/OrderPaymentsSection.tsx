@@ -7,6 +7,7 @@ import {
   CreditCard,
   Image as ImageIcon,
   Loader2,
+  MessageCircle,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -28,10 +29,13 @@ import {
 import { uploadProductImageAction } from "@/app/actions/product";
 import Badge from "@/components/atoms/Badge";
 import PartialPaymentModal from "@/components/molecules/PartialPaymentModal";
+import SendOrderWhatsAppModal from "@/components/molecules/SendOrderWhatsAppModal";
 import { compressPaymentProofImage } from "@/lib/payment-image-compress";
 import {
   type BankAccountItem,
   type BankItem,
+  buildPaymentWhatsAppMessage,
+  buildRefundWhatsAppMessage,
   canApproveOrRejectOrderPayment,
   canCancelOrderPayment,
   canUploadCustomerPaymentProof,
@@ -43,10 +47,14 @@ import {
   validatePaymentProofFile,
   validatePaymentProofFormat,
 } from "@/lib/payment-utils";
+import { buildTrackOrderUrl } from "@/lib/public-orders";
 import { formatDateWIB, formatIDR } from "@/lib/utils";
 
 interface OrderPaymentsSectionProps {
   orderId: string;
+  orderCode: string;
+  customerName: string;
+  customerPhone: string;
   orderTotal: number;
   isVoided: boolean;
   initialPayments: OrderPaymentItem[];
@@ -58,6 +66,9 @@ interface OrderPaymentsSectionProps {
 
 export default function OrderPaymentsSection({
   orderId,
+  orderCode,
+  customerName,
+  customerPhone,
   orderTotal,
   isVoided,
   initialPayments,
@@ -115,6 +126,37 @@ export default function OrderPaymentsSection({
   const [isCreatingRev, setIsCreatingRev] = useState(false);
 
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  const [waMessageModal, setWaMessageModal] = useState<string | null>(null);
+
+  const openPaymentWa = (payment: OrderPaymentItem) => {
+    const trackUrl = buildTrackOrderUrl(
+      orderCode,
+      typeof window !== "undefined" ? window.location.origin : ""
+    );
+    setWaMessageModal(
+      buildPaymentWhatsAppMessage({
+        orderCode,
+        customerName,
+        payment,
+        trackUrl,
+      })
+    );
+  };
+
+  const openRefundWa = (reversal: OrderPaymentReversalItem) => {
+    const trackUrl = buildTrackOrderUrl(
+      orderCode,
+      typeof window !== "undefined" ? window.location.origin : ""
+    );
+    setWaMessageModal(
+      buildRefundWhatsAppMessage({
+        orderCode,
+        customerName,
+        reversal,
+        trackUrl,
+      })
+    );
+  };
 
   useEffect(() => {
     setPayments(initialPayments);
@@ -852,6 +894,19 @@ export default function OrderPaymentsSection({
                         <span>Batal</span>
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => openPaymentWa(payment)}
+                      className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300"
+                      title="Kirim info tagihan/pembayaran via WhatsApp"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      <span>
+                        {badge.normalized === "waiting_payment"
+                          ? "Tagih WA"
+                          : "Kirim WA"}
+                      </span>
+                    </button>
                   </div>
                 </li>
               );
@@ -897,16 +952,27 @@ export default function OrderPaymentsSection({
                     </p>
                   )}
                 </div>
-                {rev.url_image && (
+                <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-center">
+                  {rev.url_image && (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewImageUrl(rev.url_image || null)}
+                      className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:bg-slate-900 dark:text-amber-300"
+                    >
+                      <ImageIcon className="h-3.5 w-3.5" />
+                      <span>Bukti Refund</span>
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => setPreviewImageUrl(rev.url_image || null)}
-                    className="inline-flex items-center gap-1 self-start rounded-xl border border-amber-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:bg-slate-900 dark:text-amber-300"
+                    onClick={() => openRefundWa(rev)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300"
+                    title="Kirim info refund ke WhatsApp customer"
                   >
-                    <ImageIcon className="h-3.5 w-3.5" />
-                    <span>Bukti Refund</span>
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    <span>Kirim WA</span>
                   </button>
-                )}
+                </div>
               </li>
             ))}
           </ul>
@@ -1022,6 +1088,15 @@ export default function OrderPaymentsSection({
           onSuccess={reloadPaymentsData}
         />
       )}
+
+      <SendOrderWhatsAppModal
+        isOpen={waMessageModal !== null}
+        initialPhone={customerPhone}
+        initialMessage={waMessageModal || ""}
+        customerName={customerName || "Customer"}
+        orderCode={orderCode}
+        onClose={() => setWaMessageModal(null)}
+      />
     </section>
   );
 }

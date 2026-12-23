@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildPaymentWhatsAppMessage,
+  buildRefundWhatsAppMessage,
   canApproveOrRejectOrderPayment,
   canCancelOrderPayment,
   canReviewOrderPayment,
@@ -199,6 +201,54 @@ describe("payment-utils", () => {
         receivedAmount: 150000,
       }).ok
     ).toBe(false);
+
+    const waTagih = buildPaymentWhatsAppMessage({
+      orderCode: "FP-20261223-001",
+      customerName: "Siti",
+      payment: {
+        id: "p1",
+        order_id: "o1",
+        payment_type_label: "DP Barang",
+        bank_code: "BCA",
+        account_number: "8001234567",
+        account_name: "FP Store",
+        amount: 100000,
+        approval_status: "waiting_payment",
+      },
+      trackUrl: "https://flypick.id/track?code=FP-20261223-001",
+    });
+    expect(waTagih).toContain("FP-20261223-001");
+    expect(waTagih).toContain("8001234567");
+    expect(waTagih).toContain("https://flypick.id/track?code=FP-20261223-001");
+
+    const waApprove = buildPaymentWhatsAppMessage({
+      orderCode: "FP-20261223-001",
+      customerName: "Siti",
+      payment: {
+        id: "p1",
+        order_id: "o1",
+        payment_type_label: "DP Barang",
+        amount: 100000,
+        approval_status: "approve",
+      },
+    });
+    expect(waApprove).toContain("DISETUJUI / LUNAS");
+
+    const waRefund = buildRefundWhatsAppMessage({
+      orderCode: "FP-20261223-001",
+      customerName: "Siti",
+      reversal: {
+        id: "r1",
+        order_id: "o1",
+        bank_code: "BRI",
+        bank_account_name: "Siti",
+        bank_account_number: "998877",
+        amount: 25000,
+        note: "Refund selisih",
+      },
+    });
+    expect(waRefund).toContain("998877");
+    expect(waRefund).toContain("Refund selisih");
   });
 
   it("computes payment summary totals and remaining due after refunds", () => {

@@ -678,6 +678,9 @@ export default function AdminOrderDetail({
           {isSuperAdmin && (
             <OrderPaymentsSection
               orderId={order.id}
+              orderCode={order.code}
+              customerName={order.customer_name || "Customer"}
+              customerPhone={order.customer_phone || ""}
               orderTotal={resolvedGrandTotal}
               isVoided={Boolean(order.is_voided)}
               initialPayments={initialPayments}

@@ -1,4 +1,5 @@
 import { isSafeHttpUrl } from "@/lib/order-utils";
+import { formatIDR } from "@/lib/utils";
 
 export type OrderPaymentApprovalState =
   | "waiting_payment"
@@ -673,4 +674,108 @@ export function validatePartialPaymentInput(input: {
     receivedAmount: received,
     remainingAmount: original - received,
   };
+}
+
+export function buildPaymentWhatsAppMessage(input: {
+  orderCode: string;
+  customerName?: string | null;
+  payment: OrderPaymentItem;
+  trackUrl?: string;
+}): string {
+  const name = input.customerName?.trim() || "Kak";
+  const label = input.payment.payment_type_label || "Pembayaran Order";
+  const amountText = formatIDR(input.payment.amount);
+  const badge = resolvePaymentApprovalBadge(input.payment.approval_status);
+  const trackLine = input.trackUrl
+    ? `\n\nPantau & unggah bukti pembayaran di:\n${input.trackUrl}`
+    : "";
+
+  if (badge.normalized === "waiting_payment") {
+    const bankLabel = [
+      input.payment.bank_code || input.payment.bank_name,
+      input.payment.account_number,
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const acctName = input.payment.account_name
+      ? ` a.n. ${input.payment.account_name}`
+      : "";
+    const bankLine = bankLabel
+      ? `\nTransfer ke: *${bankLabel}*${acctName}`
+      : "";
+
+    return (
+      `Halo ${name},\n\n` +
+      `Berikut tagihan *${label}* untuk pesanan *${input.orderCode}*:\n` +
+      `Nominal: *${amountText}*` +
+      `${bankLine}` +
+      `${trackLine}`
+    );
+  }
+
+  if (badge.normalized === "waiting_approval") {
+    return (
+      `Halo ${name},\n\n` +
+      `Bukti pembayaran *${label}* sebesar *${amountText}* untuk pesanan *${input.orderCode}* sudah kami terima dan sedang dalam proses verifikasi admin.` +
+      `${input.trackUrl ? `\n\nCek status pesanan: ${input.trackUrl}` : ""}`
+    );
+  }
+
+  if (badge.normalized === "approve") {
+    return (
+      `Halo ${name},\n\n` +
+      `Pembayaran *${label}* sebesar *${amountText}* untuk pesanan *${input.orderCode}* telah *DISETUJUI / LUNAS*. Terima kasih!` +
+      `${input.trackUrl ? `\n\nCek detail pesanan: ${input.trackUrl}` : ""}`
+    );
+  }
+
+  if (badge.normalized === "reject") {
+    const reason = input.payment.approval_note
+      ? `\nAlasan: ${input.payment.approval_note}`
+      : "";
+    return (
+      `Halo ${name},\n\n` +
+      `Mohon maaf, bukti pembayaran *${label}* sebesar *${amountText}* untuk pesanan *${input.orderCode}* belum dapat kami setujui (*Ditolak*).` +
+      `${reason}\nSilakan hubungi admin atau cek tagihan pengganti di link pelacakan.` +
+      `${input.trackUrl ? `\n\n${input.trackUrl}` : ""}`
+    );
+  }
+
+  const cancelNote = input.payment.approval_note
+    ? `\nCatatan: ${input.payment.approval_note}`
+    : "";
+  return (
+    `Halo ${name},\n\n` +
+    `Tagihan *${label}* sebesar *${amountText}* untuk pesanan *${input.orderCode}* telah *dibatalkan*.` +
+    `${cancelNote}` +
+    `${input.trackUrl ? `\n\nCek status pesanan: ${input.trackUrl}` : ""}`
+  );
+}
+
+export function buildRefundWhatsAppMessage(input: {
+  orderCode: string;
+  customerName?: string | null;
+  reversal: OrderPaymentReversalItem;
+  trackUrl?: string;
+}): string {
+  const name = input.customerName?.trim() || "Kak";
+  const amountText = formatIDR(input.reversal.amount);
+  const bankTarget = [
+    input.reversal.bank_code || input.reversal.bank_name || "Bank",
+    input.reversal.bank_account_number,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const noteLine = input.reversal.note ? `\nCatatan: ${input.reversal.note}` : "";
+  const trackLine = input.trackUrl
+    ? `\n\nCek riwayat refund di:\n${input.trackUrl}`
+    : "";
+
+  return (
+    `Halo ${name},\n\n` +
+    `Pengembalian dana (refund) untuk pesanan *${input.orderCode}* sebesar *${amountText}* telah diproses ke rekening:\n` +
+    `*${bankTarget}* (a.n. ${input.reversal.bank_account_name})` +
+    `${noteLine}` +
+    `${trackLine}`
+  );
 }
