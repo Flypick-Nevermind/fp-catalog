@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CalendarClock,
+  ChevronDown,
   ClipboardList,
   Coins,
   CreditCard,
@@ -73,7 +74,20 @@ export default function AdminShell({
   const [waitingApprovalCount, setWaitingApprovalCount] = useState(
     initialWaitingApprovalCount
   );
+  const isSettingsRouteActive =
+    pathname.startsWith("/admin/banks") ||
+    pathname.startsWith("/admin/order-statuses") ||
+    pathname.startsWith("/admin/whatsapp") ||
+    pathname.startsWith("/admin/tnc") ||
+    pathname.startsWith("/admin/users");
+  const [settingsOpen, setSettingsOpen] = useState(isSettingsRouteActive);
   const isSuperAdmin = user?.role === "superadmin";
+
+  useEffect(() => {
+    if (isSettingsRouteActive) {
+      setSettingsOpen(true);
+    }
+  }, [isSettingsRouteActive]);
 
   useEffect(() => {
     setWaitingApprovalCount(initialWaitingApprovalCount);
@@ -204,7 +218,8 @@ export default function AdminShell({
       ],
     },
     {
-      label: "Pengaturan",
+      label: "Pricing & Kurs",
+      collapsible: false,
       items: [
         {
           label: "Kurs Yuan",
@@ -227,20 +242,12 @@ export default function AdminShell({
           active: pathname.startsWith("/admin/price-rules"),
           visible: true,
         },
-        {
-          label: "Status Order",
-          href: "/admin/order-statuses",
-          icon: ListOrdered,
-          active: pathname.startsWith("/admin/order-statuses"),
-          visible: isSuperAdmin,
-        },
-        {
-          label: "Syarat & Ketentuan",
-          href: "/admin/tnc",
-          icon: FileText,
-          active: pathname.startsWith("/admin/tnc"),
-          visible: isSuperAdmin,
-        },
+      ],
+    },
+    {
+      label: "Pengaturan & Sistem",
+      collapsible: true,
+      items: [
         {
           label: "Bank & Rekening",
           href: "/admin/banks",
@@ -249,11 +256,25 @@ export default function AdminShell({
           visible: isSuperAdmin,
         },
         {
+          label: "Status Order",
+          href: "/admin/order-statuses",
+          icon: ListOrdered,
+          active: pathname.startsWith("/admin/order-statuses"),
+          visible: isSuperAdmin,
+        },
+        {
           label: "WhatsApp",
           href: "/admin/whatsapp",
           icon: MessageCircle,
           active: pathname.startsWith("/admin/whatsapp"),
           visible: true,
+        },
+        {
+          label: "Syarat & Ketentuan",
+          href: "/admin/tnc",
+          icon: FileText,
+          active: pathname.startsWith("/admin/tnc"),
+          visible: isSuperAdmin,
         },
         {
           label: "Kelola Admin",
@@ -315,73 +336,91 @@ export default function AdminShell({
 
       {/* Navigation */}
       <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-4">
-        {navGroups.map((group, groupIdx) => (
-          <div key={group.label} className="space-y-1">
-            {isCollapsed ? (
-              groupIdx > 0 && (
-                <div className="mx-2 mb-2 border-t border-slate-200 dark:border-slate-800" />
-              )
-            ) : (
-              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                {group.label}
-              </p>
-            )}
-            {group.items.map((item) => {
-              const Icon = item.icon;
-              const badgeCount =
-                "badgeCount" in item && typeof item.badgeCount === "number"
-                  ? item.badgeCount
-                  : 0;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  title={
-                    isCollapsed
-                      ? badgeCount > 0
-                        ? `${item.label} (${badgeCount} menunggu verifikasi)`
-                        : item.label
-                      : undefined
-                  }
-                  className={`flex items-center rounded-xl py-2.5 text-xs font-semibold transition ${
-                    isCollapsed ? "justify-center px-2" : "gap-3 px-3"
-                  } ${
-                    item.active
-                      ? "bg-slate-900 text-white shadow-2xs dark:bg-white dark:text-slate-950"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-                  }`}
+        {navGroups.map((group, groupIdx) => {
+          const isCollapsible = "collapsible" in group && group.collapsible;
+          const showGroupItems = isCollapsed || !isCollapsible || settingsOpen;
+          return (
+            <div key={group.label} className="space-y-1">
+              {isCollapsed ? (
+                groupIdx > 0 && (
+                  <div className="mx-2 mb-2 border-t border-slate-200 dark:border-slate-800" />
+                )
+              ) : isCollapsible ? (
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen((prev) => !prev)}
+                  className="flex w-full items-center justify-between rounded-lg px-3 py-1 text-left text-[10px] font-semibold uppercase tracking-wider text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300"
                 >
-                  <span className="relative shrink-0">
-                    <Icon className="h-4 w-4" />
-                    {isCollapsed && badgeCount > 0 && (
-                      <span
-                        aria-label={`${badgeCount} menunggu verifikasi`}
-                        className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-indigo-500 ring-2 ring-white dark:ring-slate-900"
-                      />
-                    )}
-                  </span>
-                  {!isCollapsed && (
-                    <>
-                      <span className="flex-1 truncate">{item.label}</span>
-                      {badgeCount > 0 && (
-                        <span
-                          className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                            item.active
-                              ? "bg-indigo-500 text-white"
-                              : "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
-                          }`}
-                        >
-                          {badgeCount > 99 ? "99+" : badgeCount}
-                        </span>
+                  <span>{group.label}</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                      settingsOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+              ) : (
+                <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  {group.label}
+                </p>
+              )}
+              {showGroupItems &&
+                group.items.map((item) => {
+                  const Icon = item.icon;
+                  const badgeCount =
+                    "badgeCount" in item && typeof item.badgeCount === "number"
+                      ? item.badgeCount
+                      : 0;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      title={
+                        isCollapsed
+                          ? badgeCount > 0
+                            ? `${item.label} (${badgeCount} menunggu verifikasi)`
+                            : item.label
+                          : undefined
+                      }
+                      className={`flex items-center rounded-xl py-2.5 text-xs font-semibold transition ${
+                        isCollapsed ? "justify-center px-2" : "gap-3 px-3"
+                      } ${
+                        item.active
+                          ? "bg-slate-900 text-white shadow-2xs dark:bg-white dark:text-slate-950"
+                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                      }`}
+                    >
+                      <span className="relative shrink-0">
+                        <Icon className="h-4 w-4" />
+                        {isCollapsed && badgeCount > 0 && (
+                          <span
+                            aria-label={`${badgeCount} menunggu verifikasi`}
+                            className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-indigo-500 ring-2 ring-white dark:ring-slate-900"
+                          />
+                        )}
+                      </span>
+                      {!isCollapsed && (
+                        <>
+                          <span className="flex-1 truncate">{item.label}</span>
+                          {badgeCount > 0 && (
+                            <span
+                              className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                                item.active
+                                  ? "bg-indigo-500 text-white"
+                                  : "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
+                              }`}
+                            >
+                              {badgeCount > 99 ? "99+" : badgeCount}
+                            </span>
+                          )}
+                        </>
                       )}
-                    </>
-                  )}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
+                    </Link>
+                  );
+                })}
+            </div>
+          );
+        })}
       </nav>
 
       {/* Footer link */}
