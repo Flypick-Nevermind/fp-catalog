@@ -28,12 +28,20 @@ import Skeleton from "@/components/atoms/Skeleton";
 import OrderTimeline from "@/components/molecules/OrderTimeline";
 import OrderExternalSection from "@/components/organisms/OrderExternalSection";
 import OrderItemsSection from "@/components/organisms/OrderItemsSection";
+import OrderPaymentsSection from "@/components/organisms/OrderPaymentsSection";
 import SendOrderWhatsAppModal from "@/components/molecules/SendOrderWhatsAppModal";
 import {
   buildOrderWhatsAppSummary,
   resolveOrderStatusCode,
   resolveOrderStatusLabel,
 } from "@/lib/order-utils";
+import type {
+  BankAccountItem,
+  BankItem,
+  OrderPaymentItem,
+  OrderPaymentReversalItem,
+  OrderPaymentTypeItem,
+} from "@/lib/payment-utils";
 import { buildTrackOrderUrl } from "@/lib/public-orders";
 import { formatBatchEndDateID, type PoBatchOut } from "@/lib/po-batch";
 import { formatDateWIB, formatIDR } from "@/lib/utils";
@@ -44,6 +52,11 @@ interface AdminOrderDetailProps {
   poBatches?: PoBatchOut[];
   activeYuanRate?: number | null;
   isSuperAdmin: boolean;
+  initialPayments?: OrderPaymentItem[];
+  initialReversals?: OrderPaymentReversalItem[];
+  paymentTypes?: OrderPaymentTypeItem[];
+  bankAccounts?: BankAccountItem[];
+  banks?: BankItem[];
 }
 
 export default function AdminOrderDetail({
@@ -52,6 +65,11 @@ export default function AdminOrderDetail({
   poBatches = [],
   activeYuanRate = null,
   isSuperAdmin,
+  initialPayments = [],
+  initialReversals = [],
+  paymentTypes = [],
+  bankAccounts = [],
+  banks = [],
 }: AdminOrderDetailProps) {
   const [order, setOrder] = useState<OrderOut>(initialOrder);
   const [isReloading, setIsReloading] = useState(false);
@@ -656,6 +674,19 @@ export default function AdminOrderDetail({
               </div>
             </dl>
           </div>
+
+          {isSuperAdmin && (
+            <OrderPaymentsSection
+              orderId={order.id}
+              orderTotal={resolvedGrandTotal}
+              isVoided={Boolean(order.is_voided)}
+              initialPayments={initialPayments}
+              initialReversals={initialReversals}
+              paymentTypes={paymentTypes}
+              bankAccounts={bankAccounts}
+              banks={banks}
+            />
+          )}
 
           <OrderTimeline events={events} />
         </>

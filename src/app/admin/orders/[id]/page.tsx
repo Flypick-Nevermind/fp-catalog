@@ -3,6 +3,13 @@ import { unstable_noStore as noStore } from "next/cache";
 import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 import { getAdminSession } from "@/app/actions/auth";
+import {
+  listAdminOrderPaymentReversalsAction,
+  listAdminOrderPaymentsAction,
+  listBankAccountsAction,
+  listBanksAction,
+  listOrderPaymentTypesAction,
+} from "@/app/actions/order-payments";
 import { getOrderDetailAction } from "@/app/actions/orders";
 import { listOrderStatusesAction } from "@/app/actions/order-statuses";
 import { listPoBatchesAction } from "@/app/actions/po-batches";
@@ -49,6 +56,24 @@ export default async function AdminOrderDetailPage({
     );
   }
 
+  const isSuperAdmin = session?.user?.role === "superadmin";
+
+  const [
+    paymentsRes,
+    reversalsRes,
+    paymentTypesRes,
+    bankAccountsRes,
+    banksRes,
+  ] = isSuperAdmin
+    ? await Promise.all([
+        listAdminOrderPaymentsAction({ order_id: orderRes.data.id }),
+        listAdminOrderPaymentReversalsAction(orderRes.data.id),
+        listOrderPaymentTypesAction(),
+        listBankAccountsAction(),
+        listBanksAction(),
+      ])
+    : [null, null, null, null, null];
+
   return (
     <AdminOrderDetail
       key={orderRes.data.id}
@@ -56,7 +81,12 @@ export default async function AdminOrderDetailPage({
       statuses={statusesRes.data || []}
       poBatches={batchesRes.data?.items || []}
       activeYuanRate={activeYuanRate}
-      isSuperAdmin={session?.user?.role === "superadmin"}
+      isSuperAdmin={isSuperAdmin}
+      initialPayments={paymentsRes?.data || []}
+      initialReversals={reversalsRes?.data || []}
+      paymentTypes={paymentTypesRes?.data || []}
+      bankAccounts={bankAccountsRes?.data || []}
+      banks={banksRes?.data || []}
     />
   );
 }

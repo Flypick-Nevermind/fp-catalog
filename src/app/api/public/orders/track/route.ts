@@ -79,8 +79,55 @@ async function handleTrackLookup(
       );
     }
 
+    const rawId =
+      typeof parsed.data.id === "string" ? parsed.data.id.trim() : "";
+
+    let payments: unknown[] = [];
+    let paymentReversals: unknown[] = [];
+
+    if (rawId) {
+      const paymentQs = `order_id=${encodeURIComponent(rawId)}`;
+      const [payResult, revResult] = await Promise.allSettled([
+        fetch(`${getApiBaseUrl()}/public/order-payments?${paymentQs}`, {
+          method: "GET",
+          headers,
+          cache: "no-store",
+        }),
+        fetch(
+          `${getApiBaseUrl()}/public/order-payment-reversals?${paymentQs}`,
+          {
+            method: "GET",
+            headers,
+            cache: "no-store",
+          }
+        ),
+      ]);
+
+      if (payResult.status === "fulfilled") {
+        const payParsed = await parseApiResponse<unknown[]>(payResult.value);
+        if (payParsed.ok && Array.isArray(payParsed.data)) {
+          payments = payParsed.data;
+        }
+      }
+
+      if (revResult.status === "fulfilled") {
+        const revParsed = await parseApiResponse<unknown[]>(revResult.value);
+        if (revParsed.ok && Array.isArray(revParsed.data)) {
+          paymentReversals = revParsed.data;
+        }
+      }
+    }
+
     return NextResponse.json(
-      { success: true, data: sanitizePublicOrderTrackData(parsed.data) },
+      {
+        success: true,
+        data: sanitizePublicOrderTrackData({
+          ...parsed.data,
+          payments: payments as PublicOrderTrackData["payments"],
+          payment_reversals:
+            paymentReversals as PublicOrderTrackData["payment_reversals"],
+        }),
+      },
       {
         status: 200,
         headers: {

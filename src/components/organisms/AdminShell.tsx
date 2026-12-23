@@ -7,9 +7,11 @@ import {
   CalendarClock,
   ClipboardList,
   Coins,
+  CreditCard,
   ExternalLink,
   FileText,
   FolderKanban,
+  Landmark,
   Layers,
   LayoutDashboard,
   ListOrdered,
@@ -44,7 +46,9 @@ function getPageTitle(pathname: string): string {
   if (pathname === "/admin/orders/new") return "Buat Order Baru";
   if (pathname.startsWith("/admin/orders/")) return "Detail Order";
   if (pathname.startsWith("/admin/orders")) return "Kelola Order";
+  if (pathname.startsWith("/admin/order-payments")) return "Pembayaran Order";
   if (pathname.startsWith("/admin/po-batches")) return "Jadwal PO";
+  if (pathname.startsWith("/admin/banks")) return "Bank & Rekening";
   if (pathname.startsWith("/admin/order-statuses")) return "Status Order";
   if (pathname.startsWith("/admin/tnc")) return "Syarat & Ketentuan";
   if (pathname.startsWith("/admin/whatsapp")) return "WhatsApp Gateway";
@@ -140,6 +144,13 @@ export default function AdminShell({ user, children }: AdminShellProps) {
           visible: true,
         },
         {
+          label: "Pembayaran Order",
+          href: "/admin/order-payments",
+          icon: CreditCard,
+          active: pathname.startsWith("/admin/order-payments"),
+          visible: isSuperAdmin,
+        },
+        {
           label: "Jadwal PO",
           href: "/admin/po-batches",
           icon: CalendarClock,
@@ -184,6 +195,13 @@ export default function AdminShell({ user, children }: AdminShellProps) {
           href: "/admin/tnc",
           icon: FileText,
           active: pathname.startsWith("/admin/tnc"),
+          visible: isSuperAdmin,
+        },
+        {
+          label: "Bank & Rekening",
+          href: "/admin/banks",
+          icon: Landmark,
+          active: pathname.startsWith("/admin/banks"),
           visible: isSuperAdmin,
         },
         {

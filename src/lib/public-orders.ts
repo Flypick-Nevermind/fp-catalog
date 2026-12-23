@@ -1,4 +1,10 @@
 import type { OrderStatusEventOut } from "@/app/actions/orders";
+import {
+  normalizeOrderPayment,
+  normalizeOrderPaymentReversal,
+  type OrderPaymentItem,
+  type OrderPaymentReversalItem,
+} from "@/lib/payment-utils";
 
 export interface PublicOrderTrackItem {
   id: string;
@@ -38,6 +44,8 @@ export interface PublicOrderTrackData {
   items?: PublicOrderTrackItem[];
   external_costs?: PublicOrderTrackExternal[];
   status_events?: OrderStatusEventOut[];
+  payments?: OrderPaymentItem[];
+  payment_reversals?: OrderPaymentReversalItem[];
 }
 
 export interface PublicOrderTrackResult {
@@ -195,6 +203,47 @@ export function sanitizePublicOrderTrackData(
           ...(ev.at != null ? { at: ev.at } : {}),
           ...(ev.created_at != null ? { created_at: ev.created_at } : {}),
         }))
+      : [],
+    payments: Array.isArray(raw.payments)
+      ? raw.payments.map((p) => {
+          const item = normalizeOrderPayment(p);
+          return {
+            id: item.id,
+            order_id: item.order_id,
+            ...(item.order_code ? { order_code: item.order_code } : {}),
+            ...(item.payment_type_label
+              ? { payment_type_label: item.payment_type_label }
+              : {}),
+            ...(item.bank_name ? { bank_name: item.bank_name } : {}),
+            ...(item.bank_code ? { bank_code: item.bank_code } : {}),
+            ...(item.account_name ? { account_name: item.account_name } : {}),
+            ...(item.account_number
+              ? { account_number: item.account_number }
+              : {}),
+            amount: item.amount,
+            ...(item.image_url ? { image_url: item.image_url } : {}),
+            approval_status: item.approval_status,
+            ...(item.approval_note ? { approval_note: item.approval_note } : {}),
+            ...(item.created_at ? { created_at: item.created_at } : {}),
+          };
+        })
+      : [],
+    payment_reversals: Array.isArray(raw.payment_reversals)
+      ? raw.payment_reversals.map((r) => {
+          const item = normalizeOrderPaymentReversal(r);
+          return {
+            id: item.id,
+            order_id: item.order_id,
+            ...(item.bank_name ? { bank_name: item.bank_name } : {}),
+            ...(item.bank_code ? { bank_code: item.bank_code } : {}),
+            bank_account_name: item.bank_account_name,
+            bank_account_number: item.bank_account_number,
+            amount: item.amount,
+            ...(item.url_image ? { url_image: item.url_image } : {}),
+            ...(item.note ? { note: item.note } : {}),
+            ...(item.created_at ? { created_at: item.created_at } : {}),
+          };
+        })
       : [],
   };
 }
