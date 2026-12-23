@@ -35,6 +35,7 @@ import {
 } from "@/app/actions/order-payments";
 import { listPoBatchOrdersAction } from "@/app/actions/po-batches";
 import Badge from "@/components/atoms/Badge";
+import Skeleton from "@/components/atoms/Skeleton";
 import PartialPaymentModal from "@/components/molecules/PartialPaymentModal";
 import { compressPaymentProofImage } from "@/lib/payment-image-compress";
 import type { PoBatchOut } from "@/lib/po-batch";
@@ -494,25 +495,39 @@ export default function AdminOrderPaymentsManager({
               <p className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
                 Menunggu Verifikasi Admin
               </p>
-              <p className="mt-1 text-xl font-extrabold text-indigo-900 dark:text-white">
-                {stats.waitingApprovalCount}
-              </p>
+              {isLoadingPayments || isLoadingBatchOrders ? (
+                <Skeleton className="mt-2 h-6 w-12" />
+              ) : (
+                <p className="mt-1 text-xl font-extrabold text-indigo-900 dark:text-white">
+                  {stats.waitingApprovalCount}
+                </p>
+              )}
             </div>
             <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/50 dark:bg-amber-950/25">
               <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
                 Menunggu Transfer Customer
               </p>
-              <p className="mt-1 text-xl font-extrabold text-amber-900 dark:text-white">
-                {stats.waitingPaymentCount}
-              </p>
+              {isLoadingPayments || isLoadingBatchOrders ? (
+                <Skeleton className="mt-2 h-6 w-12" />
+              ) : (
+                <p className="mt-1 text-xl font-extrabold text-amber-900 dark:text-white">
+                  {stats.waitingPaymentCount}
+                </p>
+              )}
             </div>
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/25">
               <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
-                Total Disetujui (Filter Saat Ini)
+                {selectedBatch
+                  ? `Total Disetujui • ${selectedBatch.title}`
+                  : "Total Disetujui"}
               </p>
-              <p className="mt-1 text-xl font-extrabold text-emerald-900 dark:text-white">
-                {formatIDR(stats.approvedSum)}
-              </p>
+              {isLoadingPayments || isLoadingBatchOrders ? (
+                <Skeleton className="mt-2 h-6 w-28" />
+              ) : (
+                <p className="mt-1 text-xl font-extrabold text-emerald-900 dark:text-white">
+                  {formatIDR(stats.approvedSum)}
+                </p>
+              )}
             </div>
           </div>
 
@@ -554,7 +569,8 @@ export default function AdminOrderPaymentsManager({
                 setApprovalFilter(val);
                 reloadPayments(val);
               }}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              disabled={isLoadingPayments}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900 focus:border-slate-900 focus:outline-none disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               {APPROVAL_FILTER_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -566,7 +582,29 @@ export default function AdminOrderPaymentsManager({
 
           {/* List */}
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-            {filteredPayments.length === 0 ? (
+            {isLoadingPayments || isLoadingBatchOrders ? (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {[0, 1, 2].map((idx) => (
+                  <div
+                    key={idx}
+                    className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <Skeleton className="h-5 w-28 rounded-full" />
+                        <Skeleton className="h-4 w-36" />
+                      </div>
+                      <Skeleton className="h-5 w-24" />
+                      <Skeleton className="h-3 w-56" />
+                    </div>
+                    <div className="flex gap-2">
+                      <Skeleton className="h-8 w-24 rounded-xl" />
+                      <Skeleton className="h-8 w-20 rounded-xl" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : filteredPayments.length === 0 ? (
               <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
                 Tidak ada data pembayaran untuk filter ini.
               </div>
