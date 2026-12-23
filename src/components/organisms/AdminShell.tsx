@@ -407,7 +407,7 @@ export default function AdminShell({
     <div className="min-h-screen bg-slate-50">
       {/* Desktop Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-30 hidden border-r border-slate-200 bg-white transition-all duration-200 md:block ${
+        className={`fixed inset-y-0 left-0 z-30 hidden border-r border-slate-200 bg-white transition-all duration-200 md:block print:hidden ${
           collapsed ? "w-[72px]" : "w-64"
         }`}
       >
@@ -416,7 +416,7 @@ export default function AdminShell({
 
       {/* Mobile Sidebar Drawer */}
       <div
-        className={`fixed inset-0 z-50 transition-opacity duration-200 md:hidden ${
+        className={`fixed inset-0 z-50 transition-opacity duration-200 md:hidden print:hidden ${
           mobileOpen
             ? "pointer-events-auto opacity-100"
             : "pointer-events-none opacity-0"
@@ -437,11 +437,11 @@ export default function AdminShell({
 
       {/* Main Column */}
       <div
-        className={`transition-all duration-200 ${
+        className={`transition-all duration-200 print:pl-0 ${
           collapsed ? "md:pl-[72px]" : "md:pl-64"
         }`}
       >
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6 lg:px-8 print:hidden">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -477,7 +477,7 @@ export default function AdminShell({
           </div>
         </header>
 
-        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 print:max-w-none print:p-0">
           {children}
         </main>
       </div>

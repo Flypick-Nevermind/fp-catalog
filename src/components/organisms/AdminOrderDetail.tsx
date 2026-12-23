@@ -11,6 +11,7 @@ import {
   Loader2,
   MessageCircle,
   Pencil,
+  Printer,
   RefreshCw,
   X,
 } from "lucide-react";
@@ -26,6 +27,7 @@ import { OrderStatusItem } from "@/app/actions/order-statuses";
 import Badge from "@/components/atoms/Badge";
 import Skeleton from "@/components/atoms/Skeleton";
 import OrderTimeline from "@/components/molecules/OrderTimeline";
+import OrderInvoicePrintView from "@/components/molecules/OrderInvoicePrintView";
 import OrderExternalSection from "@/components/organisms/OrderExternalSection";
 import OrderItemsSection from "@/components/organisms/OrderItemsSection";
 import OrderPaymentsSection from "@/components/organisms/OrderPaymentsSection";
@@ -272,7 +274,8 @@ export default function AdminOrderDetail({
   const waSummaryMessage = buildOrderWhatsAppSummary(order, trackUrlForWa);
 
   return (
-    <div className="space-y-6">
+    <>
+      <div className="space-y-6 print:hidden">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/admin/orders"
@@ -323,6 +326,15 @@ export default function AdminOrderDetail({
               <span>Kirim ke WA</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>Cetak / PDF</span>
+          </button>
 
           <button
             type="button"
@@ -706,6 +718,24 @@ export default function AdminOrderDetail({
         orderCode={order.code}
         onClose={() => setIsWaModalOpen(false)}
       />
-    </div>
+      </div>
+
+      <OrderInvoicePrintView
+        orderCode={order.code}
+        createdAt={order.created_at}
+        statusLabel={resolveOrderStatusLabel(order, statuses)}
+        batchTitle={order.batch_title}
+        customerName={order.customer_name}
+        customerPhone={order.customer_phone}
+        isVoided={Boolean(order.is_voided)}
+        items={items}
+        externals={externals}
+        itemsTotal={itemsTotal}
+        externalsTotal={externalsTotal}
+        grandTotal={resolvedGrandTotal}
+        payments={initialPayments}
+        reversals={initialReversals}
+      />
+    </>
   );
 }

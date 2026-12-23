@@ -106,14 +106,18 @@ test.describe("Tracking Order Publik (/track)", () => {
     await expect(
       page.getByRole("heading", { name: "OM-20261204-7a94fa53" })
     ).toBeVisible();
-    await expect(page.getByText("PO Batch #14")).toBeVisible();
-    await expect(page.getByText("Fajar Nugroho")).toBeVisible();
+    const main = page.getByRole("main");
+    await expect(main.getByText("PO Batch #14")).toBeVisible();
+    await expect(main.getByText("Fajar Nugroho")).toBeVisible();
     await expect(page.getByText("Alila")).toHaveCount(0);
-    await expect(page.getByText("Matcha Uji Ceremonial")).toBeVisible();
-    await expect(page.getByText("Ongkir Domestik")).toBeVisible();
-    await expect(page.getByText("Resi bagasi kargo JP-991")).toBeVisible();
-    await expect(page.getByText("Ringkasan Pembayaran")).toBeVisible();
-    await expect(page.getByText("Total Keseluruhan Tagihan")).toBeVisible();
+    await expect(main.getByText("Matcha Uji Ceremonial")).toBeVisible();
+    await expect(main.getByText("Ongkir Domestik")).toBeVisible();
+    await expect(main.getByText("Resi bagasi kargo JP-991")).toBeVisible();
+    await expect(main.getByText("Ringkasan Pembayaran")).toBeVisible();
+    await expect(main.getByText("Total Keseluruhan Tagihan")).toBeVisible();
+    await expect(
+      main.getByRole("button", { name: /Cetak \/ Simpan PDF/i })
+    ).toBeVisible();
   });
 
   test("POST /api/public/orders/track menolak input tidak valid dengan status 400", async ({
@@ -253,15 +257,16 @@ test.describe("Tracking Order Publik (/track)", () => {
     await page.locator("#track-phone-last4").fill("1234");
     await page.getByRole("button", { name: /Lacak Order/i }).click();
 
+    const main = page.getByRole("main");
     await expect(
-      page.getByText("Status Pembayaran & Tagihan")
+      main.getByText("Status Pembayaran & Tagihan")
     ).toBeVisible();
-    await expect(page.getByText("Kurang bayar Rp 50.000")).toBeVisible();
-    await expect(page.getByText("Disetujui / Lunas")).toBeVisible();
+    await expect(main.getByText("Kurang bayar Rp 50.000")).toBeVisible();
+    await expect(main.getByText("Disetujui / Lunas")).toBeVisible();
     await expect(
-      page.getByText("Riwayat Pengembalian Dana / Refund (1)")
+      main.getByText("Riwayat Pengembalian Dana / Refund (1)")
     ).toBeVisible();
-    await expect(page.getByText("Refund selisih")).toBeVisible();
+    await expect(main.getByText("Refund selisih")).toBeVisible();
 
     const fileInput = page.locator(
       'input[type="file"][accept*=".png"]'
@@ -284,7 +289,7 @@ test.describe("Tracking Order Publik (/track)", () => {
       buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
     });
 
-    await expect(page.getByText("Menunggu Verifikasi")).toBeVisible();
+    await expect(main.getByText("Menunggu Verifikasi")).toBeVisible();
     await expect(
       page.getByText(/Bukti pembayaran berhasil dikirim/i)
     ).toBeVisible();
@@ -400,6 +405,8 @@ test.describe("Tracking Order Publik (/track)", () => {
       buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
     });
     await expect(page.getByText(/status sudah final/i)).toBeVisible();
-    await expect(page.getByText("Menunggu Pembayaran")).toBeVisible();
+    await expect(
+      page.getByRole("main").getByText("Menunggu Pembayaran")
+    ).toBeVisible();
   });
 });
