@@ -70,11 +70,13 @@ export interface OrderOut {
   notes?: string | null;
   total_amount: number;
   items_count?: number;
+  item_count?: number;
   is_voided: boolean;
   created_by?: string | null;
   updated_by?: string | null;
   created_at: string;
   updated_at?: string;
+  status_updated_at?: string | null;
   items?: OrderItemOut[];
   external_costs?: OrderExternalOut[];
   status_events?: OrderStatusEventOut[];

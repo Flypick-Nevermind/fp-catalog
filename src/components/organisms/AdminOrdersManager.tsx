@@ -30,6 +30,24 @@ import { formatBatchEndDateID, type PoBatchOut } from "@/lib/po-batch";
 import { buildTrackOrderUrl } from "@/lib/public-orders";
 import { formatDateWIB, formatIDR } from "@/lib/utils";
 
+/**
+ * Format waktu update terakhir order, atau "-" jika kosong atau sama dengan waktu pembuatan.
+ */
+function formatOrderLastUpdated(order: OrderOut): string {
+  const lastUpdated = order.status_updated_at || order.updated_at;
+  if (!lastUpdated) return "-";
+
+  const createdMs = Date.parse(order.created_at);
+  const updatedMs = Date.parse(lastUpdated);
+  const isSameAsCreated =
+    lastUpdated === order.created_at ||
+    (!Number.isNaN(createdMs) &&
+      !Number.isNaN(updatedMs) &&
+      createdMs === updatedMs);
+
+  return isSameAsCreated ? "-" : formatDateWIB(lastUpdated);
+}
+
 interface AdminOrdersManagerProps {
   initialData: OrderListResponse;
   initialError?: string | null;
@@ -141,6 +159,10 @@ export default function AdminOrdersManager({
           if (voided === "active" && ord.is_voided) return false;
           if (voided === "voided" && !ord.is_voided) return false;
           if (status) {
+            const targetStatus = status.trim().toLowerCase();
+            const matchedStatusObj = statuses.find(
+              (s) => s.code.trim().toLowerCase() === targetStatus
+            );
             const ordCode = (
               ord.current_status_code ||
               ord.status_code ||
@@ -148,7 +170,21 @@ export default function AdminOrdersManager({
             )
               .trim()
               .toLowerCase();
-            if (ordCode !== status.trim().toLowerCase()) return false;
+            const ordName = (
+              ord.current_status_name ||
+              ord.status_name ||
+              ""
+            )
+              .trim()
+              .toLowerCase();
+
+            const codeMatch = ordCode !== "" && ordCode === targetStatus;
+            const nameMatch =
+              Boolean(matchedStatusObj) &&
+              ordName !== "" &&
+              ordName === matchedStatusObj!.name.trim().toLowerCase();
+
+            if (!codeMatch && !nameMatch) return false;
           }
           if (pic_id && ord.pic_id !== pic_id) return false;
           if (qLower) {
@@ -554,7 +590,7 @@ export default function AdminOrdersManager({
                       {formatDateWIB(order.created_at)}
                     </td>
                     <td className="px-4 py-3 text-[11px] text-slate-500">
-                      {order.updated_at ? formatDateWIB(order.updated_at) : "-"}
+                      {formatOrderLastUpdated(order)}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex items-center justify-end gap-1.5">
