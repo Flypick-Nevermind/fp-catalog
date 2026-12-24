@@ -70,11 +70,13 @@ export interface OrderOut {
   notes?: string | null;
   total_amount: number;
   items_count?: number;
+  item_count?: number;
   is_voided: boolean;
   created_by?: string | null;
   updated_by?: string | null;
   created_at: string;
   updated_at?: string;
+  status_updated_at?: string | null;
   items?: OrderItemOut[];
   external_costs?: OrderExternalOut[];
   status_events?: OrderStatusEventOut[];
@@ -126,7 +128,12 @@ export async function listOrdersAction(params?: {
   const search = new URLSearchParams();
   if (params?.status) search.set("status", params.status);
   if (params?.pic_id) search.set("pic_id", params.pic_id);
-  if (params?.voided) search.set("voided", params.voided);
+  const rawVoided = params?.voided?.trim().toLowerCase();
+  if (rawVoided === "active" || rawVoided === "false") {
+    search.set("voided", "active");
+  } else if (rawVoided === "voided" || rawVoided === "true") {
+    search.set("voided", "voided");
+  }
   if (params?.q?.trim()) search.set("q", params.q.trim());
   search.set("page", String(params?.page ?? 1));
   search.set("per_page", String(params?.per_page ?? 20));

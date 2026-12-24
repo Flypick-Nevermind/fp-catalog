@@ -30,7 +30,7 @@ export default async function AdminOrdersPage({
   const [ordersRes, statusesRes, usersRes, batchesRes] = await Promise.all([
     initialBatchId
       ? listPoBatchOrdersAction(initialBatchId, { page: 1, per_page: 20 })
-      : listOrdersAction({ voided: "false", page: 1, per_page: 20 }),
+      : listOrdersAction({ voided: "active", page: 1, per_page: 20 }),
     listOrderStatusesAction(),
     isSuperAdmin
       ? listAdminUsersAction()

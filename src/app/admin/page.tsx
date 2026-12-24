@@ -41,7 +41,7 @@ export default async function AdminDashboardPage() {
     listAdminProductsPagedAction({ page: 1, perPage: 1 }),
     listAdminProductsPagedAction({ page: 1, perPage: 1, status: "published" }),
     listAdminProductsPagedAction({ page: 1, perPage: 1, status: "draft" }),
-    listOrdersAction({ voided: "false", page: 1, per_page: 5 }),
+    listOrdersAction({ voided: "active", page: 1, per_page: 5 }),
     listOrderStatusesAction(),
     listPoBatchesAction({ status: "active", page: 1, per_page: 5 }),
     listAdminYuanRatesAction(),
