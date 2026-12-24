@@ -8,6 +8,15 @@ import { toast } from "react-toastify";
 import { createOrderAction } from "@/app/actions/orders";
 import { OrderStatusItem } from "@/app/actions/order-statuses";
 import { AdminUserItem } from "@/app/actions/users";
+import OrderCatalogPickerModal, {
+  type CatalogPickerSelection,
+} from "@/components/molecules/OrderCatalogPickerModal";
+import OrderItemPriceFields from "@/components/molecules/OrderItemPriceFields";
+import {
+  EXTERNAL_COST_PRESETS,
+  estimateIdrFromYuan,
+  type OrderItemPricingMode,
+} from "@/lib/order-utils";
 import { formatBatchEndDateID, type PoBatchOut } from "@/lib/po-batch";
 import { formatIDR } from "@/lib/utils";
 
@@ -17,7 +26,9 @@ interface DraftItemRow {
   link: string;
   line_notes: string;
   qty: string;
+  pricing_mode: OrderItemPricingMode;
   unit_price: string;
+  yuan_price: string;
 }
 
 interface DraftExternalRow {
@@ -30,6 +41,7 @@ interface AdminOrderCreateFormProps {
   statuses: OrderStatusItem[];
   adminUsers: AdminUserItem[];
   poBatches?: PoBatchOut[];
+  activeYuanRate?: number | null;
   isSuperAdmin: boolean;
   currentUserLabel: string;
 }
@@ -38,6 +50,7 @@ export default function AdminOrderCreateForm({
   statuses,
   adminUsers,
   poBatches = [],
+  activeYuanRate = null,
   isSuperAdmin,
   currentUserLabel,
 }: AdminOrderCreateFormProps) {
@@ -49,7 +62,12 @@ export default function AdminOrderCreateForm({
   const [initialStatus, setInitialStatus] = useState("");
   const [notes, setNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pickerRowKey, setPickerRowKey] = useState<string | null>(null);
   const rowSeqRef = useRef(2);
+  const hasValidRate =
+    typeof activeYuanRate === "number" &&
+    Number.isFinite(activeYuanRate) &&
+    activeYuanRate > 0;
   const defaultStatus = useMemo(
     () => statuses.find((s) => s.is_default) || statuses[0] || null,
     [statuses]
@@ -62,19 +80,31 @@ export default function AdminOrderCreateForm({
       link: "",
       line_notes: "",
       qty: "1",
+      pricing_mode: "cny",
       unit_price: "0",
+      yuan_price: "",
     },
   ]);
 
   const [externals, setExternals] = useState<DraftExternalRow[]>([]);
 
+  const resolveRowUnitPrice = (row: DraftItemRow): number => {
+    if (row.pricing_mode === "cny") {
+      return estimateIdrFromYuan(Number(row.yuan_price), activeYuanRate);
+    }
+    return Math.max(0, Math.trunc(Number(row.unit_price) || 0));
+  };
+
   const itemsTotal = useMemo(() => {
     return items.reduce((sum, row) => {
       const q = Math.max(0, Math.trunc(Number(row.qty) || 0));
-      const p = Math.max(0, Math.trunc(Number(row.unit_price) || 0));
+      const p =
+        row.pricing_mode === "cny"
+          ? estimateIdrFromYuan(Number(row.yuan_price), activeYuanRate)
+          : Math.max(0, Math.trunc(Number(row.unit_price) || 0));
       return sum + q * p;
     }, 0);
-  }, [items]);
+  }, [items, activeYuanRate]);
 
   const externalTotal = useMemo(() => {
     return externals.reduce((sum, row) => {
@@ -95,7 +125,9 @@ export default function AdminOrderCreateForm({
         link: "",
         line_notes: "",
         qty: "1",
+        pricing_mode: "cny",
         unit_price: "0",
+        yuan_price: "",
       },
     ]);
   };
@@ -113,6 +145,25 @@ export default function AdminOrderCreateForm({
     setItems((prev) =>
       prev.map((r) => (r.key === key ? { ...r, [field]: value } : r))
     );
+  };
+
+  const handleApplyCatalogPick = (picked: CatalogPickerSelection) => {
+    if (!pickerRowKey) return;
+    setItems((prev) =>
+      prev.map((r) =>
+        r.key === pickerRowKey
+          ? {
+              ...r,
+              pricing_mode: "idr",
+              name: picked.name,
+              unit_price: String(picked.unitPrice),
+              yuan_price: "",
+              link: picked.link,
+            }
+          : r
+      )
+    );
+    setPickerRowKey(null);
   };
 
   const addExternalRow = () => {
@@ -144,6 +195,15 @@ export default function AdminOrderCreateForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
+
+    const hasCnyItem = items.some((r) => r.pricing_mode === "cny");
+    if (hasCnyItem && !hasValidRate) {
+      toast.error(
+        "Kurs Yuan aktif belum tersedia. Atur kurs di /admin/yuan-rates atau gunakan mode IDR."
+      );
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -159,7 +219,10 @@ export default function AdminOrderCreateForm({
           link: r.link,
           line_notes: r.line_notes,
           qty: Number(r.qty),
-          unit_price: Number(r.unit_price),
+          pricing_mode: r.pricing_mode,
+          ...(r.pricing_mode === "cny"
+            ? { yuan_price: Number(r.yuan_price) }
+            : { unit_price: Number(r.unit_price) }),
         })),
         external_costs: externals.map((r) => ({
           deskripsi: r.deskripsi,
@@ -317,25 +380,30 @@ export default function AdminOrderCreateForm({
 
       {/* Items */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-            Daftar Item ({items.length})
-          </h2>
-          <button
-            type="button"
-            onClick={addItemRow}
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Tambah Item</span>
-          </button>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Daftar Item ({items.length})
+            </h2>
+            <span
+              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                hasValidRate
+                  ? "border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300"
+                  : "border border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
+              }`}
+            >
+              {hasValidRate
+                ? `Kurs Aktif: 1 CNY = ${formatIDR(activeYuanRate!)}`
+                : "Kurs Yuan Aktif Belum Tersedia"}
+            </span>
+          </div>
         </div>
 
         <div className="space-y-4">
           {items.map((row, idx) => {
             const rowSub =
               Math.max(0, Math.trunc(Number(row.qty) || 0)) *
-              Math.max(0, Math.trunc(Number(row.unit_price) || 0));
+              resolveRowUnitPrice(row);
             return (
               <div
                 key={row.key}
@@ -396,22 +464,22 @@ export default function AdminOrderCreateForm({
                     />
                   </div>
 
-                  <div className="sm:col-span-5">
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                      Harga Satuan (IDR) <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step={1}
-                      required
-                      value={row.unit_price}
-                      onChange={(e) =>
-                        updateItemRow(row.key, "unit_price", e.target.value)
-                      }
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                    />
-                  </div>
+                  <OrderItemPriceFields
+                    pricingMode={row.pricing_mode}
+                    yuanPrice={row.yuan_price}
+                    unitPrice={row.unit_price}
+                    activeYuanRate={activeYuanRate}
+                    onChangePricingMode={(mode) =>
+                      updateItemRow(row.key, "pricing_mode", mode)
+                    }
+                    onChangeYuanPrice={(val) =>
+                      updateItemRow(row.key, "yuan_price", val)
+                    }
+                    onChangeUnitPrice={(val) =>
+                      updateItemRow(row.key, "unit_price", val)
+                    }
+                    onOpenCatalogPicker={() => setPickerRowKey(row.key)}
+                  />
 
                   <div className="sm:col-span-6">
                     <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
@@ -447,17 +515,26 @@ export default function AdminOrderCreateForm({
             );
           })}
         </div>
+
+        <button
+          type="button"
+          onClick={addItemRow}
+          className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-slate-900 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-200 dark:hover:border-slate-500 dark:hover:bg-slate-800 dark:hover:text-white"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Tambah Item</span>
+        </button>
       </div>
 
       {/* External Costs */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              Biaya External ({externals.length})
+              Biaya External / Ongkir — Pembayaran 2 ({externals.length})
             </h2>
             <p className="text-[11px] text-slate-500">
-              Opsional — ongkir, packing kayu, asuransi, dll.
+              Opsional — ongkir China–Indonesia, packing, dll. (bisa ditambah menyusul setelah barang tiba).
             </p>
           </div>
           <button
@@ -475,20 +552,36 @@ export default function AdminOrderCreateForm({
             {externals.map((row) => (
               <div
                 key={row.key}
-                className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3 sm:grid-cols-12 dark:border-slate-800 dark:bg-slate-800/30"
+                className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/50 p-3 dark:border-slate-800 dark:bg-slate-800/30"
               >
-                <div className="sm:col-span-7">
-                  <input
-                    type="text"
-                    required
-                    value={row.deskripsi}
-                    onChange={(e) =>
-                      updateExternalRow(row.key, "deskripsi", e.target.value)
-                    }
-                    placeholder="Deskripsi biaya (mis. Ongkir JNE)"
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                  />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-medium text-slate-500">
+                    Pilih cepat:
+                  </span>
+                  {EXTERNAL_COST_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => updateExternalRow(row.key, "deskripsi", preset)}
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700 transition hover:border-slate-900 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    >
+                      + {preset}
+                    </button>
+                  ))}
                 </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                  <div className="sm:col-span-7">
+                    <input
+                      type="text"
+                      required
+                      value={row.deskripsi}
+                      onChange={(e) =>
+                        updateExternalRow(row.key, "deskripsi", e.target.value)
+                      }
+                      placeholder="Deskripsi biaya (mis. Ongkir China - Indonesia)"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    />
+                  </div>
                 <div className="sm:col-span-4">
                   <input
                     type="number"
@@ -503,15 +596,16 @@ export default function AdminOrderCreateForm({
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-900 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   />
                 </div>
-                <div className="flex items-center justify-end sm:col-span-1">
-                  <button
-                    type="button"
-                    onClick={() => removeExternalRow(row.key)}
-                    className="text-red-500 hover:text-red-700"
-                    title="Hapus biaya"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center justify-end sm:col-span-1">
+                    <button
+                      type="button"
+                      onClick={() => removeExternalRow(row.key)}
+                      className="text-red-500 hover:text-red-700"
+                      title="Hapus biaya"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -523,11 +617,11 @@ export default function AdminOrderCreateForm({
       <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs sm:flex-row sm:items-center dark:border-slate-800 dark:bg-slate-900">
         <div className="space-y-1 text-xs">
           <div className="text-slate-500">
-            Subtotal Item:{" "}
+            Pembayaran 1 (Barang):{" "}
             <span className="font-semibold text-slate-800 dark:text-slate-200">
               {formatIDR(itemsTotal)}
             </span>{" "}
-            • Biaya External:{" "}
+            • Pembayaran 2 (Ongkir/Ext):{" "}
             <span className="font-semibold text-slate-800 dark:text-slate-200">
               {formatIDR(externalTotal)}
             </span>
@@ -546,6 +640,11 @@ export default function AdminOrderCreateForm({
           <span>Simpan Order</span>
         </button>
       </div>
+      <OrderCatalogPickerModal
+        isOpen={Boolean(pickerRowKey)}
+        onClose={() => setPickerRowKey(null)}
+        onSelectItem={handleApplyCatalogPick}
+      />
     </form>
   );
 }

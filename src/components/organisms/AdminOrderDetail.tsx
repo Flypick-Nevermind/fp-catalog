@@ -6,9 +6,12 @@ import {
   ArrowLeft,
   Ban,
   Check,
+  Copy,
   Link2,
   Loader2,
+  MessageCircle,
   Pencil,
+  Printer,
   RefreshCw,
   X,
 } from "lucide-react";
@@ -24,12 +27,23 @@ import { OrderStatusItem } from "@/app/actions/order-statuses";
 import Badge from "@/components/atoms/Badge";
 import Skeleton from "@/components/atoms/Skeleton";
 import OrderTimeline from "@/components/molecules/OrderTimeline";
+import OrderInvoicePrintView from "@/components/molecules/OrderInvoicePrintView";
 import OrderExternalSection from "@/components/organisms/OrderExternalSection";
 import OrderItemsSection from "@/components/organisms/OrderItemsSection";
+import OrderPaymentsSection from "@/components/organisms/OrderPaymentsSection";
+import SendOrderWhatsAppModal from "@/components/molecules/SendOrderWhatsAppModal";
 import {
+  buildOrderWhatsAppSummary,
   resolveOrderStatusCode,
   resolveOrderStatusLabel,
 } from "@/lib/order-utils";
+import type {
+  BankAccountItem,
+  BankItem,
+  OrderPaymentItem,
+  OrderPaymentReversalItem,
+  OrderPaymentTypeItem,
+} from "@/lib/payment-utils";
 import { buildTrackOrderUrl } from "@/lib/public-orders";
 import { formatBatchEndDateID, type PoBatchOut } from "@/lib/po-batch";
 import { formatDateWIB, formatIDR } from "@/lib/utils";
@@ -38,18 +52,32 @@ interface AdminOrderDetailProps {
   order: OrderOut;
   statuses: OrderStatusItem[];
   poBatches?: PoBatchOut[];
+  activeYuanRate?: number | null;
   isSuperAdmin: boolean;
+  initialPayments?: OrderPaymentItem[];
+  initialReversals?: OrderPaymentReversalItem[];
+  paymentTypes?: OrderPaymentTypeItem[];
+  bankAccounts?: BankAccountItem[];
+  banks?: BankItem[];
 }
 
 export default function AdminOrderDetail({
   order: initialOrder,
   statuses,
   poBatches = [],
+  activeYuanRate = null,
   isSuperAdmin,
+  initialPayments = [],
+  initialReversals = [],
+  paymentTypes = [],
+  bankAccounts = [],
+  banks = [],
 }: AdminOrderDetailProps) {
   const [order, setOrder] = useState<OrderOut>(initialOrder);
   const [isReloading, setIsReloading] = useState(false);
   const [copiedTrackLink, setCopiedTrackLink] = useState(false);
+  const [copiedWaSummary, setCopiedWaSummary] = useState(false);
+  const [isWaModalOpen, setIsWaModalOpen] = useState(false);
 
   // Edit non-keuangan
   const [isEditingInfo, setIsEditingInfo] = useState(false);
@@ -106,6 +134,12 @@ export default function AdminOrderDetail({
     0
   );
   const externalsTotal = externals.reduce((sum, ext) => sum + ext.price, 0);
+  const resolvedGrandTotal =
+    Number.isFinite(Number(order.total_amount)) &&
+    order.total_amount !== null &&
+    order.total_amount !== undefined
+      ? Number(order.total_amount)
+      : itemsTotal + externalsTotal;
 
   const handleSaveInfo = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -185,6 +219,21 @@ export default function AdminOrderDetail({
     }
   };
 
+  const copyText = async (text: string) => {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    document.execCommand("copy");
+    document.body.removeChild(textarea);
+  };
+
   const handleCopyTrackLink = async () => {
     const url = buildTrackOrderUrl(
       order.code,
@@ -192,18 +241,7 @@ export default function AdminOrderDetail({
     );
 
     try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(url);
-      } else {
-        const textarea = document.createElement("textarea");
-        textarea.value = url;
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-        document.body.appendChild(textarea);
-        textarea.select();
-        document.execCommand("copy");
-        document.body.removeChild(textarea);
-      }
+      await copyText(url);
       setCopiedTrackLink(true);
       toast.success("Link tracking berhasil disalin.");
       window.setTimeout(() => setCopiedTrackLink(false), 2000);
@@ -212,8 +250,32 @@ export default function AdminOrderDetail({
     }
   };
 
+  const handleCopyWaSummary = async () => {
+    const url = buildTrackOrderUrl(
+      order.code,
+      typeof window !== "undefined" ? window.location.origin : ""
+    );
+    const summaryText = buildOrderWhatsAppSummary(order, url);
+
+    try {
+      await copyText(summaryText);
+      setCopiedWaSummary(true);
+      toast.success("Rincian tagihan WA berhasil disalin.");
+      window.setTimeout(() => setCopiedWaSummary(false), 2000);
+    } catch {
+      toast.error("Gagal menyalin rincian tagihan WA.");
+    }
+  };
+
+  const trackUrlForWa = buildTrackOrderUrl(
+    order.code,
+    typeof window !== "undefined" ? window.location.origin : ""
+  );
+  const waSummaryMessage = buildOrderWhatsAppSummary(order, trackUrlForWa);
+
   return (
-    <div className="space-y-6">
+    <>
+      <div className="space-y-6 print:hidden">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/admin/orders"
@@ -237,6 +299,41 @@ export default function AdminOrderDetail({
             <span>
               {copiedTrackLink ? "Link Disalin" : "Salin Link Tracking"}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyWaSummary}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/60"
+          >
+            {copiedWaSummary ? (
+              <Check className="h-3.5 w-3.5" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {copiedWaSummary ? "Rincian WA Disalin" : "Salin Rincian WA"}
+            </span>
+          </button>
+
+          {!order.is_voided && (
+            <button
+              type="button"
+              onClick={() => setIsWaModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              <span>Kirim ke WA</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>Cetak / PDF</span>
           </button>
 
           <button
@@ -353,13 +450,7 @@ export default function AdminOrderDetail({
                   Total Order
                 </p>
                 <p className="text-xl font-bold text-slate-900 dark:text-white">
-                  {formatIDR(
-                    Number.isFinite(Number(order.total_amount)) &&
-                      order.total_amount !== null &&
-                      order.total_amount !== undefined
-                      ? Number(order.total_amount)
-                      : itemsTotal + externalsTotal
-                  )}
+                  {formatIDR(resolvedGrandTotal)}
                 </p>
               </div>
             </div>
@@ -555,6 +646,7 @@ export default function AdminOrderDetail({
             orderId={order.id}
             items={items}
             isVoided={order.is_voided}
+            activeYuanRate={activeYuanRate}
             onUpdated={reloadDetail}
           />
 
@@ -565,9 +657,85 @@ export default function AdminOrderDetail({
             onUpdated={reloadDetail}
           />
 
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="mb-3 text-sm font-bold text-slate-900 dark:text-slate-100">
+              Ringkasan Total Keseluruhan
+            </h2>
+            <dl className="space-y-2 text-xs">
+              <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                <dt>Pembayaran 1 — Harga Barang</dt>
+                <dd className="font-semibold text-slate-900 dark:text-slate-100">
+                  {formatIDR(itemsTotal)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                <dt>Pembayaran 2 — Ongkir China–Indonesia &amp; Tambahan</dt>
+                <dd className="font-semibold text-slate-900 dark:text-slate-100">
+                  {externals.length > 0 ? (
+                    formatIDR(externalsTotal)
+                  ) : (
+                    <span className="font-normal italic text-slate-400">
+                      Belum diinput
+                    </span>
+                  )}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between border-t border-slate-200 pt-2.5 text-sm font-extrabold text-slate-900 dark:border-slate-800 dark:text-white">
+                <dt>Total Keseluruhan (Barang + Ongkir)</dt>
+                <dd>{formatIDR(resolvedGrandTotal)}</dd>
+              </div>
+            </dl>
+          </div>
+
+          {isSuperAdmin && (
+            <OrderPaymentsSection
+              orderId={order.id}
+              orderCode={order.code}
+              customerName={order.customer_name || "Customer"}
+              customerPhone={order.customer_phone || ""}
+              orderTotal={resolvedGrandTotal}
+              isVoided={Boolean(order.is_voided)}
+              initialPayments={initialPayments}
+              initialReversals={initialReversals}
+              paymentTypes={paymentTypes}
+              bankAccounts={bankAccounts}
+              banks={banks}
+              statuses={statuses}
+              currentOrderStatusCode={resolveOrderStatusCode(order, statuses)}
+              onOrderStatusUpdated={reloadDetail}
+            />
+          )}
+
           <OrderTimeline events={events} />
         </>
       )}
-    </div>
+
+      <SendOrderWhatsAppModal
+        isOpen={isWaModalOpen}
+        initialPhone={order.customer_phone || ""}
+        initialMessage={waSummaryMessage}
+        customerName={order.customer_name || "Customer"}
+        orderCode={order.code}
+        onClose={() => setIsWaModalOpen(false)}
+      />
+      </div>
+
+      <OrderInvoicePrintView
+        orderCode={order.code}
+        createdAt={order.created_at}
+        statusLabel={resolveOrderStatusLabel(order, statuses)}
+        batchTitle={order.batch_title}
+        customerName={order.customer_name}
+        customerPhone={order.customer_phone}
+        isVoided={Boolean(order.is_voided)}
+        items={items}
+        externals={externals}
+        itemsTotal={itemsTotal}
+        externalsTotal={externalsTotal}
+        grandTotal={resolvedGrandTotal}
+        payments={initialPayments}
+        reversals={initialReversals}
+      />
+    </>
   );
 }

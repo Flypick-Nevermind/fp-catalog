@@ -3,10 +3,18 @@ import { unstable_noStore as noStore } from "next/cache";
 import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 import { getAdminSession } from "@/app/actions/auth";
+import {
+  listAdminOrderPaymentReversalsAction,
+  listAdminOrderPaymentsAction,
+  listBankAccountsAction,
+  listBanksAction,
+  listOrderPaymentTypesAction,
+} from "@/app/actions/order-payments";
 import { getOrderDetailAction } from "@/app/actions/orders";
 import { listOrderStatusesAction } from "@/app/actions/order-statuses";
 import { listPoBatchesAction } from "@/app/actions/po-batches";
 import AdminOrderDetail from "@/components/organisms/AdminOrderDetail";
+import { fetchPublicActiveYuanRate } from "@/lib/public-api";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -17,12 +25,14 @@ export default async function AdminOrderDetailPage({
   params: { id: string };
 }) {
   noStore();
-  const [session, orderRes, statusesRes, batchesRes] = await Promise.all([
-    getAdminSession(),
-    getOrderDetailAction(params.id),
-    listOrderStatusesAction(),
-    listPoBatchesAction({ page: 1, per_page: 100 }),
-  ]);
+  const [session, orderRes, statusesRes, batchesRes, activeYuanRate] =
+    await Promise.all([
+      getAdminSession(),
+      getOrderDetailAction(params.id),
+      listOrderStatusesAction(),
+      listPoBatchesAction({ page: 1, per_page: 100 }),
+      fetchPublicActiveYuanRate(),
+    ]);
 
   if (!orderRes.success || !orderRes.data) {
     return (
@@ -46,13 +56,37 @@ export default async function AdminOrderDetailPage({
     );
   }
 
+  const isSuperAdmin = session?.user?.role === "superadmin";
+
+  const [
+    paymentsRes,
+    reversalsRes,
+    paymentTypesRes,
+    bankAccountsRes,
+    banksRes,
+  ] = isSuperAdmin
+    ? await Promise.all([
+        listAdminOrderPaymentsAction({ order_id: orderRes.data.id }),
+        listAdminOrderPaymentReversalsAction(orderRes.data.id),
+        listOrderPaymentTypesAction(),
+        listBankAccountsAction(),
+        listBanksAction(),
+      ])
+    : [null, null, null, null, null];
+
   return (
     <AdminOrderDetail
       key={orderRes.data.id}
       order={orderRes.data}
       statuses={statusesRes.data || []}
       poBatches={batchesRes.data?.items || []}
-      isSuperAdmin={session?.user?.role === "superadmin"}
+      activeYuanRate={activeYuanRate}
+      isSuperAdmin={isSuperAdmin}
+      initialPayments={paymentsRes?.data || []}
+      initialReversals={reversalsRes?.data || []}
+      paymentTypes={paymentTypesRes?.data || []}
+      bankAccounts={bankAccountsRes?.data || []}
+      banks={banksRes?.data || []}
     />
   );
 }

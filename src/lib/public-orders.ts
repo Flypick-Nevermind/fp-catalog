@@ -1,4 +1,10 @@
 import type { OrderStatusEventOut } from "@/app/actions/orders";
+import {
+  normalizeOrderPayment,
+  normalizeOrderPaymentReversal,
+  type OrderPaymentItem,
+  type OrderPaymentReversalItem,
+} from "@/lib/payment-utils";
 
 export interface PublicOrderTrackItem {
   id: string;
@@ -7,6 +13,7 @@ export interface PublicOrderTrackItem {
   unit_price: number;
   subtotal?: number;
   line_type?: "item" | "reversal" | string;
+  reverses_item_id?: string | null;
   line_notes?: string | null;
 }
 
@@ -15,6 +22,7 @@ export interface PublicOrderTrackExternal {
   deskripsi: string;
   price: number;
   line_type?: "cost" | "reversal" | string;
+  reverses_line_id?: string | null;
 }
 
 export interface PublicOrderTrackData {
@@ -36,6 +44,8 @@ export interface PublicOrderTrackData {
   items?: PublicOrderTrackItem[];
   external_costs?: PublicOrderTrackExternal[];
   status_events?: OrderStatusEventOut[];
+  payments?: OrderPaymentItem[];
+  payment_reversals?: OrderPaymentReversalItem[];
 }
 
 export interface PublicOrderTrackResult {
@@ -144,7 +154,6 @@ export function sanitizePublicOrderTrackData(
       ? { customer_name_masked: raw.customer_name_masked }
       : {}),
     ...(raw.customer_name != null ? { customer_name: raw.customer_name } : {}),
-    ...(raw.pic_name != null ? { pic_name: raw.pic_name } : {}),
     ...(raw.current_status_code != null
       ? { current_status_code: raw.current_status_code }
       : {}),
@@ -165,6 +174,9 @@ export function sanitizePublicOrderTrackData(
           unit_price: item.unit_price,
           ...(item.subtotal != null ? { subtotal: item.subtotal } : {}),
           ...(item.line_type != null ? { line_type: item.line_type } : {}),
+          ...(item.reverses_item_id != null
+            ? { reverses_item_id: item.reverses_item_id }
+            : {}),
           ...(item.line_notes != null ? { line_notes: item.line_notes } : {}),
         }))
       : [],
@@ -174,6 +186,9 @@ export function sanitizePublicOrderTrackData(
           deskripsi: ext.deskripsi,
           price: ext.price,
           ...(ext.line_type != null ? { line_type: ext.line_type } : {}),
+          ...(ext.reverses_line_id != null
+            ? { reverses_line_id: ext.reverses_line_id }
+            : {}),
         }))
       : [],
     status_events: Array.isArray(raw.status_events)
@@ -188,6 +203,47 @@ export function sanitizePublicOrderTrackData(
           ...(ev.at != null ? { at: ev.at } : {}),
           ...(ev.created_at != null ? { created_at: ev.created_at } : {}),
         }))
+      : [],
+    payments: Array.isArray(raw.payments)
+      ? raw.payments.map((p) => {
+          const item = normalizeOrderPayment(p);
+          return {
+            id: item.id,
+            order_id: item.order_id,
+            ...(item.order_code ? { order_code: item.order_code } : {}),
+            ...(item.payment_type_label
+              ? { payment_type_label: item.payment_type_label }
+              : {}),
+            ...(item.bank_name ? { bank_name: item.bank_name } : {}),
+            ...(item.bank_code ? { bank_code: item.bank_code } : {}),
+            ...(item.account_name ? { account_name: item.account_name } : {}),
+            ...(item.account_number
+              ? { account_number: item.account_number }
+              : {}),
+            amount: item.amount,
+            ...(item.image_url ? { image_url: item.image_url } : {}),
+            approval_status: item.approval_status,
+            ...(item.approval_note ? { approval_note: item.approval_note } : {}),
+            ...(item.created_at ? { created_at: item.created_at } : {}),
+          };
+        })
+      : [],
+    payment_reversals: Array.isArray(raw.payment_reversals)
+      ? raw.payment_reversals.map((r) => {
+          const item = normalizeOrderPaymentReversal(r);
+          return {
+            id: item.id,
+            order_id: item.order_id,
+            ...(item.bank_name ? { bank_name: item.bank_name } : {}),
+            ...(item.bank_code ? { bank_code: item.bank_code } : {}),
+            bank_account_name: item.bank_account_name,
+            bank_account_number: item.bank_account_number,
+            amount: item.amount,
+            ...(item.url_image ? { url_image: item.url_image } : {}),
+            ...(item.note ? { note: item.note } : {}),
+            ...(item.created_at ? { created_at: item.created_at } : {}),
+          };
+        })
       : [],
   };
 }

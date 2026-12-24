@@ -6,21 +6,39 @@ import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
+  Check,
   CheckCircle2,
   ClipboardList,
+  Copy,
+  CreditCard,
+  Image as ImageIcon,
   Loader2,
   MessageCircle,
   Package,
   Phone,
+  Printer,
   Receipt,
   RotateCcw,
   Search,
   ShieldCheck,
+  Upload,
+  X,
 } from "lucide-react";
 import Badge from "@/components/atoms/Badge";
 import Skeleton from "@/components/atoms/Skeleton";
 import ThemeToggleButton from "@/components/atoms/ThemeToggleButton";
 import OrderTimeline from "@/components/molecules/OrderTimeline";
+import OrderInvoicePrintView from "@/components/molecules/OrderInvoicePrintView";
+import { groupLinesWithReversals } from "@/lib/order-utils";
+import { compressPaymentProofImage } from "@/lib/payment-image-compress";
+import {
+  canUploadCustomerPaymentProof,
+  computeOrderPaymentsSummary,
+  type OrderPaymentItem,
+  resolvePaymentApprovalBadge,
+  validatePaymentProofFile,
+  validatePaymentProofFormat,
+} from "@/lib/payment-utils";
 import {
   computePublicOrderSummary,
   isValidOrderCode,
@@ -49,6 +67,14 @@ export default function PublicOrderTracker({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PublicOrderTrackData | null>(null);
+  const [copiedAccountId, setCopiedAccountId] = useState<string | null>(null);
+  const [previewProofUrl, setPreviewProofUrl] = useState<string | null>(null);
+  const [uploadingPaymentId, setUploadingPaymentId] = useState<string | null>(
+    null
+  );
+  const [paymentFeedback, setPaymentFeedback] = useState<
+    Record<string, { type: "success" | "error"; message: string }>
+  >({});
   const phoneInputRef = useRef<HTMLInputElement>(null);
 
   // Sinkronkan bila query ?code= berubah dan langsung fokus ke input 4 digit HP
@@ -76,6 +102,168 @@ export default function PublicOrderTracker({
   const events = useMemo(
     () => (Array.isArray(result?.status_events) ? result.status_events : []),
     [result?.status_events]
+  );
+  const payments = useMemo(
+    () => (Array.isArray(result?.payments) ? result.payments : []),
+    [result?.payments]
+  );
+  const paymentReversals = useMemo(
+    () =>
+      Array.isArray(result?.payment_reversals) ? result.payment_reversals : [],
+    [result?.payment_reversals]
+  );
+  const paymentSummary = useMemo(
+    () =>
+      summary
+        ? computeOrderPaymentsSummary(
+            summary.grandTotal,
+            payments,
+            paymentReversals
+          )
+        : null,
+    [summary, payments, paymentReversals]
+  );
+
+  const handleCopyAccount = async (id: string, accountNumber: string) => {
+    try {
+      await navigator.clipboard.writeText(accountNumber);
+      setCopiedAccountId(id);
+      setTimeout(
+        () => setCopiedAccountId((prev) => (prev === id ? null : prev)),
+        1500
+      );
+    } catch {
+      // Abaikan jika clipboard ditolak browser
+    }
+  };
+
+  const handleUploadCustomerProof = async (
+    paymentId: string,
+    file: File | undefined
+  ) => {
+    if (!file) return;
+    const formatCheck = validatePaymentProofFormat({
+      name: file.name,
+      type: file.type,
+    });
+    if (!formatCheck.ok) {
+      setPaymentFeedback((prev) => ({
+        ...prev,
+        [paymentId]: { type: "error", message: formatCheck.error },
+      }));
+      return;
+    }
+
+    setUploadingPaymentId(paymentId);
+    setPaymentFeedback((prev) => {
+      const next = { ...prev };
+      delete next[paymentId];
+      return next;
+    });
+
+    try {
+      const preparedFile = await compressPaymentProofImage(file);
+      const validation = validatePaymentProofFile({
+        name: preparedFile.name,
+        type: preparedFile.type,
+        size: preparedFile.size,
+      });
+      if (!validation.ok) {
+        setPaymentFeedback((prev) => ({
+          ...prev,
+          [paymentId]: { type: "error", message: validation.error },
+        }));
+        return;
+      }
+
+      const fd = new FormData();
+      fd.append("file", preparedFile);
+      const res = await fetch(
+        `/api/public/order-payments/${encodeURIComponent(paymentId)}/image`,
+        {
+          method: "POST",
+          body: fd,
+        }
+      );
+
+      let payload: {
+        success?: boolean;
+        data?: OrderPaymentItem;
+        error?: { message?: string } | string;
+      } | null = null;
+      try {
+        payload = await res.json();
+      } catch {
+        payload = null;
+      }
+
+      if (!res.ok || !payload?.success || !payload.data) {
+        const msg =
+          typeof payload?.error === "string"
+            ? payload.error
+            : payload?.error?.message || "Gagal mengunggah bukti pembayaran.";
+        setPaymentFeedback((prev) => ({
+          ...prev,
+          [paymentId]: { type: "error", message: msg },
+        }));
+        return;
+      }
+
+      const updated = payload.data;
+      setResult((prev) => {
+        if (!prev) return prev;
+        const currentPayments = Array.isArray(prev.payments)
+          ? prev.payments
+          : [];
+        return {
+          ...prev,
+          payments: currentPayments.map((item) =>
+            item.id === paymentId
+              ? {
+                  ...item,
+                  ...updated,
+                  approval_status:
+                    updated.approval_status || "waiting_approval",
+                }
+              : item
+          ),
+        };
+      });
+      setPaymentFeedback((prev) => ({
+        ...prev,
+        [paymentId]: {
+          type: "success",
+          message:
+            "Bukti pembayaran berhasil dikirim. Admin akan segera memverifikasi.",
+        },
+      }));
+    } catch {
+      setPaymentFeedback((prev) => ({
+        ...prev,
+        [paymentId]: {
+          type: "error",
+          message: "Gagal terhubung ke server upload.",
+        },
+      }));
+    } finally {
+      setUploadingPaymentId(null);
+    }
+  };
+  const groupedItems = useMemo(
+    () =>
+      groupLinesWithReversals(items, {
+        getSignedAmount: (row) => row.qty,
+        getTargetId: (row) => row.reverses_item_id,
+      }),
+    [items]
+  );
+  const groupedExternals = useMemo(
+    () =>
+      groupLinesWithReversals(externals, {
+        getSignedAmount: (row) => row.price,
+        getTargetId: (row) => row.reverses_line_id,
+      }),
+    [externals]
   );
 
   const rawPhone = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "";
@@ -135,7 +323,7 @@ export default function PublicOrderTracker({
   return (
     <div className="min-h-screen bg-slate-50/70 pb-20 dark:bg-slate-950">
       {/* Header Navigasi */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/90">
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/90 print:hidden">
         <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
           <Link
             href="/catalog"
@@ -164,7 +352,7 @@ export default function PublicOrderTracker({
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl space-y-6 px-4 pt-8 sm:px-6">
+      <main className="mx-auto max-w-4xl space-y-6 px-4 pt-8 sm:px-6 print:hidden">
         {/* Hero Title */}
         <div className="text-center">
           <div className="mx-auto mb-3 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1 text-[11px] font-semibold text-slate-700 shadow-2xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
@@ -337,30 +525,12 @@ export default function PublicOrderTracker({
                       <> • Update terakhir: {formatDateWIB(result.updated_at)}</>
                     )}
                   </p>
-                  {(result.customer_name_masked ||
-                    result.customer_name ||
-                    result.pic_name) && (
+                  {(result.customer_name_masked || result.customer_name) && (
                     <p className="text-xs text-slate-600 dark:text-slate-300">
-                      {(result.customer_name_masked || result.customer_name) && (
-                        <>
-                          Customer:{" "}
-                          <span className="font-semibold text-slate-900 dark:text-slate-100">
-                            {result.customer_name_masked ||
-                              result.customer_name}
-                          </span>
-                        </>
-                      )}
-                      {result.pic_name && (
-                        <>
-                          {(result.customer_name_masked ||
-                            result.customer_name) &&
-                            " • "}
-                          PIC:{" "}
-                          <span className="font-semibold text-slate-900 dark:text-slate-100">
-                            {result.pic_name}
-                          </span>
-                        </>
-                      )}
+                      Customer:{" "}
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                        {result.customer_name_masked || result.customer_name}
+                      </span>
                     </p>
                   )}
                 </div>
@@ -384,7 +554,7 @@ export default function PublicOrderTracker({
               <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
                 <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
                   <Receipt className="h-4 w-4 text-slate-500" />
-                  <span>Rincian Item ({items.length})</span>
+                  <span>Rincian Item — Pembayaran 1 ({items.length})</span>
                 </h3>
                 <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                   {formatIDR(summary.itemsTotal)}
@@ -401,7 +571,7 @@ export default function PublicOrderTracker({
                       <th className="px-5 py-2.5 text-right">Subtotal</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tbody>
                     {items.length === 0 ? (
                       <tr>
                         <td
@@ -412,26 +582,62 @@ export default function PublicOrderTracker({
                         </td>
                       </tr>
                     ) : (
-                      items.map((item) => {
-                        const isReversal =
-                          item.line_type === "reversal" || item.qty < 0;
+                      groupedItems.map((entry, idx) => {
+                        const {
+                          row: item,
+                          isReversal,
+                          isGroupedChild,
+                          originalRowNumber,
+                          reversedTotal: reversedQty,
+                          targetLabel,
+                        } = entry;
                         const sub =
                           Number(item.subtotal ?? item.qty * item.unit_price) ||
                           0;
+                        const isFullyReversed =
+                          !isReversal && reversedQty >= item.qty && reversedQty > 0;
+                        const showTopBorder = idx > 0 && !isGroupedChild;
                         return (
                           <tr
                             key={item.id}
-                            className={
+                            className={`${
+                              showTopBorder
+                                ? "border-t border-slate-100 dark:border-slate-800 "
+                                : ""
+                            }${
                               isReversal
-                                ? "bg-amber-50/50 dark:bg-amber-950/20"
-                                : undefined
-                            }
+                                ? "bg-amber-50/45 dark:bg-amber-950/20"
+                                : ""
+                            }`}
                           >
-                            <td className="px-5 py-3">
+                            <td
+                              className={
+                                isGroupedChild
+                                  ? "pr-5 pb-3 pt-1.5 pl-10"
+                                  : "px-5 py-3"
+                              }
+                            >
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-semibold text-slate-900 dark:text-slate-100">
-                                  {item.name}
-                                </span>
+                                {!isReversal && originalRowNumber && (
+                                  <span className="font-mono text-[10px] font-semibold text-slate-400">
+                                    #{originalRowNumber}
+                                  </span>
+                                )}
+                                {isGroupedChild ? (
+                                  <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                                    ↳ Koreksi item
+                                  </span>
+                                ) : (
+                                  <span
+                                    className={`font-semibold ${
+                                      isFullyReversed
+                                        ? "text-slate-400 line-through dark:text-slate-500"
+                                        : "text-slate-900 dark:text-slate-100"
+                                    }`}
+                                  >
+                                    {item.name}
+                                  </span>
+                                )}
                                 {isReversal && (
                                   <Badge
                                     variant="warning"
@@ -440,7 +646,19 @@ export default function PublicOrderTracker({
                                     KOREKSI
                                   </Badge>
                                 )}
+                                {!isReversal && reversedQty > 0 && (
+                                  <span className="inline-flex items-center rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:text-amber-300 dark:ring-amber-900/50">
+                                    {isFullyReversed
+                                      ? "Dibatalkan"
+                                      : `Dikoreksi ${reversedQty} pcs`}
+                                  </span>
+                                )}
                               </div>
+                              {isReversal && !isGroupedChild && targetLabel && (
+                                <p className="mt-1 text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                                  ↳ {targetLabel}
+                                </p>
+                              )}
                               {item.line_notes && (
                                 <p className="mt-0.5 text-[11px] text-slate-500">
                                   {item.line_notes}
@@ -471,6 +689,23 @@ export default function PublicOrderTracker({
                       })
                     )}
                   </tbody>
+                  {items.length > 0 && (
+                    <tfoot className="border-t border-slate-200 bg-slate-50/80 text-xs font-bold text-slate-900 dark:border-slate-800 dark:bg-slate-800/60 dark:text-white">
+                      <tr>
+                        <td className="px-5 py-3">Subtotal Harga Item</td>
+                        <td className="px-4 py-3 text-right">
+                          {items.reduce(
+                            (sum, item) => sum + (Number(item.qty) || 0),
+                            0
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right text-slate-400">-</td>
+                        <td className="px-5 py-3 text-right">
+                          {formatIDR(summary.itemsTotal)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  )}
                 </table>
               </div>
             </section>
@@ -480,37 +715,69 @@ export default function PublicOrderTracker({
               <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    Biaya Tambahan / Ongkir ({externals.length})
+                    Ongkir &amp; Biaya Tambahan — Pembayaran 2 ({externals.length})
                   </h3>
                   <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     {formatIDR(summary.externalsTotal)}
                   </span>
                 </div>
 
-                <ul className="divide-y divide-slate-100 text-xs dark:divide-slate-800">
-                  {externals.map((ext) => {
-                    const isReversal =
-                      ext.line_type === "reversal" || ext.price < 0;
+                <ul className="text-xs">
+                  {groupedExternals.map((entry, idx) => {
+                    const {
+                      row: ext,
+                      isReversal,
+                      isGroupedChild,
+                      originalRowNumber,
+                      targetLabel,
+                    } = entry;
+                    const showTopBorder = idx > 0 && !isGroupedChild;
                     return (
                       <li
                         key={ext.id}
-                        className={`flex items-center justify-between gap-3 px-5 py-3 ${
+                        className={`flex items-center justify-between gap-3 ${
+                          isGroupedChild
+                            ? "pr-5 pb-3 pt-1.5 pl-10"
+                            : "px-5 py-3"
+                        } ${
+                          showTopBorder
+                            ? "border-t border-slate-100 dark:border-slate-800"
+                            : ""
+                        } ${
                           isReversal
-                            ? "bg-amber-50/50 dark:bg-amber-950/20"
+                            ? "bg-amber-50/45 dark:bg-amber-950/20"
                             : ""
                         }`}
                       >
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-slate-900 dark:text-slate-100">
-                            {ext.deskripsi}
-                          </span>
-                          {isReversal && (
-                            <Badge
-                              variant="warning"
-                              className="text-[10px] font-bold"
-                            >
-                              KOREKSI
-                            </Badge>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            {!isReversal && originalRowNumber && (
+                              <span className="font-mono text-[10px] font-semibold text-slate-400">
+                                #{originalRowNumber}
+                              </span>
+                            )}
+                            {isGroupedChild ? (
+                              <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                                ↳ Koreksi biaya
+                              </span>
+                            ) : (
+                              <span className="font-medium text-slate-900 dark:text-slate-100">
+                                {ext.deskripsi}
+                              </span>
+                            )}
+                            {isReversal && (
+                              <Badge
+                                variant="warning"
+                                className="text-[10px] font-bold"
+                              >
+                                KOREKSI
+                              </Badge>
+                            )}
+                          </div>
+                          {isReversal && !isGroupedChild && targetLabel && (
+                            <p className="mt-1 text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                              ↳ {targetLabel}
+                            </p>
                           )}
                         </div>
                         <span
@@ -528,6 +795,265 @@ export default function PublicOrderTracker({
                 </ul>
               </section>
             )}
+
+            {/* Ringkasan Total Keseluruhan */}
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <h3 className="mb-3 text-sm font-bold text-slate-900 dark:text-slate-100">
+                Ringkasan Pembayaran
+              </h3>
+              <dl className="space-y-2 text-xs">
+                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                  <dt>Pembayaran 1 — Harga Barang</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
+                    {formatIDR(summary.itemsTotal)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                  <dt>Pembayaran 2 — Ongkir China–Indonesia &amp; Tambahan</dt>
+                  <dd className="font-semibold text-slate-900 dark:text-slate-100">
+                    {externals.length > 0 ? (
+                      formatIDR(summary.externalsTotal)
+                    ) : (
+                      <span className="font-normal italic text-slate-400">
+                        Menunggu info ongkir
+                      </span>
+                    )}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between border-t border-slate-200 pt-2.5 text-sm font-extrabold text-slate-900 dark:border-slate-800 dark:text-white">
+                  <dt>Total Keseluruhan Tagihan</dt>
+                  <dd>{formatIDR(summary.grandTotal)}</dd>
+                </div>
+              </dl>
+            </section>
+
+            {/* Status Tagihan Pembayaran & Refund */}
+            {(payments.length > 0 || paymentReversals.length > 0) &&
+              paymentSummary && (
+                <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex items-center gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+                    <CreditCard className="h-4 w-4 text-slate-500" />
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      Status Pembayaran &amp; Tagihan
+                    </h3>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-900/50 dark:bg-emerald-950/25">
+                      <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+                        Sudah Dibayar (Lunas)
+                      </p>
+                      <p className="mt-0.5 text-sm font-extrabold text-emerald-900 dark:text-white">
+                        {formatIDR(paymentSummary.totalApprovedPaid)}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
+                      <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                        Sisa Tagihan
+                      </p>
+                      <p className="mt-0.5 text-sm font-extrabold text-slate-900 dark:text-white">
+                        {formatIDR(paymentSummary.remainingDue)}
+                      </p>
+                    </div>
+                    {paymentSummary.totalRefunded > 0 && (
+                      <div className="col-span-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 sm:col-span-1 dark:border-amber-900/50 dark:bg-amber-950/25">
+                        <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                          Dana Dikembalikan (Refund)
+                        </p>
+                        <p className="mt-0.5 text-sm font-extrabold text-amber-900 dark:text-white">
+                          {formatIDR(paymentSummary.totalRefunded)}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {payments.length > 0 && (
+                    <ul className="space-y-2.5">
+                      {payments.map((pay) => {
+                        const badge = resolvePaymentApprovalBadge(
+                          pay.approval_status
+                        );
+                        return (
+                          <li
+                            key={pay.id}
+                            className="space-y-2 rounded-xl border border-slate-200 p-3.5 dark:border-slate-800"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Badge variant={badge.tone}>{badge.label}</Badge>
+                                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                                  {pay.payment_type_label || "Tagihan Pembayaran"}
+                                </span>
+                              </div>
+                              <span className="text-sm font-extrabold text-slate-900 dark:text-white">
+                                {formatIDR(pay.amount)}
+                              </span>
+                            </div>
+
+                            {(pay.bank_code ||
+                              pay.bank_name ||
+                              pay.account_number) && (
+                              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] dark:bg-slate-800/60">
+                                <div className="text-slate-600 dark:text-slate-300">
+                                  Transfer ke{" "}
+                                  <strong className="text-slate-900 dark:text-slate-100">
+                                    {pay.bank_code || pay.bank_name || "Bank"}{" "}
+                                    <span className="font-mono">
+                                      {pay.account_number || ""}
+                                    </span>
+                                  </strong>
+                                  {pay.account_name
+                                    ? ` a.n. ${pay.account_name}`
+                                    : ""}
+                                </div>
+                                {pay.account_number && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleCopyAccount(
+                                        pay.id,
+                                        pay.account_number || ""
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                  >
+                                    {copiedAccountId === pay.id ? (
+                                      <Check className="h-3 w-3 text-emerald-600" />
+                                    ) : (
+                                      <Copy className="h-3 w-3" />
+                                    )}
+                                    <span>
+                                      {copiedAccountId === pay.id
+                                        ? "Tersalin"
+                                        : "Salin Rekening"}
+                                    </span>
+                                  </button>
+                                )}
+                              </div>
+                            )}
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                              <span>
+                                {pay.created_at
+                                  ? formatDateWIB(pay.created_at)
+                                  : ""}
+                                {pay.approval_note
+                                  ? ` • ${pay.approval_note}`
+                                  : ""}
+                              </span>
+                              {pay.image_url && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPreviewProofUrl(pay.image_url || null)
+                                  }
+                                  className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                                >
+                                  <ImageIcon className="h-3.5 w-3.5" />
+                                  <span>Lihat Bukti Bayar</span>
+                                </button>
+                              )}
+                            </div>
+
+                            {canUploadCustomerPaymentProof(pay.approval_status) && (
+                              <div className="space-y-2 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                                    Transfer sesuai nominal di atas lalu unggah
+                                    bukti transfer (.jpg, .png, .webp, maks 5 MB).
+                                  </p>
+                                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200">
+                                    {uploadingPaymentId === pay.id ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                      <Upload className="h-3.5 w-3.5" />
+                                    )}
+                                    <span>
+                                      {uploadingPaymentId === pay.id
+                                        ? "Mengunggah..."
+                                        : "Upload Bukti Transfer"}
+                                    </span>
+                                    <input
+                                      type="file"
+                                      accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                                      className="hidden"
+                                      disabled={uploadingPaymentId === pay.id}
+                                      onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        e.target.value = "";
+                                        handleUploadCustomerProof(pay.id, file);
+                                      }}
+                                    />
+                                  </label>
+                                </div>
+                              </div>
+                            )}
+
+                            {paymentFeedback[pay.id] && (
+                              <p
+                                className={`text-[11px] font-medium ${
+                                  paymentFeedback[pay.id].type === "error"
+                                    ? "text-red-600 dark:text-red-400"
+                                    : "text-emerald-700 dark:text-emerald-400"
+                                }`}
+                              >
+                                {paymentFeedback[pay.id].message}
+                              </p>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+
+                  {paymentReversals.length > 0 && (
+                    <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                      <p className="text-[11px] font-bold tracking-wide text-amber-800 uppercase dark:text-amber-300">
+                        Riwayat Pengembalian Dana / Refund (
+                        {paymentReversals.length})
+                      </p>
+                      <ul className="space-y-2">
+                        {paymentReversals.map((rev) => (
+                          <li
+                            key={rev.id}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/80 bg-amber-50/50 p-3 text-xs dark:border-amber-900/40 dark:bg-amber-950/20"
+                          >
+                            <div>
+                              <p className="font-bold text-slate-900 dark:text-slate-100">
+                                Refund {formatIDR(rev.amount)}
+                              </p>
+                              <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                                Ke {rev.bank_code || rev.bank_name || "Bank"}{" "}
+                                <span className="font-mono font-semibold">
+                                  {rev.bank_account_number}
+                                </span>{" "}
+                                ({rev.bank_account_name})
+                              </p>
+                              {rev.note && (
+                                <p className="mt-0.5 text-[11px] italic text-slate-500 dark:text-slate-400">
+                                  {rev.note}
+                                </p>
+                              )}
+                            </div>
+                            {rev.url_image && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPreviewProofUrl(rev.url_image || null)
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:bg-slate-900 dark:text-amber-300"
+                              >
+                                <ImageIcon className="h-3.5 w-3.5" />
+                                <span>Bukti Refund</span>
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </section>
+              )}
 
             {/* Bantuan WhatsApp & Lacak Order Lain */}
             <div className="flex flex-col items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row dark:border-slate-800 dark:bg-slate-900">
@@ -548,6 +1074,14 @@ export default function PublicOrderTracker({
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>Cek Order Lain</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>Cetak / Simpan PDF</span>
                 </button>
                 <a
                   href={waHelpUrl}
@@ -614,6 +1148,62 @@ export default function PublicOrderTracker({
           </Link>
         </div>
       </main>
+
+      {result && summary && (
+        <OrderInvoicePrintView
+          storeName={storeName}
+          orderCode={result.code}
+          createdAt={result.created_at}
+          statusLabel={
+            result.current_status_name ||
+            result.status_name ||
+            result.current_status_code ||
+            result.status_code ||
+            "Diproses"
+          }
+          batchTitle={result.batch_title}
+          customerName={result.customer_name || result.customer_name_masked}
+          isVoided={Boolean(result.is_voided)}
+          items={items}
+          externals={externals}
+          itemsTotal={summary.itemsTotal}
+          externalsTotal={summary.externalsTotal}
+          grandTotal={summary.grandTotal}
+          payments={payments}
+          reversals={paymentReversals}
+        />
+      )}
+
+      {previewProofUrl && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs"
+          onClick={() => setPreviewProofUrl(null)}
+        >
+          <div
+            className="relative max-h-[90vh] max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex items-center justify-between gap-4">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                Bukti Pembayaran / Refund
+              </span>
+              <button
+                type="button"
+                onClick={() => setPreviewProofUrl(null)}
+                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={previewProofUrl}
+              alt="Bukti pembayaran"
+              className="max-h-[75vh] w-auto rounded-xl object-contain"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -403,7 +403,8 @@ export async function fetchPublicProductsForCategoryFilter(options: {
 
 export async function fetchPublicProductBySlug(
   slug: string,
-  categories?: Category[]
+  categories?: Category[],
+  options?: { noStore?: boolean }
 ): Promise<Product | null> {
   const categoriesMap = new Map<string, Category>(
     (categories || []).map((c) => [c.id, c])
@@ -412,10 +413,12 @@ export async function fetchPublicProductBySlug(
   try {
     const res = await fetch(
       `${getApiBaseUrl()}/public/products/${encodeURIComponent(slug)}`,
-      {
-        method: "GET",
-        next: { revalidate: 60, tags: ["public-products"] },
-      }
+      options?.noStore
+        ? { method: "GET", cache: "no-store" }
+        : {
+            method: "GET",
+            next: { revalidate: 60, tags: ["public-products"] },
+          }
     );
     const parsed = await parseApiResponse<PublicProductOut>(res);
     if (!parsed.ok || !parsed.data) {
