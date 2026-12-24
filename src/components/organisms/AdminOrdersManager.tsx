@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CalendarClock,
+  Check,
   ChevronLeft,
   ChevronRight,
   Eye,
+  Link2,
   Plus,
   RefreshCw,
   Search,
@@ -25,6 +27,7 @@ import Badge from "@/components/atoms/Badge";
 import Skeleton from "@/components/atoms/Skeleton";
 import { resolveOrderStatusLabel } from "@/lib/order-utils";
 import { formatBatchEndDateID, type PoBatchOut } from "@/lib/po-batch";
+import { buildTrackOrderUrl } from "@/lib/public-orders";
 import { formatDateWIB, formatIDR } from "@/lib/utils";
 
 interface AdminOrdersManagerProps {
@@ -54,8 +57,31 @@ export default function AdminOrdersManager({
   const [voidedFilter, setVoidedFilter] = useState("active");
   const [batchFilter, setBatchFilter] = useState(initialBatchId);
   const [isLoading, setIsLoading] = useState(false);
+  const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
   const requestIdRef = useRef(0);
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setData(initialData);
+  }, [initialData]);
+
+  const handleCopyTrackLink = async (order: OrderOut) => {
+    const url = buildTrackOrderUrl(
+      order.code,
+      typeof window !== "undefined" ? window.location.origin : ""
+    );
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedOrderId(order.id);
+      toast.success(`Link tracking ${order.code} disalin.`);
+      setTimeout(
+        () => setCopiedOrderId((prev) => (prev === order.id ? null : prev)),
+        1500
+      );
+    } catch {
+      toast.error("Gagal menyalin link tracking.");
+    }
+  };
 
   const selectedBatch =
     poBatches.find((b) => b.id === batchFilter) || null;
@@ -430,7 +456,8 @@ export default function AdminOrdersManager({
                 <th className="px-4 py-3">PIC</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3 text-right">Total</th>
-                <th className="px-4 py-3">Tanggal</th>
+                <th className="px-4 py-3">Tgl Dibuat</th>
+                <th className="px-4 py-3">Terakhir Update</th>
                 <th className="px-4 py-3 text-right">Aksi</th>
               </tr>
             </thead>
@@ -458,6 +485,9 @@ export default function AdminOrdersManager({
                       <Skeleton className="h-3.5 w-28 opacity-70" />
                     </td>
                     <td className="px-4 py-3.5">
+                      <Skeleton className="h-3.5 w-28 opacity-70" />
+                    </td>
+                    <td className="px-4 py-3.5">
                       <Skeleton className="ml-auto h-7 w-16 rounded-lg" />
                     </td>
                   </tr>
@@ -465,7 +495,7 @@ export default function AdminOrdersManager({
               ) : data.items.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={8}
                     className="px-4 py-10 text-center text-xs text-slate-500"
                   >
                     Tidak ada order yang sesuai filter.
@@ -523,14 +553,34 @@ export default function AdminOrdersManager({
                     <td className="px-4 py-3 text-[11px] text-slate-500">
                       {formatDateWIB(order.created_at)}
                     </td>
+                    <td className="px-4 py-3 text-[11px] text-slate-500">
+                      {order.updated_at ? formatDateWIB(order.updated_at) : "-"}
+                    </td>
                     <td className="px-4 py-3 text-right">
-                      <Link
-                        href={`/admin/orders/${order.id}`}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>Detail</span>
-                      </Link>
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyTrackLink(order)}
+                          title="Salin Link Tracking"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                        >
+                          {copiedOrderId === order.id ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                          ) : (
+                            <Link2 className="h-3.5 w-3.5 text-[#2323FF] dark:text-[#00F0FF]" />
+                          )}
+                          <span className="hidden sm:inline">
+                            {copiedOrderId === order.id ? "Disalin" : "Link"}
+                          </span>
+                        </button>
+                        <Link
+                          href={`/admin/orders/${order.id}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>Detail</span>
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))
