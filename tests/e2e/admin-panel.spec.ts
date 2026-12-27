@@ -91,6 +91,8 @@ test.describe("Admin Panel - Autentikasi & Proteksi Rute", () => {
       "/admin/orders",
       "/admin/orders/new",
       "/admin/po-batches",
+      "/admin/po-batches/test-batch-id",
+      "/admin/third-parties",
       "/admin/order-statuses",
     ]) {
       await page.goto(route);

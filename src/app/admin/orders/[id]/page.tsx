@@ -12,6 +12,10 @@ import {
 } from "@/app/actions/order-payments";
 import { getOrderDetailAction } from "@/app/actions/orders";
 import { listOrderStatusesAction } from "@/app/actions/order-statuses";
+import {
+  listPoBatchPartnerOrdersAction,
+  listPoBatchPartnersAction,
+} from "@/app/actions/po-batch-partners";
 import { listPoBatchesAction } from "@/app/actions/po-batches";
 import AdminOrderDetail from "@/components/organisms/AdminOrderDetail";
 import { fetchPublicActiveYuanRate } from "@/lib/public-api";
@@ -64,6 +68,8 @@ export default async function AdminOrderDetailPage({
     paymentTypesRes,
     bankAccountsRes,
     banksRes,
+    batchPartnersRes,
+    partnerOrdersRes,
   ] = isSuperAdmin
     ? await Promise.all([
         listAdminOrderPaymentsAction({ order_id: orderRes.data.id }),
@@ -71,8 +77,46 @@ export default async function AdminOrderDetailPage({
         listOrderPaymentTypesAction(),
         listBankAccountsAction(),
         listBanksAction(),
+        orderRes.data.batch_id
+          ? listPoBatchPartnersAction(orderRes.data.batch_id)
+          : Promise.resolve(null),
+        orderRes.data.batch_id
+          ? listPoBatchPartnerOrdersAction()
+          : Promise.resolve(null),
       ])
-    : [null, null, null, null, null];
+    : [null, null, null, null, null, null, null];
+
+  let assignedPartner: {
+    partnerId: string;
+    partnerName: string;
+    title: string;
+    batchId: string;
+  } | null = null;
+
+  if (
+    isSuperAdmin &&
+    orderRes.data.batch_id &&
+    batchPartnersRes?.success &&
+    partnerOrdersRes?.success
+  ) {
+    const partnerMap = new Map(
+      (batchPartnersRes.data || []).map((p) => [p.id, p])
+    );
+    const matchedOrderLink = (partnerOrdersRes.data || []).find(
+      (po) =>
+        po.order_id === orderRes.data!.id &&
+        partnerMap.has(po.po_batch_partner_id)
+    );
+    if (matchedOrderLink) {
+      const p = partnerMap.get(matchedOrderLink.po_batch_partner_id)!;
+      assignedPartner = {
+        partnerId: p.id,
+        partnerName: p.third_party?.name || "Partner",
+        title: p.title,
+        batchId: orderRes.data.batch_id,
+      };
+    }
+  }
 
   return (
     <AdminOrderDetail
@@ -87,6 +131,7 @@ export default async function AdminOrderDetailPage({
       paymentTypes={paymentTypesRes?.data || []}
       bankAccounts={bankAccountsRes?.data || []}
       banks={banksRes?.data || []}
+      assignedPartner={assignedPartner}
     />
   );
 }

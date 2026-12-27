@@ -12,6 +12,7 @@ import {
   ExternalLink,
   FileText,
   FolderKanban,
+  Handshake,
   Landmark,
   Layers,
   LayoutDashboard,
@@ -51,7 +52,9 @@ function getPageTitle(pathname: string): string {
   if (pathname.startsWith("/admin/orders/")) return "Detail Order";
   if (pathname.startsWith("/admin/orders")) return "Kelola Order";
   if (pathname.startsWith("/admin/order-payments")) return "Pembayaran Order";
+  if (pathname.startsWith("/admin/po-batches/")) return "Partner PO Batch";
   if (pathname.startsWith("/admin/po-batches")) return "Jadwal PO";
+  if (pathname.startsWith("/admin/third-parties")) return "Master Partner";
   if (pathname.startsWith("/admin/banks")) return "Bank & Rekening";
   if (pathname.startsWith("/admin/order-statuses")) return "Status Order";
   if (pathname.startsWith("/admin/tnc")) return "Syarat & Ketentuan";
@@ -76,6 +79,7 @@ export default function AdminShell({
   );
   const isSettingsRouteActive =
     pathname.startsWith("/admin/banks") ||
+    pathname.startsWith("/admin/third-parties") ||
     pathname.startsWith("/admin/order-statuses") ||
     pathname.startsWith("/admin/whatsapp") ||
     pathname.startsWith("/admin/tnc") ||
@@ -253,6 +257,13 @@ export default function AdminShell({
           href: "/admin/banks",
           icon: Landmark,
           active: pathname.startsWith("/admin/banks"),
+          visible: isSuperAdmin,
+        },
+        {
+          label: "Partner / Third Party",
+          href: "/admin/third-parties",
+          icon: Handshake,
+          active: pathname.startsWith("/admin/third-parties"),
           visible: isSuperAdmin,
         },
         {

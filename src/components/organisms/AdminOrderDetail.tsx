@@ -59,6 +59,12 @@ interface AdminOrderDetailProps {
   paymentTypes?: OrderPaymentTypeItem[];
   bankAccounts?: BankAccountItem[];
   banks?: BankItem[];
+  assignedPartner?: {
+    partnerId: string;
+    partnerName: string;
+    title: string;
+    batchId: string;
+  } | null;
 }
 
 export default function AdminOrderDetail({
@@ -72,6 +78,7 @@ export default function AdminOrderDetail({
   paymentTypes = [],
   bankAccounts = [],
   banks = [],
+  assignedPartner = null,
 }: AdminOrderDetailProps) {
   const [order, setOrder] = useState<OrderOut>(initialOrder);
   const [isReloading, setIsReloading] = useState(false);
@@ -430,6 +437,16 @@ export default function AdminOrderDetail({
                     <Badge variant="info" className="px-3 text-xs">
                       {order.batch_title}
                     </Badge>
+                  )}
+                  {isSuperAdmin && assignedPartner && (
+                    <Link href={`/admin/po-batches/${assignedPartner.batchId}`}>
+                      <Badge
+                        variant="neutral"
+                        className="cursor-pointer border border-indigo-200 bg-indigo-50 px-3 text-xs text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300"
+                      >
+                        Partner: {assignedPartner.partnerName} ({assignedPartner.title})
+                      </Badge>
+                    </Link>
                   )}
                   {order.is_voided && (
                     <Badge variant="danger" className="px-3 text-xs font-bold">

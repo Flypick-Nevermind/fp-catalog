@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getApiBaseUrl, parseApiResponse } from "@/lib/api-client";
 import { getAdminSession } from "@/app/actions/auth";
 import type { PoBatchOut } from "@/lib/po-batch";
-import type { OrderListResponse } from "@/app/actions/orders";
+import type { OrderListResponse, OrderOut } from "@/app/actions/orders";
 
 export interface PoBatchListData {
   items: PoBatchOut[];
@@ -244,6 +244,46 @@ export async function deletePoBatchAction(
   }
 }
 
+export async function getPoBatchAction(
+  id: string
+): Promise<PoBatchActionResult<PoBatchOut>> {
+  const session = await getAdminSession();
+  if (!session) {
+    return {
+      success: false,
+      error: "Sesi login telah berakhir. Silakan login kembali.",
+    };
+  }
+  if (!id) {
+    return { success: false, error: "ID PO batch tidak valid." };
+  }
+
+  try {
+    const res = await fetch(
+      `${getApiBaseUrl()}/admin/po-batches/${encodeURIComponent(id)}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${session.accessToken}`,
+        },
+        cache: "no-store",
+      }
+    );
+
+    const parsed = await parseApiResponse<PoBatchOut>(res);
+    if (!parsed.ok || !parsed.data) {
+      return {
+        success: false,
+        error: parsed.errorMessage || "Gagal memuat detail PO batch.",
+      };
+    }
+
+    return { success: true, data: parsed.data };
+  } catch {
+    return { success: false, error: "Gagal terhubung ke server." };
+  }
+}
+
 export async function listPoBatchOrdersAction(
   batchId: string,
   params?: { page?: number; per_page?: number }
@@ -302,4 +342,35 @@ export async function listPoBatchOrdersAction(
       error: "Gagal terhubung ke server.",
     };
   }
+}
+
+/**
+ * Mengambil seluruh order pada suatu PO batch dengan pagination otomatis.
+ */
+export async function listAllPoBatchOrdersAction(
+  batchId: string
+): Promise<PoBatchActionResult<OrderOut[]>> {
+  const all: OrderOut[] = [];
+  let page = 1;
+  let total = Infinity;
+
+  while (all.length < total) {
+    const res = await listPoBatchOrdersAction(batchId, {
+      page,
+      per_page: 100,
+    });
+    if (!res.success || !res.data) {
+      return {
+        success: false,
+        error: res.error || "Gagal memuat daftar order pada batch ini.",
+      };
+    }
+    const chunk = res.data.items || [];
+    all.push(...chunk);
+    total = res.data.total ?? chunk.length;
+    if (chunk.length === 0 || chunk.length < 100) break;
+    page += 1;
+  }
+
+  return { success: true, data: all };
 }
