@@ -164,6 +164,9 @@ export default async function HomePage() {
             <a href="#keunggulan" className="transition hover:text-[#2323FF] dark:hover:text-[#00F0FF]">
               Kenapa Kami
             </a>
+            <Link href="/request" className="transition hover:text-[#2323FF] dark:hover:text-[#00F0FF]">
+              Request Link
+            </Link>
             <Link href="/track" className="transition hover:text-[#2323FF] dark:hover:text-[#00F0FF]">
               Lacak Order
             </Link>
