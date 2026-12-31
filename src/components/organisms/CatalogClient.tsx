@@ -204,6 +204,7 @@ export default function CatalogClient({
           page: 1,
           perPage: ITEMS_PER_LOAD,
           categories,
+          forceAll: sortBy !== "random" || priceRange !== "all",
         });
         if (cancelled) return;
         productBatchMapRef.current.clear();
@@ -233,6 +234,60 @@ export default function CatalogClient({
     searchQuery,
     selectedCategory,
     onlyFavorites,
+    categories,
+    resolveCategoryIdForApi,
+    sortBy,
+    priceRange,
+  ]);
+
+  // Saat pengguna memilih sorting non-random atau filter rentang harga dan masih ada produk di server,
+  // muat seluruh halaman produk agar urutan (mis. Terbaru - Terlama / Termurah) akurat untuk semua katalog.
+  useEffect(() => {
+    if (sortBy === "random" && priceRange === "all") return;
+    if (!hasMoreServer || selectedCategory === "inquiry_cart" || onlyFavorites) {
+      return;
+    }
+
+    let cancelled = false;
+    const version = ++filterVersionRef.current;
+    setIsFiltering(true);
+
+    (async () => {
+      try {
+        const res = await fetchPublicProductsForCategoryFilter({
+          q: searchQuery.trim() || undefined,
+          categoryId: resolveCategoryIdForApi(selectedCategory),
+          page: 1,
+          perPage: 100,
+          categories,
+          forceAll: true,
+        });
+        if (cancelled || version !== filterVersionRef.current) return;
+        productBatchMapRef.current.clear();
+        res.items.forEach((p) => productBatchMapRef.current.set(p.id, 1));
+        setLoadedProducts(res.items);
+        setLoadedServerQuery(searchQuery.trim().toLowerCase());
+        setServerPage(1);
+        setServerTotal(res.total);
+        setHasMoreServer(false);
+        setVisibleCount(ITEMS_PER_LOAD);
+      } finally {
+        if (!cancelled && version === filterVersionRef.current) {
+          setIsFiltering(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    sortBy,
+    priceRange,
+    hasMoreServer,
+    selectedCategory,
+    onlyFavorites,
+    searchQuery,
     categories,
     resolveCategoryIdForApi,
   ]);
