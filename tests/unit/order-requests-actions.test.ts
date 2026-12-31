@@ -25,6 +25,7 @@ import {
   updateAdminOrderRequestLinkAction,
 } from "@/app/actions/order-requests";
 import {
+  buildOrderRequestWhatsAppMessage,
   computeOrderRequestEstimatedTotal,
   isOrderRequestLinkPriced,
   type OrderRequestLinkOut,
@@ -85,6 +86,35 @@ describe("order-requests actions & helpers (positive & negative cases)", () => {
           { ...baseLink, id: "l-2", qty: 1, calculated_price: null },
         ])
       ).toBe(700000);
+    });
+
+    it("builds WhatsApp message with priced and unpriced items", () => {
+      const msg = buildOrderRequestWhatsAppMessage(
+        {
+          id: "r-1",
+          cust_name: "Budi",
+          cust_number: "08123",
+          is_lock: false,
+          created_at: "2026-12-30T00:00:00Z",
+          updated_at: "2026-12-30T00:00:00Z",
+          links: [
+            baseLink,
+            {
+              ...baseLink,
+              id: "l-2",
+              name: null,
+              calculated_price: null,
+              qty: 1,
+            },
+          ],
+        },
+        "https://flypick.id/request?number=08123"
+      );
+      expect(msg).toContain("Halo Kak Budi");
+      expect(msg).toContain("Tas");
+      expect(msg).toContain("700.000");
+      expect(msg).toContain("Menunggu harga");
+      expect(msg).toContain("https://flypick.id/request?number=08123");
     });
   });
 

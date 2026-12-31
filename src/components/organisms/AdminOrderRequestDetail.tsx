@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Loader2,
   Lock,
+  MessageCircle,
   Pencil,
   Plus,
   RefreshCw,
@@ -25,7 +26,9 @@ import {
   updateAdminOrderRequestLinkAction,
 } from "@/app/actions/order-requests";
 import Badge from "@/components/atoms/Badge";
+import SendOrderWhatsAppModal from "@/components/molecules/SendOrderWhatsAppModal";
 import {
+  buildOrderRequestWhatsAppMessage,
   computeOrderRequestEstimatedTotal,
   isOrderRequestLinkPriced,
   type OrderRequestLinkOut,
@@ -46,6 +49,7 @@ export default function AdminOrderRequestDetail({
   const [req, setReq] = useState<OrderRequestOut>(initialRequest);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [copiedPublicLink, setCopiedPublicLink] = useState(false);
+  const [isWaModalOpen, setIsWaModalOpen] = useState(false);
 
   // Edit Customer / Lock
   const [isEditingHeader, setIsEditingHeader] = useState(false);
@@ -268,6 +272,15 @@ export default function AdminOrderRequestDetail({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsWaModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              <span>Kirim ke WA</span>
+            </button>
+
             <button
               type="button"
               onClick={() => void handleCopyPublicUrl()}
@@ -615,6 +628,19 @@ export default function AdminOrderRequestDetail({
           </div>
         </div>
       )}
+      <SendOrderWhatsAppModal
+        isOpen={isWaModalOpen}
+        initialPhone={req.cust_number}
+        initialMessage={buildOrderRequestWhatsAppMessage(
+          req,
+          typeof window !== "undefined"
+            ? `${window.location.origin}/request?number=${encodeURIComponent(req.cust_number)}`
+            : `/request?number=${encodeURIComponent(req.cust_number)}`
+        )}
+        customerName={req.cust_name}
+        orderCode="Request by Link"
+        onClose={() => setIsWaModalOpen(false)}
+      />
     </div>
   );
 }
