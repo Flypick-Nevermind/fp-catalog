@@ -16,6 +16,7 @@ import {
   Landmark,
   Layers,
   LayoutDashboard,
+  Link2,
   ListOrdered,
   Megaphone,
   Menu,
@@ -51,6 +52,8 @@ function getPageTitle(pathname: string): string {
   if (pathname === "/admin/orders/new") return "Buat Order Baru";
   if (pathname.startsWith("/admin/orders/")) return "Detail Order";
   if (pathname.startsWith("/admin/orders")) return "Kelola Order";
+  if (pathname.startsWith("/admin/order-requests/")) return "Detail Request by Link";
+  if (pathname.startsWith("/admin/order-requests")) return "Request by Link";
   if (pathname.startsWith("/admin/order-payments")) return "Pembayaran Order";
   if (pathname.startsWith("/admin/po-batches/")) return "Partner PO Batch";
   if (pathname.startsWith("/admin/po-batches")) return "Jadwal PO";
@@ -202,6 +205,13 @@ export default function AdminShell({
           href: "/admin/orders",
           icon: ClipboardList,
           active: pathname.startsWith("/admin/orders"),
+          visible: true,
+        },
+        {
+          label: "Request by Link",
+          href: "/admin/order-requests",
+          icon: Link2,
+          active: pathname.startsWith("/admin/order-requests"),
           visible: true,
         },
         {

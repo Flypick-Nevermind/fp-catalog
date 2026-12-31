@@ -26,6 +26,9 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
   - Menampilkan ringkasan tagihan (Pembayaran 1 Barang & Pembayaran 2 Ongkir), badge status & **PO Batch**, `OrderTimeline` (riwayat status snapshot), daftar item & biaya external (termasuk baris reversal), serta tombol bantuan WhatsApp dan **Cetak / Simpan PDF Invoice**.
   - Menampilkan **Status Pembayaran & Tagihan** (status approval, rekening transfer tujuan + tombol **Salin Rekening**, preview bukti bayar, serta **Upload Bukti Transfer** langsung dengan auto-kompresi gambar di browser & validasi maks 5 MB) dan **Riwayat Pengembalian Dana (Refund)**.
   - Proxy same-origin `/api/public/orders/track` menyaring field internal (`id`, `batch_id`, `pic_id`, `customer_phone`, `actor_id/name/email`) dan mengirim `Cache-Control: no-store, private`.
+- **Request by Link Publik (`/request`):**
+  - Customer dapat mengajukan titip beli lewat link produk luar negeri (nama, nomor HP, daftar URL + qty + catatan) via proxy same-origin `/api/public/order-requests*` & `/api/public/order-request-links*`.
+  - Mendukung pelacakan request by nomor HP (`?number=...`), edit qty / tambah / hapus link sebelum dikunci admin, cek kesiapan (`check`), serta konversi langsung menjadi Order resmi (`/track?code=...`).
 - **Halaman Syarat & Ketentuan (`/tnc`):**
   - Menampilkan kategori kebijakan aktif (`Kebijakan Refund`, `Kebijakan Pengiriman`, dll.) beserta poin-poin ketentuannya secara terstruktur dari `GET /public/tnc` lengkap dengan tautan dari footer landing, katalog, pelacakan order, dan detail produk.
 - **Sistem Iklan Banner & Detail Iklan (`/ads/[id]`):**
@@ -65,6 +68,8 @@ Dilengkapi halaman beranda (`/`), katalog publik interaktif (`/catalog`) dengan 
   - Form buat order manual: data customer, PIC (otomatis untuk `admin`, pilihan untuk `superadmin`), pilihan **PO Batch** opsional, picker produk katalog, input harga **CNY** otomatis terkonversi kurs aktif (atau nominal IDR langsung), multi-biaya external, notes, dan live total IDR.
   - Detail & siklus hidup order: tombol **Salin Link Tracking**, **Salin Rincian WA**, **Kirim ke WA** (`SendOrderWhatsAppModal`), **Cetak / PDF Invoice**, badge **Partner** (`superadmin`) jika order ditangani partner PO batch, edit info non-keuangan (termasuk ubah/lepas **PO Batch**), tambah item/biaya external baru, **Reversal** (koreksi pengurangan append-only), update status dengan timeline snapshot, dan **Void Order** (`superadmin`).
   - **Tagihan, Pembayaran & Refund Order (khusus `superadmin`):** Ringkasan `Sudah Lunas`, `Pending / Verifikasi`, `Total Refund`, `Sisa Tagihan`; form **Buat Tagihan**; **Upload Bukti**, **Setujui**, **Tolak**, **Batal**, dan helper **Terima Parsial** (`PartialPaymentModal`); pencatatan **Refund** (`order-payment-reversals`); shortcut **`Tagih WA` / `Kirim WA`** per tagihan/refund; serta prompt **1-klik Update Status Order** saat lunas.
+- **Request by Link (`/admin/order-requests` & `/admin/order-requests/[id]`):**
+  - Kelola permintaan titip beli via link dari customer (`admin` & `superadmin`), filter status (`Perlu Harga`, `Siap Convert`, `Terkunci`), lengkapi nama barang, harga CNY, dan klasifikasi produk untuk tiap link (menghasilkan `calculated_price` IDR dari backend), serta kunci/buka request (`is_lock`).
 - **Pembayaran Order (`/admin/order-payments`, khusus `superadmin`):**
   - Antrian tagihan lintas order dengan filter **Status**, filter **Batch PO**, pencarian, skeleton loading, preview bukti, approval/reject/cancel, **Terima Parsial**, dan **Export CSV** (per filter/Batch PO).
   - Tab **Master Tipe Pembayaran** untuk CRUD & soft delete tipe tagihan order.
@@ -139,11 +144,12 @@ fp-catalog/
     ├── components/                         # Struktur Atomic Design
     │   ├── atoms/                          # Badge, Skeleton, ThemeToggleButton, WishlistButton, SanitizedHtml, dll.
     │   ├── molecules/                      # PoBatchBanner, OrderTimeline, OrderInvoicePrintView, PartialPaymentModal, SendOrderWhatsAppModal, dll.
-    │   └── organisms/                      # AdminShell, CatalogClient, PublicOrderTracker, AdminOrderDetail, OrderPaymentsSection, AdminBanksManager, AdminOrderPaymentsManager, AdminThirdPartiesManager, AdminPoBatchPartnersManager, AdminWhatsAppManager, dll.
+    │   └── organisms/                      # AdminShell, CatalogClient, PublicOrderTracker, PublicOrderRequestClient, AdminOrderDetail, AdminOrderRequestsManager, AdminOrderRequestDetail, OrderPaymentsSection, AdminBanksManager, AdminOrderPaymentsManager, AdminThirdPartiesManager, AdminPoBatchPartnersManager, AdminWhatsAppManager, dll.
     └── app/
         ├── page.tsx                        # Landing page (/)
         ├── catalog/page.tsx                # Katalog publik (/catalog)
         ├── track/page.tsx                  # Tracking order publik (/track)
+        ├── request/page.tsx                # Request by Link publik (/request)
         ├── tnc/page.tsx                    # Syarat & Ketentuan publik (/tnc)
         ├── offline/page.tsx                # Halaman fallback offline PWA (/offline)
         ├── product/[slug]/page.tsx         # Detail produk (/product/[slug])
@@ -151,10 +157,12 @@ fp-catalog/
         ├── api/public/
         │   ├── ads/                        # Proxy same-origin untuk /public/ads & tracking
         │   ├── order-payments/[id]/image/  # Proxy same-origin upload bukti transfer customer
+        │   ├── order-requests/             # Proxy same-origin /public/order-requests (create, by-number, check, convert)
+        │   ├── order-request-links/        # Proxy same-origin /public/order-request-links (add, qty, delete)
         │   ├── orders/track/               # Proxy same-origin & sanitasi untuk /public/orders/track
         │   ├── po-batches/next/            # Proxy same-origin untuk /public/po-batches/next
         │   └── products/                   # Proxy same-origin untuk /public/products
-        ├── actions/                        # Server Actions (auth, product, product-classes, price-rules, tnc, ads, categories, users, yuan-rates, orders, order-payments, order-statuses, po-batches, po-batch-partners, third-parties, whatsapp)
+        ├── actions/                        # Server Actions (auth, product, product-classes, price-rules, tnc, ads, categories, users, yuan-rates, orders, order-requests, order-payments, order-statuses, po-batches, po-batch-partners, third-parties, whatsapp)
         └── admin/
             ├── page.tsx                    # Dashboard Admin (/admin)
             ├── login/page.tsx              # Login Admin (/admin/login)
@@ -165,6 +173,9 @@ fp-catalog/
             │   ├── page.tsx                # Daftar Order & Filter PO Batch (/admin/orders)
             │   ├── new/page.tsx            # Buat Order Baru (/admin/orders/new)
             │   └── [id]/page.tsx           # Detail, Reversal, Status & Void Order (/admin/orders/[id])
+            ├── order-requests/
+            │   ├── page.tsx                # Daftar Request by Link (/admin/order-requests)
+            │   └── [id]/page.tsx           # Detail & Pricing Request by Link (/admin/order-requests/[id])
             ├── po-batches/
             │   ├── page.tsx                # Kelola Jadwal PO Batch (/admin/po-batches)
             │   └── [id]/page.tsx           # Kelola Partner, Order & Pembayaran per PO Batch (/admin/po-batches/[id])
@@ -232,6 +243,7 @@ npm run dev
 - **Katalog Publik:** [http://localhost:3000/catalog](http://localhost:3000/catalog)
 - **Syarat & Ketentuan:** [http://localhost:3000/tnc](http://localhost:3000/tnc)
 - **Tracking Order Publik:** [http://localhost:3000/track](http://localhost:3000/track)
+- **Request by Link Publik:** [http://localhost:3000/request](http://localhost:3000/request)
 - **Admin Panel:** [http://localhost:3000/admin](http://localhost:3000/admin)
 
 ### 4. Script Lainnya

@@ -90,6 +90,8 @@ test.describe("Admin Panel - Autentikasi & Proteksi Rute", () => {
     for (const route of [
       "/admin/orders",
       "/admin/orders/new",
+      "/admin/order-requests",
+      "/admin/order-requests/test-req-id",
       "/admin/po-batches",
       "/admin/po-batches/test-batch-id",
       "/admin/third-parties",
