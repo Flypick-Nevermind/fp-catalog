@@ -94,6 +94,7 @@ test.describe("Admin Panel - Autentikasi & Proteksi Rute", () => {
       "/admin/order-requests/test-req-id",
       "/admin/po-batches",
       "/admin/po-batches/test-batch-id",
+      "/admin/po-batch-reports",
       "/admin/third-parties",
       "/admin/order-statuses",
     ]) {

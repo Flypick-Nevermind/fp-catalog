@@ -10,6 +10,7 @@ import {
   Coins,
   CreditCard,
   ExternalLink,
+  FileSpreadsheet,
   FileText,
   FolderKanban,
   Handshake,
@@ -61,6 +62,7 @@ function getPageTitle(pathname: string): string {
   if (pathname.startsWith("/admin/order-requests/")) return "Detail Request by Link";
   if (pathname.startsWith("/admin/order-requests")) return "Request by Link";
   if (pathname.startsWith("/admin/order-payments")) return "Pembayaran Order";
+  if (pathname.startsWith("/admin/po-batch-reports")) return "Laporan Margin PO";
   if (pathname.startsWith("/admin/po-batches/")) return "Partner PO Batch";
   if (pathname.startsWith("/admin/po-batches")) return "Jadwal PO";
   if (pathname.startsWith("/admin/third-parties")) return "Master Partner";
@@ -270,6 +272,13 @@ export default function AdminShell({
           icon: CalendarClock,
           active: pathname.startsWith("/admin/po-batches"),
           visible: true,
+        },
+        {
+          label: "Laporan Margin PO",
+          href: "/admin/po-batch-reports",
+          icon: FileSpreadsheet,
+          active: pathname.startsWith("/admin/po-batch-reports"),
+          visible: isSuperAdmin,
         },
       ],
     },

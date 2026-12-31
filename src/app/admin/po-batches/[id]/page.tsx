@@ -85,12 +85,22 @@ export default async function AdminPoBatchPartnersPage({
   const partners = partnersRes.data || [];
   const firstPartnerId = partners[0]?.id || "";
 
-  const [initialOrdersRes, initialPaymentsRes] = firstPartnerId
+  const [initialOrdersRes, allPartnerPaymentsRes] = partners.length
     ? await Promise.all([
         listPoBatchPartnerOrdersAction(firstPartnerId),
-        listPoBatchPartnerPaymentsAction(firstPartnerId),
+        Promise.all(partners.map((p) => listPoBatchPartnerPaymentsAction(p.id))),
       ])
-    : [null, null];
+    : [null, []];
+
+  const initialPartnerPaidMap: Record<string, number> = {};
+  partners.forEach((p, idx) => {
+    const list = allPartnerPaymentsRes[idx]?.data || [];
+    initialPartnerPaidMap[p.id] = list.reduce(
+      (sum, pay) => sum + (Number(pay.amount) || 0),
+      0
+    );
+  });
+  const initialPartnerPayments = allPartnerPaymentsRes[0]?.data || [];
 
   return (
     <AdminPoBatchPartnersManager
@@ -101,7 +111,8 @@ export default async function AdminPoBatchPartnersPage({
       banks={banksRes.data || []}
       initialSelectedPartnerId={firstPartnerId}
       initialPartnerOrders={initialOrdersRes?.data || []}
-      initialPartnerPayments={initialPaymentsRes?.data || []}
+      initialPartnerPayments={initialPartnerPayments}
+      initialPartnerPaidMap={initialPartnerPaidMap}
     />
   );
 }
