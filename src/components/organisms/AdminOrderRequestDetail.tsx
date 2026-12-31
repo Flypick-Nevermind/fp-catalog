@@ -31,6 +31,7 @@ import {
   buildOrderRequestWhatsAppMessage,
   computeOrderRequestEstimatedTotal,
   isOrderRequestLinkPriced,
+  ORDER_REQUESTS_UPDATED_EVENT,
   type OrderRequestLinkOut,
   type OrderRequestOut,
 } from "@/lib/order-requests";
@@ -217,6 +218,7 @@ export default function AdminOrderRequestDetail({
       toast.success(
         editingLink ? "Link & harga berhasil diperbarui." : "Link ditambahkan."
       );
+      window.dispatchEvent(new Event(ORDER_REQUESTS_UPDATED_EVENT));
       setIsLinkModalOpen(false);
       await reloadDetail();
     } finally {
@@ -232,6 +234,7 @@ export default function AdminOrderRequestDetail({
       return;
     }
     toast.success("Link dihapus.");
+    window.dispatchEvent(new Event(ORDER_REQUESTS_UPDATED_EVENT));
     await reloadDetail();
   };
 

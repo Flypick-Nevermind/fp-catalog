@@ -24,7 +24,9 @@ import Badge from "@/components/atoms/Badge";
 import Skeleton from "@/components/atoms/Skeleton";
 import {
   computeOrderRequestEstimatedTotal,
+  doesOrderRequestNeedPricing,
   isOrderRequestLinkPriced,
+  ORDER_REQUESTS_UPDATED_EVENT,
   type OrderRequestOut,
 } from "@/lib/order-requests";
 import { formatDateWIB, formatIDR } from "@/lib/utils";
@@ -80,8 +82,8 @@ export default function AdminOrderRequestsManager({
       const allReady = links.length > 0 && pricedCount === links.length;
 
       if (statusFilter === "locked" && !req.is_lock) return false;
-      if (statusFilter === "ready" && !allReady) return false;
-      if (statusFilter === "needs_pricing" && allReady) return false;
+      if (statusFilter === "ready" && (links.length === 0 || doesOrderRequestNeedPricing(req))) return false;
+      if (statusFilter === "needs_pricing" && !doesOrderRequestNeedPricing(req)) return false;
 
       if (q) {
         const matchBase = [req.cust_name, req.cust_number]
@@ -124,6 +126,7 @@ export default function AdminOrderRequestsManager({
         return;
       }
       toast.success("Order request dibuat.");
+      window.dispatchEvent(new Event(ORDER_REQUESTS_UPDATED_EVENT));
       setIsCreateOpen(false);
       setCustName("");
       setCustNumber("");
@@ -150,6 +153,7 @@ export default function AdminOrderRequestsManager({
       return;
     }
     toast.success("Order request dihapus.");
+    window.dispatchEvent(new Event(ORDER_REQUESTS_UPDATED_EVENT));
     await reloadList();
   };
 

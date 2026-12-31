@@ -27,6 +27,7 @@ import {
 import {
   buildOrderRequestWhatsAppMessage,
   computeOrderRequestEstimatedTotal,
+  countOrderRequestsNeedingPricing,
   isOrderRequestLinkPriced,
   type OrderRequestLinkOut,
 } from "@/lib/order-requests";
@@ -115,6 +116,25 @@ describe("order-requests actions & helpers (positive & negative cases)", () => {
       expect(msg).toContain("700.000");
       expect(msg).toContain("Menunggu harga");
       expect(msg).toContain("https://flypick.id/request?number=08123");
+    });
+
+    it("counts order requests needing pricing", () => {
+      const makeReq = (id: string, links: OrderRequestLinkOut[]) => ({
+        id,
+        cust_name: "Test",
+        cust_number: "081",
+        is_lock: false,
+        links,
+        created_at: "2026-12-30T00:00:00Z",
+        updated_at: "2026-12-30T00:00:00Z",
+      });
+      expect(
+        countOrderRequestsNeedingPricing([
+          makeReq("1", [baseLink]),
+          makeReq("2", [{ ...baseLink, price: null }]),
+          makeReq("3", []),
+        ])
+      ).toBe(2);
     });
   });
 

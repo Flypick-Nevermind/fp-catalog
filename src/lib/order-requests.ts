@@ -76,6 +76,8 @@ export interface OrderRequestInput {
   links?: Omit<OrderRequestLinkInput, "order_request_id">[];
 }
 
+export const ORDER_REQUESTS_UPDATED_EVENT = "fp-order-requests-updated";
+
 export function isOrderRequestLinkPriced(link: OrderRequestLinkOut): boolean {
   return Boolean(
     link.name &&
@@ -85,6 +87,17 @@ export function isOrderRequestLinkPriced(link: OrderRequestLinkOut): boolean {
       link.product_class_id &&
       link.qty > 0
   );
+}
+
+export function doesOrderRequestNeedPricing(req: OrderRequestOut): boolean {
+  const links = req.links || [];
+  return links.length === 0 || links.some((l) => !isOrderRequestLinkPriced(l));
+}
+
+export function countOrderRequestsNeedingPricing(
+  requests: OrderRequestOut[]
+): number {
+  return requests.filter(doesOrderRequestNeedPricing).length;
 }
 
 export function computeOrderRequestEstimatedTotal(
