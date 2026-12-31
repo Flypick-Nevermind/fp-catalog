@@ -24,6 +24,7 @@ import {
   updateAdminOrderRequestAction,
   updateAdminOrderRequestLinkAction,
 } from "@/app/actions/order-requests";
+import { calculatePriceRuleAction } from "@/app/actions/price-rules";
 import {
   buildOrderRequestWhatsAppMessage,
   computeOrderRequestEstimatedTotal,
@@ -266,6 +267,27 @@ describe("order-requests actions & helpers (positive & negative cases)", () => {
       expect(updated.success).toBe(true);
       expect(updated.data?.calculated_price).toBe(262500);
       expect(revalidatePathMock).toHaveBeenCalledWith("/admin/order-requests/r-1");
+    });
+
+    it("calculates live price preview via /admin/price-rules/calculate (positive & negative)", async () => {
+      const invalid = await calculatePriceRuleAction({ class_id: "", value: 100 });
+      expect(invalid.success).toBe(false);
+
+      globalThis.fetch = vi.fn().mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: {
+            class_id: "pc-1",
+            base: 142500,
+            display_price: 171000,
+            matched_rule: { id: "r-1", name: "Margin 20%", formula_type: "margin_pct", value: 20 },
+          },
+        })
+      );
+
+      const ok = await calculatePriceRuleAction({ class_id: "pc-1", value: 142500 });
+      expect(ok.success).toBe(true);
+      expect(ok.data?.display_price).toBe(171000);
     });
   });
 });

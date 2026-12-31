@@ -5,6 +5,7 @@ import { AlertCircle } from "lucide-react";
 import { getAdminOrderRequestAction } from "@/app/actions/order-requests";
 import { listAdminProductClassesAction } from "@/app/actions/product-classes";
 import AdminOrderRequestDetail from "@/components/organisms/AdminOrderRequestDetail";
+import { fetchPublicActiveYuanRate } from "@/lib/public-api";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -15,9 +16,10 @@ export default async function AdminOrderRequestDetailPage({
   params: { id: string };
 }) {
   noStore();
-  const [reqRes, classesRes] = await Promise.all([
+  const [reqRes, classesRes, activeYuanRate] = await Promise.all([
     getAdminOrderRequestAction(params.id),
     listAdminProductClassesAction(),
+    fetchPublicActiveYuanRate(),
   ]);
 
   if (!reqRes.success || !reqRes.data) {
@@ -46,6 +48,7 @@ export default async function AdminOrderRequestDetailPage({
     <AdminOrderRequestDetail
       initialRequest={reqRes.data}
       productClasses={classesRes.data || []}
+      activeYuanRate={activeYuanRate}
     />
   );
 }
