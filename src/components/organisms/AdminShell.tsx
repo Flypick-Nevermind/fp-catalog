@@ -10,6 +10,7 @@ import {
   Coins,
   CreditCard,
   ExternalLink,
+  FileSpreadsheet,
   FileText,
   FolderKanban,
   Handshake,
@@ -30,6 +31,11 @@ import {
 } from "lucide-react";
 import type { AdminUser } from "@/lib/auth-token";
 import { listAdminOrderPaymentsAction } from "@/app/actions/order-payments";
+import { listAdminOrderRequestsAction } from "@/app/actions/order-requests";
+import {
+  countOrderRequestsNeedingPricing,
+  ORDER_REQUESTS_UPDATED_EVENT,
+} from "@/lib/order-requests";
 import { PAYMENT_STATUS_UPDATED_EVENT } from "@/lib/payment-utils";
 import AdminProfileMenu from "@/components/molecules/AdminProfileMenu";
 import ThemeToggleButton from "@/components/atoms/ThemeToggleButton";
@@ -38,6 +44,7 @@ import { SIDEBAR_STORAGE_KEY } from "@/constants/storage";
 interface AdminShellProps {
   user: AdminUser | null;
   initialWaitingApprovalCount?: number;
+  initialPendingRequestsCount?: number;
   children: React.ReactNode;
 }
 
@@ -55,6 +62,7 @@ function getPageTitle(pathname: string): string {
   if (pathname.startsWith("/admin/order-requests/")) return "Detail Request by Link";
   if (pathname.startsWith("/admin/order-requests")) return "Request by Link";
   if (pathname.startsWith("/admin/order-payments")) return "Pembayaran Order";
+  if (pathname.startsWith("/admin/po-batch-reports")) return "Laporan Margin PO";
   if (pathname.startsWith("/admin/po-batches/")) return "Partner PO Batch";
   if (pathname.startsWith("/admin/po-batches")) return "Jadwal PO";
   if (pathname.startsWith("/admin/third-parties")) return "Master Partner";
@@ -72,6 +80,7 @@ function getPageTitle(pathname: string): string {
 export default function AdminShell({
   user,
   initialWaitingApprovalCount = 0,
+  initialPendingRequestsCount = 0,
   children,
 }: AdminShellProps) {
   const pathname = usePathname();
@@ -79,6 +88,9 @@ export default function AdminShell({
   const [collapsed, setCollapsed] = useState(false);
   const [waitingApprovalCount, setWaitingApprovalCount] = useState(
     initialWaitingApprovalCount
+  );
+  const [pendingRequestsCount, setPendingRequestsCount] = useState(
+    initialPendingRequestsCount
   );
   const isSettingsRouteActive =
     pathname.startsWith("/admin/banks") ||
@@ -99,6 +111,37 @@ export default function AdminShell({
   useEffect(() => {
     setWaitingApprovalCount(initialWaitingApprovalCount);
   }, [initialWaitingApprovalCount]);
+
+  useEffect(() => {
+    setPendingRequestsCount(initialPendingRequestsCount);
+  }, [initialPendingRequestsCount]);
+
+  const refreshPendingRequestsCount = useCallback(async () => {
+    if (!user || pathname === "/admin/login") return;
+    try {
+      const res = await listAdminOrderRequestsAction();
+      if (res.success && Array.isArray(res.data)) {
+        setPendingRequestsCount(countOrderRequestsNeedingPricing(res.data));
+      }
+    } catch {
+      // Abaikan kegagalan polling badge sidebar
+    }
+  }, [user, pathname]);
+
+  useEffect(() => {
+    void refreshPendingRequestsCount();
+  }, [refreshPendingRequestsCount]);
+
+  useEffect(() => {
+    if (!user) return;
+    const handleUpdated = () => {
+      void refreshPendingRequestsCount();
+    };
+    window.addEventListener(ORDER_REQUESTS_UPDATED_EVENT, handleUpdated);
+    return () => {
+      window.removeEventListener(ORDER_REQUESTS_UPDATED_EVENT, handleUpdated);
+    };
+  }, [user, refreshPendingRequestsCount]);
 
   const refreshWaitingApprovalCount = useCallback(async () => {
     if (!isSuperAdmin || pathname === "/admin/login") return;
@@ -213,6 +256,7 @@ export default function AdminShell({
           icon: Link2,
           active: pathname.startsWith("/admin/order-requests"),
           visible: true,
+          badgeCount: pendingRequestsCount,
         },
         {
           label: "Pembayaran Order",
@@ -228,6 +272,13 @@ export default function AdminShell({
           icon: CalendarClock,
           active: pathname.startsWith("/admin/po-batches"),
           visible: true,
+        },
+        {
+          label: "Laporan Margin PO",
+          href: "/admin/po-batch-reports",
+          icon: FileSpreadsheet,
+          active: pathname.startsWith("/admin/po-batch-reports"),
+          visible: isSuperAdmin,
         },
       ],
     },

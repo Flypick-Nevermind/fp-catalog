@@ -240,3 +240,68 @@ export async function deletePriceRuleAction(
     };
   }
 }
+
+export interface PriceRuleCalculateOut {
+  class_id: string;
+  base: number;
+  display_price: number;
+  matched_rule?: {
+    id: string;
+    name: string;
+    formula_type: string;
+    value: number;
+  } | null;
+}
+
+export async function calculatePriceRuleAction(input: {
+  class_id: string;
+  value: number;
+}): Promise<PriceRuleActionResult<PriceRuleCalculateOut>> {
+  const session = await getAdminSession();
+  if (!session) {
+    return {
+      success: false,
+      error: "Sesi login telah berakhir. Silakan login kembali.",
+    };
+  }
+
+  if (!input.class_id || !Number.isFinite(input.value) || input.value < 0) {
+    return {
+      success: false,
+      error: "Klasifikasi dan nominal dasar (>= 0) wajib diisi.",
+    };
+  }
+
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/admin/price-rules/calculate`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.accessToken}`,
+      },
+      body: JSON.stringify({
+        class_id: input.class_id,
+        value: input.value,
+      }),
+      cache: "no-store",
+    });
+
+    const parsed = await parseApiResponse<PriceRuleCalculateOut>(res);
+    if (!parsed.ok || !parsed.data) {
+      return {
+        success: false,
+        error: parsed.errorMessage || "Gagal menghitung preview harga.",
+      };
+    }
+
+    return {
+      success: true,
+      data: parsed.data,
+    };
+  } catch {
+    return {
+      success: false,
+      error: "Gagal terhubung ke server.",
+    };
+  }
+}

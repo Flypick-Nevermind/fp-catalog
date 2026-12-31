@@ -51,6 +51,7 @@ interface AdminPoBatchPartnersManagerProps {
   initialSelectedPartnerId: string;
   initialPartnerOrders: PoBatchPartnerOrderOut[];
   initialPartnerPayments: PoBatchPartnerPaymentOut[];
+  initialPartnerPaidMap?: Record<string, number>;
 }
 
 export default function AdminPoBatchPartnersManager({
@@ -62,6 +63,7 @@ export default function AdminPoBatchPartnersManager({
   initialSelectedPartnerId,
   initialPartnerOrders,
   initialPartnerPayments,
+  initialPartnerPaidMap = {},
 }: AdminPoBatchPartnersManagerProps) {
   const [partners, setPartners] = useState<PoBatchPartnerOut[]>(initialPartners);
   const [selectedPartnerId, setSelectedPartnerId] = useState<string>(
@@ -74,6 +76,9 @@ export default function AdminPoBatchPartnersManager({
   const [partnerPayments, setPartnerPayments] = useState<
     PoBatchPartnerPaymentOut[]
   >(initialPartnerPayments);
+  const [partnerPaidMap, setPartnerPaidMap] = useState<Record<string, number>>(
+    initialPartnerPaidMap
+  );
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
 
   // Modal Assign/Edit Partner
@@ -138,6 +143,29 @@ export default function AdminPoBatchPartnersManager({
     [partnerPayments]
   );
 
+  const batchSummary = useMemo(() => {
+    const activeOrders = batchOrders.filter((ord) => !ord.is_voided);
+    const totalRevenue = activeOrders.reduce(
+      (sum, ord) => sum + (Number(ord.total_amount) || 0),
+      0
+    );
+    const totalPartnerExpense = Object.values(partnerPaidMap).reduce(
+      (sum, val) => sum + (Number(val) || 0),
+      0
+    );
+    const estimatedMargin = totalRevenue - totalPartnerExpense;
+    const marginPercent =
+      totalRevenue > 0 ? Math.round((estimatedMargin / totalRevenue) * 100) : 0;
+
+    return {
+      activeOrdersCount: activeOrders.length,
+      totalRevenue,
+      totalPartnerExpense,
+      estimatedMargin,
+      marginPercent,
+    };
+  }, [batchOrders, partnerPaidMap]);
+
   const loadPartnerDetail = async (partnerId: string) => {
     if (!partnerId) {
       setPartnerOrders([]);
@@ -151,7 +179,17 @@ export default function AdminPoBatchPartnersManager({
         listPoBatchPartnerPaymentsAction(partnerId),
       ]);
       if (ordRes.success) setPartnerOrders(ordRes.data || []);
-      if (payRes.success) setPartnerPayments(payRes.data || []);
+      if (payRes.success) {
+        const list = payRes.data || [];
+        setPartnerPayments(list);
+        setPartnerPaidMap((prev) => ({
+          ...prev,
+          [partnerId]: list.reduce(
+            (sum, p) => sum + (Number(p.amount) || 0),
+            0
+          ),
+        }));
+      }
     } finally {
       setIsLoadingDetail(false);
     }
@@ -171,6 +209,14 @@ export default function AdminPoBatchPartnersManager({
     }
     const nextList = res.data || [];
     setPartners(nextList);
+    setPartnerPaidMap((prev) => {
+      const validIds = new Set(nextList.map((p) => p.id));
+      const next: Record<string, number> = {};
+      for (const [k, v] of Object.entries(prev)) {
+        if (validIds.has(k)) next[k] = v;
+      }
+      return next;
+    });
 
     const targetId =
       preferId && nextList.some((p) => p.id === preferId)
@@ -428,6 +474,48 @@ export default function AdminPoBatchPartnersManager({
         </button>
       </div>
 
+      {/* Rekap Margin / Profit PO Batch */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            Total Omzet Order Aktif ({batchSummary.activeOrdersCount})
+          </p>
+          <p className="mt-1 text-lg font-extrabold text-slate-900 dark:text-white">
+            {formatIDR(batchSummary.totalRevenue)}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            Total Dibayar ke Partner ({partners.length})
+          </p>
+          <p className="mt-1 text-lg font-extrabold text-amber-700 dark:text-amber-400">
+            {formatIDR(batchSummary.totalPartnerExpense)}
+          </p>
+        </div>
+
+        <div
+          className={`rounded-2xl border p-4 shadow-2xs ${
+            batchSummary.estimatedMargin >= 0
+              ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-900/50 dark:bg-emerald-950/20"
+              : "border-red-200 bg-red-50/60 dark:border-red-900/50 dark:bg-red-950/20"
+          }`}
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            Estimasi Margin Batch ({batchSummary.marginPercent}%)
+          </p>
+          <p
+            className={`mt-1 text-lg font-extrabold ${
+              batchSummary.estimatedMargin >= 0
+                ? "text-emerald-700 dark:text-emerald-400"
+                : "text-red-700 dark:text-red-400"
+            }`}
+          >
+            {formatIDR(batchSummary.estimatedMargin)}
+          </p>
+        </div>
+      </div>
+
       {thirdParties.length === 0 && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
           Belum ada data Third Party. Silakan tambahkan dulu di{" "}
@@ -504,6 +592,9 @@ export default function AdminPoBatchPartnersManager({
                           {p.third_party.phone}
                         </p>
                       )}
+                      <p className="mt-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        Dibayar: {formatIDR(partnerPaidMap[p.id] || 0)}
+                      </p>
                       {p.notes && (
                         <p className="mt-1 line-clamp-2 text-[11px] text-slate-500 dark:text-slate-400">
                           {p.notes}

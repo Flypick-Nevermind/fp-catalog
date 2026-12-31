@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Loader2,
   Lock,
+  MessageCircle,
   Pencil,
   Plus,
   RefreshCw,
@@ -24,10 +25,17 @@ import {
   updateAdminOrderRequestAction,
   updateAdminOrderRequestLinkAction,
 } from "@/app/actions/order-requests";
-import Badge from "@/components/atoms/Badge";
 import {
+  calculatePriceRuleAction,
+  type PriceRuleCalculateOut,
+} from "@/app/actions/price-rules";
+import Badge from "@/components/atoms/Badge";
+import SendOrderWhatsAppModal from "@/components/molecules/SendOrderWhatsAppModal";
+import {
+  buildOrderRequestWhatsAppMessage,
   computeOrderRequestEstimatedTotal,
   isOrderRequestLinkPriced,
+  ORDER_REQUESTS_UPDATED_EVENT,
   type OrderRequestLinkOut,
   type OrderRequestOut,
 } from "@/lib/order-requests";
@@ -37,15 +45,18 @@ import type { ProductClass } from "@/types/database";
 interface AdminOrderRequestDetailProps {
   initialRequest: OrderRequestOut;
   productClasses: ProductClass[];
+  activeYuanRate?: number | null;
 }
 
 export default function AdminOrderRequestDetail({
   initialRequest,
   productClasses,
+  activeYuanRate = null,
 }: AdminOrderRequestDetailProps) {
   const [req, setReq] = useState<OrderRequestOut>(initialRequest);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [copiedPublicLink, setCopiedPublicLink] = useState(false);
+  const [isWaModalOpen, setIsWaModalOpen] = useState(false);
 
   // Edit Customer / Lock
   const [isEditingHeader, setIsEditingHeader] = useState(false);
@@ -65,6 +76,10 @@ export default function AdminOrderRequestDetail({
   const [linkPrice, setLinkPrice] = useState("");
   const [linkClassId, setLinkClassId] = useState("");
   const [isSavingLink, setIsSavingLink] = useState(false);
+  const [pricePreview, setPricePreview] =
+    useState<PriceRuleCalculateOut | null>(null);
+  const [isCalculatingPreview, setIsCalculatingPreview] = useState(false);
+  const calcSeqRef = useRef(0);
 
   const classMap = useMemo(
     () => new Map(productClasses.map((c) => [c.id, c.name])),
@@ -80,6 +95,48 @@ export default function AdminOrderRequestDetail({
     () => computeOrderRequestEstimatedTotal(links),
     [links]
   );
+
+  useEffect(() => {
+    if (!isLinkModalOpen) {
+      setPricePreview(null);
+      setIsCalculatingPreview(false);
+      return;
+    }
+
+    const yuanVal = Number(linkPrice.trim());
+    if (
+      !linkClassId ||
+      !activeYuanRate ||
+      activeYuanRate <= 0 ||
+      linkPrice.trim() === "" ||
+      !Number.isFinite(yuanVal) ||
+      yuanVal <= 0
+    ) {
+      setPricePreview(null);
+      setIsCalculatingPreview(false);
+      return;
+    }
+
+    const seq = ++calcSeqRef.current;
+    setIsCalculatingPreview(true);
+    const timer = setTimeout(async () => {
+      try {
+        const baseIdr = Math.round(yuanVal * activeYuanRate);
+        const res = await calculatePriceRuleAction({
+          class_id: linkClassId,
+          value: baseIdr,
+        });
+        if (calcSeqRef.current !== seq) return;
+        setPricePreview(res.success && res.data ? res.data : null);
+      } finally {
+        if (calcSeqRef.current === seq) {
+          setIsCalculatingPreview(false);
+        }
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [isLinkModalOpen, linkPrice, linkClassId, activeYuanRate]);
 
   const reloadDetail = async () => {
     setIsRefreshing(true);
@@ -213,6 +270,7 @@ export default function AdminOrderRequestDetail({
       toast.success(
         editingLink ? "Link & harga berhasil diperbarui." : "Link ditambahkan."
       );
+      window.dispatchEvent(new Event(ORDER_REQUESTS_UPDATED_EVENT));
       setIsLinkModalOpen(false);
       await reloadDetail();
     } finally {
@@ -228,6 +286,7 @@ export default function AdminOrderRequestDetail({
       return;
     }
     toast.success("Link dihapus.");
+    window.dispatchEvent(new Event(ORDER_REQUESTS_UPDATED_EVENT));
     await reloadDetail();
   };
 
@@ -268,6 +327,15 @@ export default function AdminOrderRequestDetail({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsWaModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              <span>Kirim ke WA</span>
+            </button>
+
             <button
               type="button"
               onClick={() => void handleCopyPublicUrl()}
@@ -592,6 +660,48 @@ export default function AdminOrderRequestDetail({
                 />
               </div>
 
+              {(isCalculatingPreview || pricePreview) && (
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 dark:border-indigo-900/50 dark:bg-indigo-950/30">
+                  {isCalculatingPreview ? (
+                    <div className="flex items-center gap-2 text-[11px] text-indigo-800 dark:text-indigo-200">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Menghitung preview harga IDR...</span>
+                    </div>
+                  ) : (
+                    pricePreview && (
+                      <div className="space-y-1 text-[11px] text-indigo-950 dark:text-indigo-100">
+                        <div className="flex items-center justify-between">
+                          <span>
+                            Kurs {formatIDR(activeYuanRate || 0)} • Dasar{" "}
+                            {formatIDR(pricePreview.base)}
+                          </span>
+                          {pricePreview.matched_rule?.name && (
+                            <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-200">
+                              {pricePreview.matched_rule.name}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between pt-0.5 text-xs font-extrabold">
+                          <span>Preview Harga Satuan (IDR)</span>
+                          <span>{formatIDR(pricePreview.display_price)}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] opacity-85">
+                          <span>
+                            Subtotal ({Math.max(1, Math.trunc(Number(linkQty) || 1))}x)
+                          </span>
+                          <span className="font-bold">
+                            {formatIDR(
+                              pricePreview.display_price *
+                                Math.max(1, Math.trunc(Number(linkQty) || 1))
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  )}
+                </div>
+              )}
+
               <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                 <button
                   type="button"
@@ -615,6 +725,19 @@ export default function AdminOrderRequestDetail({
           </div>
         </div>
       )}
+      <SendOrderWhatsAppModal
+        isOpen={isWaModalOpen}
+        initialPhone={req.cust_number}
+        initialMessage={buildOrderRequestWhatsAppMessage(
+          req,
+          typeof window !== "undefined"
+            ? `${window.location.origin}/request?number=${encodeURIComponent(req.cust_number)}`
+            : `/request?number=${encodeURIComponent(req.cust_number)}`
+        )}
+        customerName={req.cust_name}
+        orderCode="Request by Link"
+        onClose={() => setIsWaModalOpen(false)}
+      />
     </div>
   );
 }

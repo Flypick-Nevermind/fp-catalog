@@ -24,8 +24,11 @@ import {
   updateAdminOrderRequestAction,
   updateAdminOrderRequestLinkAction,
 } from "@/app/actions/order-requests";
+import { calculatePriceRuleAction } from "@/app/actions/price-rules";
 import {
+  buildOrderRequestWhatsAppMessage,
   computeOrderRequestEstimatedTotal,
+  countOrderRequestsNeedingPricing,
   isOrderRequestLinkPriced,
   type OrderRequestLinkOut,
 } from "@/lib/order-requests";
@@ -85,6 +88,54 @@ describe("order-requests actions & helpers (positive & negative cases)", () => {
           { ...baseLink, id: "l-2", qty: 1, calculated_price: null },
         ])
       ).toBe(700000);
+    });
+
+    it("builds WhatsApp message with priced and unpriced items", () => {
+      const msg = buildOrderRequestWhatsAppMessage(
+        {
+          id: "r-1",
+          cust_name: "Budi",
+          cust_number: "08123",
+          is_lock: false,
+          created_at: "2026-12-30T00:00:00Z",
+          updated_at: "2026-12-30T00:00:00Z",
+          links: [
+            baseLink,
+            {
+              ...baseLink,
+              id: "l-2",
+              name: null,
+              calculated_price: null,
+              qty: 1,
+            },
+          ],
+        },
+        "https://flypick.id/request?number=08123"
+      );
+      expect(msg).toContain("Halo Kak Budi");
+      expect(msg).toContain("Tas");
+      expect(msg).toContain("700.000");
+      expect(msg).toContain("Menunggu harga");
+      expect(msg).toContain("https://flypick.id/request?number=08123");
+    });
+
+    it("counts order requests needing pricing", () => {
+      const makeReq = (id: string, links: OrderRequestLinkOut[]) => ({
+        id,
+        cust_name: "Test",
+        cust_number: "081",
+        is_lock: false,
+        links,
+        created_at: "2026-12-30T00:00:00Z",
+        updated_at: "2026-12-30T00:00:00Z",
+      });
+      expect(
+        countOrderRequestsNeedingPricing([
+          makeReq("1", [baseLink]),
+          makeReq("2", [{ ...baseLink, price: null }]),
+          makeReq("3", []),
+        ])
+      ).toBe(2);
     });
   });
 
@@ -216,6 +267,27 @@ describe("order-requests actions & helpers (positive & negative cases)", () => {
       expect(updated.success).toBe(true);
       expect(updated.data?.calculated_price).toBe(262500);
       expect(revalidatePathMock).toHaveBeenCalledWith("/admin/order-requests/r-1");
+    });
+
+    it("calculates live price preview via /admin/price-rules/calculate (positive & negative)", async () => {
+      const invalid = await calculatePriceRuleAction({ class_id: "", value: 100 });
+      expect(invalid.success).toBe(false);
+
+      globalThis.fetch = vi.fn().mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          data: {
+            class_id: "pc-1",
+            base: 142500,
+            display_price: 171000,
+            matched_rule: { id: "r-1", name: "Margin 20%", formula_type: "margin_pct", value: 20 },
+          },
+        })
+      );
+
+      const ok = await calculatePriceRuleAction({ class_id: "pc-1", value: 142500 });
+      expect(ok.success).toBe(true);
+      expect(ok.data?.display_price).toBe(171000);
     });
   });
 });
