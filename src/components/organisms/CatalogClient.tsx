@@ -1163,8 +1163,8 @@ export default function CatalogClient({
           </Link>
 
           {/* Search Bar Instan & Tombol Titipan */}
-          <div className="flex items-center gap-2.5 w-full sm:max-w-md">
-            <div className="relative flex-1">
+          <div className="flex w-full items-center gap-2 sm:flex-1 sm:max-w-2xl lg:max-w-3xl">
+            <div className="relative min-w-0 flex-1 sm:min-w-[240px]">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
