@@ -331,6 +331,7 @@ export async function fetchPublicProductsForCategoryFilter(options: {
   page?: number;
   perPage?: number;
   categories?: Category[];
+  forceAll?: boolean;
 }): Promise<{
   items: Product[];
   total: number;
@@ -343,12 +344,14 @@ export async function fetchPublicProductsForCategoryFilter(options: {
     ? Array.from(getInclusiveCategoryIds(categories, options.categoryId))
     : [];
 
-  if (inclusiveIds.length <= 1) {
+  if (inclusiveIds.length <= 1 && !options.forceAll) {
     const res = await fetchPublicProductsPaged(options);
     return { ...res, isComplete: false };
   }
 
-  const fetchAllForSingleCategory = async (catId: string): Promise<Product[]> => {
+  const fetchAllForSingleCategory = async (
+    catId?: string
+  ): Promise<Product[]> => {
     const first = await fetchPublicProductsPaged({
       q: options.q,
       categoryId: catId,
@@ -377,8 +380,11 @@ export async function fetchPublicProductsForCategoryFilter(options: {
     return collected;
   };
 
+  const targetIds: Array<string | undefined> =
+    inclusiveIds.length > 0 ? inclusiveIds : [undefined];
+
   const perCategoryLists = await Promise.all(
-    inclusiveIds.map((id) => fetchAllForSingleCategory(id))
+    targetIds.map((id) => fetchAllForSingleCategory(id))
   );
 
   const seenIds = new Set<string>();

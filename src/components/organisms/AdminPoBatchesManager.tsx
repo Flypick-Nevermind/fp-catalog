@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   CalendarClock,
+  Handshake,
   Loader2,
   Pencil,
   Plus,
@@ -34,6 +36,7 @@ interface AdminPoBatchesManagerProps {
   initialItems: PoBatchOut[];
   initialTotal: number;
   initialError?: string | null;
+  isSuperAdmin?: boolean;
 }
 
 type StatusFilter = "" | "active" | "past";
@@ -42,6 +45,7 @@ export default function AdminPoBatchesManager({
   initialItems,
   initialTotal,
   initialError,
+  isSuperAdmin = false,
 }: AdminPoBatchesManagerProps) {
   const [items, setItems] = useState<PoBatchOut[]>(initialItems);
   const [total, setTotal] = useState<number>(initialTotal);
@@ -361,6 +365,15 @@ export default function AdminPoBatchesManager({
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <div className="inline-flex items-center gap-1.5">
+                          {isSuperAdmin && (
+                            <Link
+                              href={`/admin/po-batches/${batch.id}`}
+                              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300 dark:hover:bg-indigo-950/50"
+                            >
+                              <Handshake className="h-3 w-3" />
+                              <span>Partner</span>
+                            </Link>
+                          )}
                           <button
                             type="button"
                             onClick={() => openEditModal(batch)}

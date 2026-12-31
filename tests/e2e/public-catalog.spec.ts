@@ -120,6 +120,7 @@ test.describe("Katalog Publik", () => {
       .last();
     await expect(desktopSort).toBeVisible();
     await desktopSort.selectOption("price-asc");
+    await expect(cards.first()).toBeVisible({ timeout: 15000 });
 
     // Pastikan harga produk pertama <= harga produk kedua
     const prices = await cards.evaluateAll((els) =>

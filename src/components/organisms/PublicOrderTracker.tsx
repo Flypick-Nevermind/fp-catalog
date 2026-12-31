@@ -124,6 +124,36 @@ export default function PublicOrderTracker({
     [summary, payments, paymentReversals]
   );
 
+  const orderedPayments = useMemo(() => {
+    const rank = (status?: string | null) => {
+      const s = (status || "").toLowerCase();
+      if (s === "pending") return 0;
+      if (s === "waiting_approval") return 1;
+      if (s === "approved") return 2;
+      return 3; // rejected / cancelled
+    };
+    return [...payments].sort(
+      (a, b) => rank(a.approval_status) - rank(b.approval_status)
+    );
+  }, [payments]);
+
+  const pendingPayments = useMemo(
+    () =>
+      payments.filter(
+        (p) => (p.approval_status || "").toLowerCase() === "pending"
+      ),
+    [payments]
+  );
+
+  const itemReversalAdjustment = useMemo(
+    () =>
+      items.reduce((sum, it) => {
+        const sub = Number(it.subtotal ?? it.qty * it.unit_price) || 0;
+        return it.line_type === "reversal" || sub < 0 ? sum + sub : sum;
+      }, 0),
+    [items]
+  );
+
   const handleCopyAccount = async (id: string, accountNumber: string) => {
     try {
       await navigator.clipboard.writeText(accountNumber);
@@ -536,12 +566,54 @@ export default function PublicOrderTracker({
                 </div>
 
                 <div className="text-left sm:text-right">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Total Tagihan
-                  </p>
-                  <p className="mt-0.5 text-2xl font-extrabold text-slate-900 dark:text-white">
-                    {formatIDR(summary.grandTotal)}
-                  </p>
+                  {payments.length > 0 && paymentSummary ? (
+                    paymentSummary.remainingDue <= 0 ? (
+                      <>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                          Status Tagihan
+                        </p>
+                        <div className="mt-0.5 flex items-center gap-2 sm:justify-end">
+                          <Badge
+                            variant="success"
+                            className="px-3 py-1 text-sm font-extrabold"
+                          >
+                            LUNAS
+                          </Badge>
+                        </div>
+                        <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                          Total Order: {formatIDR(summary.grandTotal)} • Sudah Dibayar:{" "}
+                          {formatIDR(paymentSummary.totalApprovedPaid)}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                          Sisa Tagihan (Perlu Dibayar)
+                        </p>
+                        <p className="mt-0.5 text-2xl font-extrabold text-slate-900 dark:text-white">
+                          {formatIDR(paymentSummary.remainingDue)}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          Total Order: {formatIDR(summary.grandTotal)} • Sudah Dibayar:{" "}
+                          {formatIDR(paymentSummary.totalApprovedPaid)}
+                        </p>
+                      </>
+                    )
+                  ) : (
+                    <>
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Total Tagihan
+                      </p>
+                      <p className="mt-0.5 text-2xl font-extrabold text-slate-900 dark:text-white">
+                        {formatIDR(summary.grandTotal)}
+                      </p>
+                      {externals.length === 0 && (
+                        <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          Harga barang (belum termasuk ongkir)
+                        </p>
+                      )}
+                    </>
+                  )}
                 </div>
               </div>
             </section>
@@ -808,6 +880,14 @@ export default function PublicOrderTracker({
                     {formatIDR(summary.itemsTotal)}
                   </dd>
                 </div>
+                {itemReversalAdjustment < 0 && (
+                  <div className="flex items-center justify-between text-[11px] text-amber-700 dark:text-amber-300">
+                    <dt>Sudah termasuk penyesuaian / item dibatalkan</dt>
+                    <dd className="font-semibold">
+                      {formatIDR(itemReversalAdjustment)}
+                    </dd>
+                  </div>
+                )}
                 <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
                   <dt>Pembayaran 2 — Ongkir China–Indonesia &amp; Tambahan</dt>
                   <dd className="font-semibold text-slate-900 dark:text-slate-100">
@@ -867,16 +947,49 @@ export default function PublicOrderTracker({
                     )}
                   </div>
 
-                  {payments.length > 0 && (
+                  {pendingPayments.length > 0 && (
+                    <div className="rounded-xl border border-indigo-200 bg-indigo-50/80 p-3.5 text-xs text-indigo-950 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-100">
+                      <p className="font-bold">
+                        Nominal yang perlu ditransfer sekarang:
+                      </p>
+                      <div className="mt-1.5 space-y-1">
+                        {pendingPayments.map((pp) => (
+                          <div
+                            key={`pending-callout-${pp.id}`}
+                            className="flex flex-wrap items-center justify-between gap-2"
+                          >
+                            <span>
+                              • {pp.payment_type_label || "Tagihan Aktif"}
+                            </span>
+                            <span className="font-mono text-sm font-extrabold">
+                              {formatIDR(pp.amount)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {orderedPayments.length > 0 && (
                     <ul className="space-y-2.5">
-                      {payments.map((pay) => {
+                      {orderedPayments.map((pay) => {
                         const badge = resolvePaymentApprovalBadge(
                           pay.approval_status
                         );
+                        const statusLower = (
+                          pay.approval_status || ""
+                        ).toLowerCase();
+                        const isInactive =
+                          statusLower === "rejected" ||
+                          statusLower === "cancelled";
                         return (
                           <li
                             key={pay.id}
-                            className="space-y-2 rounded-xl border border-slate-200 p-3.5 dark:border-slate-800"
+                            className={`space-y-2 rounded-xl border p-3.5 ${
+                              isInactive
+                                ? "border-slate-200/80 bg-slate-50/60 opacity-65 dark:border-slate-800/70 dark:bg-slate-900/40"
+                                : "border-slate-200 dark:border-slate-800"
+                            }`}
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-2">
@@ -884,8 +997,19 @@ export default function PublicOrderTracker({
                                 <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
                                   {pay.payment_type_label || "Tagihan Pembayaran"}
                                 </span>
+                                {isInactive && (
+                                  <span className="text-[10px] font-medium text-slate-500">
+                                    (Tidak perlu ditransfer)
+                                  </span>
+                                )}
                               </div>
-                              <span className="text-sm font-extrabold text-slate-900 dark:text-white">
+                              <span
+                                className={`text-sm font-extrabold ${
+                                  isInactive
+                                    ? "text-slate-400 line-through dark:text-slate-500"
+                                    : "text-slate-900 dark:text-white"
+                                }`}
+                              >
                                 {formatIDR(pay.amount)}
                               </span>
                             </div>
